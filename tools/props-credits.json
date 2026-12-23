@@ -1,0 +1,345 @@
+{
+ "barrel_blue": {
+  "key": "barrel_blue",
+  "id": "barrel_03",
+  "name": "Barrel 03",
+  "authors": [
+   "Serhii Khromov"
+  ],
+  "bytes": 125032
+ },
+ "barrel_red": {
+  "key": "barrel_red",
+  "id": "Barrel_01",
+  "name": "Barrel_01",
+  "authors": [
+   "Jorge Camacho"
+  ],
+  "bytes": 162636
+ },
+ "barrier": {
+  "key": "barrier",
+  "id": "concrete_road_barrier",
+  "name": "Concrete Road Barrier",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "bytes": 108128
+ },
+ "tyre": {
+  "key": "tyre",
+  "id": "old_tyre",
+  "name": "Old Tyre",
+  "authors": [
+   "MP"
+  ],
+  "bytes": 113728
+ },
+ "car_covered": {
+  "key": "car_covered",
+  "id": "covered_car",
+  "name": "Covered Car",
+  "authors": [
+   "MP"
+  ],
+  "bytes": 496476
+ },
+ "wine_barrel": {
+  "key": "wine_barrel",
+  "id": "wine_barrel_01",
+  "name": "Wine Barrel 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 262096
+ },
+ "shutter": {
+  "key": "shutter",
+  "id": "rollershutter_door",
+  "name": "Rollershutter Door",
+  "authors": [
+   "MP"
+  ],
+  "bytes": 134196
+ },
+ "lifebuoy": {
+  "key": "lifebuoy",
+  "id": "lifebuoy",
+  "name": "Lifebuoy",
+  "authors": [
+   "Hank Kaamura"
+  ],
+  "bytes": 147692
+ },
+ "buoy": {
+  "key": "buoy",
+  "id": "ocean_buoy",
+  "name": "Ocean Buoy",
+  "authors": [
+   "Mateusz Sadek"
+  ],
+  "bytes": 260876
+ },
+ "jerrycan": {
+  "key": "jerrycan",
+  "id": "metal_jerrycan_green",
+  "name": "Metal Jerrycan Green",
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "bytes": 171920
+ },
+ "cement_bag": {
+  "key": "cement_bag",
+  "id": "cement_bag",
+  "name": "Cement Bag",
+  "authors": [
+   "PierreB3D"
+  ],
+  "bytes": 64844
+ },
+ "weed": {
+  "key": "weed",
+  "id": "weed_plant_02",
+  "name": "Weed Plant 02",
+  "authors": [
+   "Rob Tuytel",
+   "Rico Cilliers"
+  ],
+  "bytes": 126120
+ },
+ "shrub": {
+  "key": "shrub",
+  "id": "shrub_04",
+  "name": "Shrub 04",
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "bytes": 198136
+ },
+ "trashbag": {
+  "key": "trashbag",
+  "id": "trashbag",
+  "name": "Trashbag",
+  "authors": [
+   "Benny Weimer"
+  ],
+  "bytes": 70120
+ },
+ "rock": {
+  "key": "rock",
+  "id": "rock_09",
+  "name": "Rock 09",
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "bytes": 105412
+ },
+ "school_desk": {
+  "key": "school_desk",
+  "id": "SchoolDesk_01",
+  "name": "School Desk 01",
+  "authors": [
+   "Ethan Place"
+  ],
+  "bytes": 78960
+ },
+ "school_chair": {
+  "key": "school_chair",
+  "id": "SchoolChair_01",
+  "name": "School Chair 01",
+  "authors": [
+   "Ethan Place"
+  ],
+  "bytes": 77740
+ },
+ "fire_ext": {
+  "key": "fire_ext",
+  "id": "korean_fire_extinguisher_01",
+  "name": "Korean Fire Extinguisher 01",
+  "authors": [
+   "UM JOORIN"
+  ],
+  "bytes": 121480
+ },
+ "wet_sign": {
+  "key": "wet_sign",
+  "id": "WetFloorSign_01",
+  "name": "Wet Floor Sign 01",
+  "authors": [
+   "Fran Calvente"
+  ],
+  "bytes": 28108
+ },
+ "football": {
+  "key": "football",
+  "id": "football",
+  "name": "Football",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "bytes": 72392
+ },
+ "ceiling_fan": {
+  "key": "ceiling_fan",
+  "id": "ceiling_fan",
+  "name": "Ceiling Fan",
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "bytes": 107404
+ },
+ "cardboard_box": {
+  "key": "cardboard_box",
+  "id": "cardboard_box_01",
+  "name": "Cardboard Box 01",
+  "authors": [
+   "Rahul Chaudhary"
+  ],
+  "bytes": 42668
+ },
+ "pot_plant": {
+  "key": "pot_plant",
+  "id": "potted_plant_04",
+  "name": "Potted Plant 04",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 129288
+ },
+ "town_cafe": {
+  "key": "town_cafe",
+  "id": "outdoor_table_chair_set_01",
+  "name": "Outdoor Table Chair Set 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 442424
+ },
+ "town_plant_a": {
+  "key": "town_plant_a",
+  "id": "potted_plant_01",
+  "name": "Potted Plant 01",
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "bytes": 676580
+ },
+ "town_plant_b": {
+  "key": "town_plant_b",
+  "id": "potted_plant_02",
+  "name": "Potted Plant 02",
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "bytes": 401544
+ },
+ "town_claypot": {
+  "key": "town_claypot",
+  "id": "planter_pot_clay",
+  "name": "Planter Pot Clay",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "bytes": 43012
+ },
+ "town_aircon": {
+  "key": "town_aircon",
+  "id": "exterior_aircon_unit",
+  "name": "Exterior Aircon Unit",
+  "authors": [
+   "Monsta3D"
+  ],
+  "bytes": 582712
+ },
+ "town_bins": {
+  "key": "town_bins",
+  "id": "metal_trash_can",
+  "name": "Metal Trash Can",
+  "authors": [
+   "GurJas Studios"
+  ],
+  "bytes": 422832
+ },
+ "town_broom": {
+  "key": "town_broom",
+  "id": "wooden_broom",
+  "name": "Wooden Broom",
+  "authors": [
+   "Balen"
+  ],
+  "bytes": 239428
+ },
+ "town_bucket": {
+  "key": "town_bucket",
+  "id": "wooden_bucket_01",
+  "name": "Wooden Bucket 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 111976
+ },
+ "town_ladder": {
+  "key": "town_ladder",
+  "id": "wooden_ladder",
+  "name": "Wooden Ladder",
+  "authors": [
+   "Miroslav Turura"
+  ],
+  "bytes": 150572
+ },
+ "town_basket": {
+  "key": "town_basket",
+  "id": "wicker_basket_01",
+  "name": "Wicker Basket 01",
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "bytes": 292664
+ },
+ "town_stool": {
+  "key": "town_stool",
+  "id": "wooden_stool_01",
+  "name": "Wooden Stool 01",
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "bytes": 112332
+ },
+ "town_cabinet": {
+  "key": "town_cabinet",
+  "id": "painted_wooden_cabinet",
+  "name": "Painted Wooden Cabinet",
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "bytes": 160936
+ },
+ "town_chair": {
+  "key": "town_chair",
+  "id": "painted_wooden_chair_01",
+  "name": "Painted Wooden Chair 01",
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "bytes": 64992
+ },
+ "town_bench": {
+  "key": "town_bench",
+  "id": "painted_wooden_bench",
+  "name": "Painted Wooden Bench",
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "bytes": 83380
+ },
+ "town_drawers": {
+  "key": "town_drawers",
+  "id": "vintage_wooden_drawer_01",
+  "name": "Vintage Wooden Drawer 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 212672
+ }
+}

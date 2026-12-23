@@ -1,0 +1,282 @@
+{
+ "sources": {
+  "container_side": {
+   "name": "Container Side",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/container_side",
+   "checked": "2026-12-23"
+  },
+  "rusty_metal_04": {
+   "name": "Rusty Metal 04",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rusty_metal_04",
+   "checked": "2026-12-23"
+  },
+  "metal_plate_02": {
+   "name": "Metal Plate 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/metal_plate_02",
+   "checked": "2026-12-23"
+  },
+  "asphalt_02": {
+   "name": "Asphalt 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/asphalt_02",
+   "checked": "2026-12-23"
+  },
+  "wood_planks_grey": {
+   "name": "Wood Planks Grey",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wood_planks_grey",
+   "checked": "2026-12-23"
+  },
+  "dirty_concrete": {
+   "name": "Dirty Concrete",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/dirty_concrete",
+   "checked": "2026-12-23"
+  }
+ },
+ "surfaces": {
+  "prbox": {
+   "id": "container_side",
+   "metres": 1.94,
+   "meanCol": [
+    0.1524,
+    0.1524,
+    0.1524
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 348088,
+      "nor": 290251,
+      "orh": 166876
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 76305,
+      "nor": 46546,
+      "orh": 43696
+     }
+    }
+   ]
+  },
+  "prrust": {
+   "id": "rusty_metal_04",
+   "metres": 2,
+   "meanCol": [
+    0.1071,
+    0.0754,
+    0.0581
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 925943,
+      "nor": 409664,
+      "orh": 263016
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 264175,
+      "nor": 127950,
+      "orh": 72429
+     }
+    }
+   ]
+  },
+  "prhull": {
+   "id": "metal_plate_02",
+   "metres": 2,
+   "meanCol": [
+    0.0809,
+    0.0676,
+    0.0559
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 766818,
+      "nor": 103828,
+      "orh": 278430
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 216332,
+      "nor": 31481,
+      "orh": 74520
+     }
+    }
+   ]
+  },
+  "prdeck": {
+   "id": "asphalt_02",
+   "metres": 3,
+   "meanCol": [
+    0.1126,
+    0.1115,
+    0.1042
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 911954,
+      "nor": 429298,
+      "orh": 332635
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 255063,
+      "nor": 135211,
+      "orh": 82670
+     }
+    }
+   ]
+  },
+  "prwood": {
+   "id": "wood_planks_grey",
+   "metres": 1.5,
+   "meanCol": [
+    0.0651,
+    0.0619,
+    0.0543
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 871950,
+      "nor": 378655,
+      "orh": 199361
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 242471,
+      "nor": 118823,
+      "orh": 53321
+     }
+    }
+   ]
+  },
+  "prwall": {
+   "id": "dirty_concrete",
+   "metres": 3,
+   "meanCol": [
+    0.2458,
+    0.231,
+    0.2025
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 929250,
+      "nor": 437367,
+      "orh": 249928
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 257785,
+      "nor": 139345,
+      "orh": 63743
+     }
+    }
+   ]
+  }
+ }
+}

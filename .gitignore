@@ -1,0 +1,9 @@
+node_modules/
+preview/
+shots/
+.DS_Store
+rivals.html
+rivals.html.br
+rivals.html.gz
+packs/
+release/

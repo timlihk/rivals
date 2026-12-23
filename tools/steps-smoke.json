@@ -1,0 +1,11 @@
+[
+ {"wait":1200,"js":"document.getElementById('menu').style.opacity=0; __game.state","shot":"menu_default"},
+ {"js":"__game.setSetting('map','pier');1","wait":1500,"shot":"menu_pier"},
+ {"js":"__game.setSetting('map','town');1","wait":1500,"shot":"menu_town"},
+ {"js":"__game.setSetting('map','pier');1","wait":1500,"shot":"menu_pier"},
+ {"js":"document.getElementById('menu').style.opacity=1;__game.setSetting('map','pier');__game.startMatch();__game.state","wait":5500,"shot":"fp_spawn"},
+ {"js":"(()=>{const g=__game;const b=g.bot.body,p=g.player.body;p.x=b.x-5;p.z=b.z;p.y=b.y;g.player.yaw=-Math.PI/2;g.player.pitch=0;g.bot.diff={...g.bot.diff,reaction:99};g.player.hp=1e6;return g.state})()","wait":350,"shot":"fp_enemy_5m"},
+ {"js":"__game.input.btn[2]=true;1","wait":600,"shot":"fp_ads"},
+ {"js":"__game.input.btn[0]=true;1","wait":260,"shot":"fp_fire"},
+ {"js":"(()=>{const g=__game;g.input.btn[0]=false;g.input.btn[2]=false;g.player.yaw+=2.2;g.player.pitch=-0.25;return g.state})()","wait":700,"shot":"fp_look"}
+]

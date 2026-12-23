@@ -1,0 +1,380 @@
+{
+ "tex": {
+  "floor": {
+   "key": "floor",
+   "id": "asphalt_04",
+   "name": "Asphalt 04",
+   "authors": [
+    "Jenelle van Heerden",
+    "Sergej Majboroda"
+   ],
+   "dimensions_mm": [
+    4039.9999618530273,
+    4039.9999618530273
+   ],
+   "files": [
+    "tex/floor_col.webp",
+    "tex/floor_nor.webp",
+    "tex/floor_arm.webp"
+   ],
+   "sizes": {
+    "col": 312800,
+    "nor": 472792,
+    "arm": 44624
+   }
+  },
+  "wall": {
+   "key": "wall",
+   "id": "concrete_wall_007",
+   "name": "Concrete Wall 007",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers",
+    "Charlotte Baglioni"
+   ],
+   "dimensions_mm": [
+    2159.9998474121094,
+    2159.9998474121094
+   ],
+   "files": [
+    "tex/wall_col.webp",
+    "tex/wall_nor.webp",
+    "tex/wall_arm.webp"
+   ],
+   "sizes": {
+    "col": 106018,
+    "nor": 172242,
+    "arm": 96588
+   }
+  },
+  "corr": {
+   "key": "corr",
+   "id": "rusty_painted_metal",
+   "name": "Rusty Painted Metal",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "dimensions_mm": [
+    2200.000047683716,
+    2200.000047683716
+   ],
+   "files": [
+    "tex/corr_col.webp",
+    "tex/corr_nor.webp",
+    "tex/corr_arm.webp"
+   ],
+   "sizes": {
+    "col": 296704,
+    "nor": 68436,
+    "arm": 28328
+   },
+   "paint": [
+    0.18116424977779388,
+    0.05126945674419403,
+    0.027320891618728638
+   ]
+  },
+  "wood": {
+   "key": "wood",
+   "id": "wood_planks",
+   "name": "Wood Planks",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "dimensions_mm": [
+    1499.999761581421,
+    1499.999761581421
+   ],
+   "files": [
+    "tex/wood_col.webp",
+    "tex/wood_nor.webp",
+    "tex/wood_arm.webp"
+   ],
+   "sizes": {
+    "col": 77910,
+    "nor": 191468,
+    "arm": 31868
+   }
+  },
+  "planks": {
+   "key": "planks",
+   "id": "weathered_brown_planks",
+   "name": "Weathered Brown Planks",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "dimensions_mm": [
+    1799.9999523162842,
+    1799.9999523162842
+   ],
+   "files": [
+    "tex/planks_col.webp",
+    "tex/planks_nor.webp",
+    "tex/planks_arm.webp"
+   ],
+   "sizes": {
+    "col": 178962,
+    "nor": 399110,
+    "arm": 204108
+   }
+  },
+  "sand": {
+   "key": "sand",
+   "id": "dense_sand",
+   "name": "Dense Sand",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "dimensions_mm": [
+    1800.0000715255737,
+    1800.0000715255737
+   ],
+   "files": [
+    "tex/sand_col.webp",
+    "tex/sand_nor.webp",
+    "tex/sand_arm.webp"
+   ],
+   "sizes": {
+    "col": 119910,
+    "nor": 434498,
+    "arm": 116450
+   }
+  },
+  "stone": {
+   "key": "stone",
+   "id": "sandstone_blocks_08",
+   "name": "Sandstone Blocks 08",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "dimensions_mm": [
+    3000,
+    3000
+   ],
+   "files": [
+    "tex/stone_col.webp",
+    "tex/stone_nor.webp",
+    "tex/stone_arm.webp"
+   ],
+   "sizes": {
+    "col": 30348,
+    "nor": 46198,
+    "arm": 25318
+   }
+  },
+  "asphalt": {
+   "key": "asphalt",
+   "id": "asphalt_pit_lane",
+   "name": "Asphalt Pit Lane",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "dimensions_mm": [
+    2000,
+    2000
+   ],
+   "files": [
+    "tex/asphalt_col.webp",
+    "tex/asphalt_nor.webp",
+    "tex/asphalt_arm.webp"
+   ],
+   "sizes": {
+    "col": 321498,
+    "nor": 505692,
+    "arm": 95638
+   }
+  },
+  "tread": {
+   "key": "tread",
+   "id": "metal_plate",
+   "name": "Metal Plate",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "dimensions_mm": [
+    500,
+    500
+   ],
+   "files": [
+    "tex/tread_col.webp",
+    "tex/tread_nor.webp",
+    "tex/tread_arm.webp"
+   ],
+   "sizes": {
+    "col": 91820,
+    "nor": 273392,
+    "arm": 295988
+   }
+  },
+  "paint": {
+   "key": "paint",
+   "id": "green_metal_rust",
+   "name": "Green Metal Rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "dimensions_mm": [
+    1000,
+    1000
+   ],
+   "files": [
+    "tex/paint_col.webp",
+    "tex/paint_nor.webp",
+    "tex/paint_arm.webp"
+   ],
+   "sizes": {
+    "col": 234506,
+    "nor": 25740,
+    "arm": 74998
+   },
+   "paint": [
+    0.04817182570695877,
+    0.07421357184648514,
+    0.03433980792760849
+   ]
+  },
+  "gravel": {
+   "key": "gravel",
+   "id": "rocky_trail",
+   "name": "Rocky Trail",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "dimensions_mm": [
+    2000,
+    2000
+   ],
+   "files": [
+    "tex/gravel_col.webp",
+    "tex/gravel_nor.webp",
+    "tex/gravel_arm.webp"
+   ],
+   "sizes": {
+    "col": 302210,
+    "nor": 423262,
+    "arm": 236358
+   }
+  },
+  "plaster": {
+   "key": "plaster",
+   "id": "red_plaster_weathered",
+   "name": "Red Plaster Weathered",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "dimensions_mm": [
+    2000,
+    2000
+   ],
+   "files": [
+    "tex/plaster_col.webp",
+    "tex/plaster_nor.webp",
+    "tex/plaster_arm.webp"
+   ],
+   "sizes": {
+    "col": 138298,
+    "nor": 20700,
+    "arm": 55000
+   }
+  },
+  "roof": {
+   "key": "roof",
+   "id": "clay_roof_tiles_02",
+   "name": "Clay Roof Tiles 02",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "dimensions_mm": [
+    2500,
+    2500
+   ],
+   "files": [
+    "tex/roof_col.webp",
+    "tex/roof_nor.webp",
+    "tex/roof_arm.webp"
+   ],
+   "sizes": {
+    "col": 174756,
+    "nor": 192718,
+    "arm": 58896
+   }
+  },
+  "brick": {
+   "key": "brick",
+   "id": "red_brick_03",
+   "name": "Red Brick 03",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "dimensions_mm": [
+    1000,
+    1000
+   ],
+   "files": [
+    "tex/brick_col.webp",
+    "tex/brick_nor.webp",
+    "tex/brick_arm.webp"
+   ],
+   "sizes": {
+    "col": 285976,
+    "nor": 203904,
+    "arm": 74316
+   }
+  },
+  "cobble": {
+   "key": "cobble",
+   "id": "cobblestone_floor_08",
+   "name": "Cobblestone Floor 08",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "dimensions_mm": [
+    2000,
+    2000
+   ],
+   "files": [
+    "tex/cobble_col.webp",
+    "tex/cobble_nor.webp",
+    "tex/cobble_arm.webp"
+   ],
+   "sizes": {
+    "col": 208282,
+    "nor": 233690,
+    "arm": 109668
+   }
+  }
+ },
+ "sky": {
+  "freight": {
+   "id": "kloofendal_38d_partly_cloudy_puresky",
+   "name": "Kloofendal 38d Partly Cloudy (Pure Sky)",
+   "authors": [
+    "Greg Zaal",
+    "Jarod Guest"
+   ],
+   "file": "sky/freight.webp",
+   "bytes": 265400
+  },
+  "pier": {
+   "id": "kloofendal_48d_partly_cloudy_puresky",
+   "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+   "authors": [
+    "Greg Zaal",
+    "Jarod Guest"
+   ],
+   "file": "sky/pier.webp",
+   "bytes": 275466
+  },
+  "bridge": {
+   "id": "table_mountain_1_puresky",
+   "name": "Table Mountain 1 (Pure Sky)",
+   "authors": [
+    "Greg Zaal",
+    "Jarod Guest"
+   ],
+   "file": "sky/bridge.webp",
+   "bytes": 176074
+  }
+ }
+}

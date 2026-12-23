@@ -1,0 +1,211 @@
+// The player's arms: the soldier's skeleton solves the shoulders and elbows (two-bone IK, no mesh drawn), the arm
+// meshes of viewmodel_hand.js follow it from the wrist up and take the grip fits.
+import * as THREE from 'three';
+import { withSoldierAsset } from './soldier_asset.js';
+import { MODEL_YAW } from './soldier_config.js';
+import { Rig, rotateWorld, worldP, worldQ } from './soldier_rig.js';
+import { axisQuat, EU, eulerOrder, eulerQuat, twistAngle } from './soldier_math.js';
+import { TS } from './viewmodel_arms.js';
+import { Glove } from './viewmodel_hand.js';
+import { setOilskin } from './viewmodel_glove.js';
+import { FP_BODY, FP_HAND } from './viewmodel_config.js';
+
+const SIDES = ['r', 'l'];
+const _G = new THREE.Vector3(), _T = new THREE.Vector3(), _E = new THREE.Vector3(), _S = new THREE.Vector3();
+const _F = new THREE.Vector3(), _N = new THREE.Vector3(), _ax = new THREE.Vector3(), _v = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _A = new THREE.Vector3();
+const _gq = new THREE.Quaternion(), _hq = new THREE.Quaternion(), _q = new THREE.Quaternion();
+const FWD = new THREE.Vector3(0, 0, -1), DOWN = new THREE.Vector3(0, -1, 0);
+const cfgCache = {};
+
+// Per-weapon body config (base values overridden by FP_BODY.weapons[id]).
+function cfgFor(id) {
+  if (!cfgCache[id]) {
+    const o = { ...FP_BODY.base, ...(FP_BODY.weapons[id] || {}) };
+    if (!FP_BODY.weapons[id] || !FP_BODY.weapons[id].ads) o.ads = o.ads || FP_BODY.base.ads;
+    cfgCache[id] = o;
+  }
+  return cfgCache[id];
+}
+
+export class FpBody {
+  constructor(parent) {
+    this.root = new THREE.Group();
+    this.root.name = 'fp-body';
+    this.root.userData.fpBody = this; // for the screenshot harness
+    parent.add(this.root);
+    this.parent = parent;
+    this.gloves = {};
+    this.ready = false;
+    this.hidden = { r: false, l: false };
+    this.moveWeight = null;
+    this._lastM = null;
+    this._lastId = '';
+    this._lastAds = 0;
+    this._lastHide = true;
+    this._lastPier = false;
+    this._lastPress = 0;
+    this._lastRelease = 0;
+    this._lastBodyFx = null;
+    withSoldierAsset(({ scene }) => this._init(scene));
+  }
+
+  _init(scene) {
+    const holder = new THREE.Group();
+    holder.rotation.y = MODEL_YAW;
+    holder.add(scene);
+    this.root.add(holder);
+    const drop = [];
+    scene.traverse((o) => { if (o.isSkinnedMesh) drop.push(o); });
+    for (const o of drop) o.parent.remove(o); // only the skeleton is used
+    this.root.scale.setScalar(FP_BODY.scale);
+    this.rig = new Rig(scene, this.root, { hits: false });
+    const tier = globalThis.__game?.qualityLevel;
+    this.neck0 = this.rig.bindP.get(this.rig.neck).clone();
+    for (const s of SIDES) {
+      const side = this.rig.side[s];
+      side.foreAxis = side.hand.position.clone().normalize(); // forearm long axis (bone local)
+      side.clav0 = side.clav.position.clone();
+      const glove = new Glove(TS[s], tier === 'low' ? 'lite' : tier === 'tablet' ? 'tablet' : 'hd');
+      this.parent.add(glove.group);
+      this.gloves[s] = glove;
+    }
+    this.ready = true;
+  }
+
+  setMoveWeight(w) {
+    this.moveWeight = w || null;
+  }
+
+  // m: current view model (after poseHolder / animateParts), id: weapon id, ads: 0..1, hide: scope overlay up
+  update(m, id, ads, hide, pier = false, press = 0, release = 0, bodyFx = null) {
+    this._lastM = m; this._lastId = id; this._lastAds = ads; this._lastHide = hide;
+    this._lastPier = pier; this._lastPress = press; this._lastRelease = release; this._lastBodyFx = bodyFx;
+    if (!this.ready) return;
+    setOilskin(pier);
+    this.root.visible = !hide;
+    for (const s of SIDES) this.gloves[s].group.visible = !hide && !!m.arms[s];
+    if (hide) return;
+    const rig = this.rig, cfg = cfgFor(id);
+    rig.restoreBind();
+    this._placeRoot(m, cfg, ads, bodyFx, this.moveWeight);
+    m.group.updateWorldMatrix(true, true);
+    worldQ(m.group, _gq);
+    const elbowY = bodyFx ? bodyFx.elbowY || 0 : 0;
+    const elbowIn = this.moveWeight ? this.moveWeight.elbowIn || 0 : 0;
+    for (const s of SIDES) {
+      const a = m.arms[s];
+      this._show(s, !!a);
+      if (a) this._reach(s, a, m, press, release, elbowY, elbowIn);
+    }
+  }
+
+  // Re-seat arms and sleeves after draw-stage view-model holder transforms (zero allocation).
+  repose() {
+    if (!this.ready || !this._lastM || this._lastHide) return;
+    const m = this._lastM, rig = this.rig, cfg = cfgFor(this._lastId);
+    const bodyFx = this._lastBodyFx;
+    rig.restoreBind();
+    this._placeRoot(m, cfg, this._lastAds, bodyFx, this.moveWeight);
+    m.group.updateWorldMatrix(true, true);
+    worldQ(m.group, _gq);
+    const elbowY = bodyFx ? bodyFx.elbowY || 0 : 0;
+    const elbowIn = this.moveWeight ? this.moveWeight.elbowIn || 0 : 0;
+    for (const s of SIDES) {
+      const a = m.arms[s];
+      this._show(s, !!a);
+      if (a) this._reach(s, a, m, this._lastPress, this._lastRelease, elbowY, elbowIn);
+    }
+  }
+
+  _placeRoot(m, cfg, ads, bodyFx = null, moveWeight = null) {
+    const k = cfg.scale ?? FP_BODY.scale;
+    const n = cfg.neck, d = cfg.ads;
+    const sc = this.root.scale;
+    sc.x = k; sc.y = k; sc.z = k;
+    const hp = m.holder.position, hip = m.hip;
+    _A.x = n[0] + (d[0] - n[0]) * ads; _A.y = n[1] + (d[1] - n[1]) * ads; _A.z = n[2] + (d[2] - n[2]) * ads;
+    _A.x += (hp.x - (hip[0] * (1 - ads))) * cfg.follow;
+    _A.y += (hp.y - (hip[1] * (1 - ads) - m.sightY * ads)) * cfg.follow;
+    _A.z += (hp.z - (hip[2] * (1 - ads) + m.adsZ * ads)) * cfg.follow;
+    if (bodyFx) {
+      _A.x += bodyFx.x || 0;
+      _A.y += bodyFx.y || 0;
+      _A.z += bodyFx.z || 0;
+    }
+    const mw = moveWeight || this.moveWeight;
+    if (mw) {
+      _A.x += mw.x || 0;
+      _A.y += mw.y || 0;
+      _A.z += mw.z || 0;
+    }
+    EU[0] = cfg.pitch * (1 - ads * 0.5) + (mw ? mw.pitch || 0 : 0);
+    EU[1] = cfg.twist * (1 - ads * 0.3) + (mw ? mw.twist || 0 : 0);
+    EU[2] = 0;
+    eulerOrder(1); eulerQuat(this.root.quaternion);
+    _v.copy(this.neck0).multiplyScalar(k).applyQuaternion(this.root.quaternion);
+    this.root.position.copy(_A).sub(_v);
+    this.root.updateMatrixWorld(true);
+  }
+
+  _show(s, on) {
+    if (this.hidden[s] === !on) return;
+    this.hidden[s] = !on;
+    this.rig.side[s].upper.scale.setScalar(on ? 1 : 1e-4);
+  }
+
+  // One arm onto its grip: wrist target from the fitted hand pose, clavicle shrug, IK (the shoulder gives
+  // way if the grip is out of reach), wrist twist shared with the forearm, then the arm mesh on the wrist.
+  _reach(s, a, m, press, release, elbowY = 0, elbowIn = 0) {
+    const rig = this.rig, side = rig.side[s], hs = FP_HAND.scale;
+    const hand = a.arm.userData.hand, fit = a.arm.userData.fit;
+    if (!fit) return;
+    _G.copy(a.arm.position).applyMatrix4(m.group.matrixWorld);
+    _hq.copy(_gq).multiply(hand.quaternion);
+    _F.copy(FWD).applyQuaternion(_hq); // wrist -> knuckles
+    _N.copy(DOWN).applyQuaternion(_hq); // palm normal, toward the gripped part
+    _T.copy(_G).addScaledVector(_F, -fit.back * hs).addScaledVector(_N, -fit.seat * hs);
+    if (s === 'l' && release > 0) {
+      _T.x -= release*.057; _T.y += release*.041; _T.z -= release*.075;
+    }
+    _E.copy(a.arm.userData.elbow).applyMatrix4(m.group.matrixWorld);
+    _E.y += elbowY;
+    if (elbowIn) _E.x += (s === 'r' ? -elbowIn : elbowIn);
+    side.clav.position.copy(side.clav0);
+    shrug(side, _T, s === 'l' ? FP_BODY.shrugL : FP_BODY.shrugR);
+    worldP(side.upper, _S);
+    _E.sub(_S);
+    rig.limb(side.arm, _T, _E);
+    // out of reach: carry the whole arm the rest of the way from the collarbone
+    worldP(side.hand, _v);
+    _a.subVectors(_T, _v);
+    if (_a.lengthSq() > 1e-8) {
+      worldQ(side.clav.parent, _q);
+      side.clav.position.add(_a.applyQuaternion(_q.invert()).divideScalar(this.root.scale.x));
+      side.clav.updateMatrixWorld(true);
+    }
+    rig.orientHand(side, _F, _N);
+    const tw = twistAngle(side.hand.quaternion, side.foreAxis);
+    EU[0] = tw * FP_BODY.twistShare;
+    side.fore.quaternion.multiply(axisQuat(_q, side.foreAxis));
+    side.fore.updateMatrixWorld(true);
+    rig.orientHand(side, _F, _N);
+    const gl = this.gloves[s];
+    gl.place(this.parent, _T, _F, _N, hs, worldP(side.fore, _v), worldP(side.upper, _S));
+    gl.pose(fit, s === 'r' && (a.style === 'pistol' || a.style === 'handgun') ? press : 0, s === 'l' ? release : 0);
+  }
+}
+
+// Turn the clavicle part of the way toward the hand target so the shoulder follows the reach.
+function shrug(side, T, share) {
+  worldP(side.clav, _a);
+  worldP(side.upper, _b).sub(_a);
+  _v.subVectors(T, _a);
+  const ang = _b.angleTo(_v);
+  _ax.crossVectors(_b, _v);
+  if (_ax.lengthSq() < 1e-10) return;
+  _ax.normalize();
+  EU[0] = ang * share; if (EU[0] > 0.45) EU[0] = 0.45;
+  axisQuat(_q, _ax);
+  rotateWorld(side.clav, _q);
+}

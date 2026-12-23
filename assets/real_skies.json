@@ -1,0 +1,432 @@
+{
+ "sources": {
+  "table_mountain_1_puresky": {
+   "name": "Table Mountain 1 (Pure Sky)",
+   "authors": [
+    "Greg Zaal",
+    "Jarod Guest"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/table_mountain_1_puresky",
+   "checked": "2026-12-23"
+  },
+  "hilly_terrain_01_puresky": {
+   "name": "Hilly Terrain 01 (Pure Sky)",
+   "authors": [
+    "Jarod Guest",
+    "Sergej Majboroda"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/hilly_terrain_01_puresky",
+   "checked": "2026-12-23"
+  },
+  "scythian_tombs_puresky": {
+   "name": "Scythian Tombs (Pure Sky)",
+   "authors": [
+    "Jarod Guest",
+    "Sergej Majboroda"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/scythian_tombs_puresky",
+   "checked": "2026-12-23"
+  },
+  "qwantani_late_afternoon_puresky": {
+   "name": "Qwantani Late Afternoon (Pure Sky)",
+   "authors": [
+    "Greg Zaal",
+    "Jarod Guest"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/qwantani_late_afternoon_puresky",
+   "checked": "2026-12-23"
+  },
+  "syferfontein_18d_clear_puresky": {
+   "name": "Syferfontein 18d Clear (Pure Sky)",
+   "authors": [
+    "Greg Zaal",
+    "Jarod Guest"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/syferfontein_18d_clear_puresky",
+   "checked": "2026-12-23"
+  }
+ },
+ "skies": {
+  "pier": {
+   "id": "table_mountain_1_puresky",
+   "mirror": false,
+   "elMin": -4,
+   "k": 3.9957,
+   "sunDir": [
+    0.9115,
+    0.2164,
+    0.3498
+   ],
+   "photoSunEl": 12.8611,
+   "mapSunEl": 12.4975,
+   "sunE": [
+    4.1603,
+    3.716,
+    2.3996
+   ],
+   "skyE": [
+    0.4665,
+    0.5292,
+    0.7083
+   ],
+   "horizon": [
+    0.4323,
+    0.5099,
+    0.504
+   ],
+   "zenith": [
+    0.0699,
+    0.0797,
+    0.1125
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2715157
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 754619
+    }
+   ]
+  },
+  "port": {
+   "id": "table_mountain_1_puresky",
+   "mirror": true,
+   "elMin": -4,
+   "k": 3.9957,
+   "sunDir": [
+    0.8406,
+    0.2502,
+    0.4804
+   ],
+   "photoSunEl": 12.8611,
+   "mapSunEl": 14.4886,
+   "sunE": [
+    4.1603,
+    3.716,
+    2.3996
+   ],
+   "skyE": [
+    0.4665,
+    0.5292,
+    0.7083
+   ],
+   "horizon": [
+    0.4323,
+    0.5099,
+    0.504
+   ],
+   "zenith": [
+    0.0699,
+    0.0797,
+    0.1125
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2736514
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 762167
+    }
+   ]
+  },
+  "bridge": {
+   "id": "hilly_terrain_01_puresky",
+   "mirror": false,
+   "elMin": -4,
+   "k": 1.0191,
+   "sunDir": [
+    0.7618,
+    0.2406,
+    -0.6014
+   ],
+   "photoSunEl": 11.4151,
+   "mapSunEl": 13.9207,
+   "sunE": [
+    3.0866,
+    2.391,
+    0.9228
+   ],
+   "skyE": [
+    1.5577,
+    2.1621,
+    2.545
+   ],
+   "horizon": [
+    1.2142,
+    1.062,
+    0.7477
+   ],
+   "zenith": [
+    0.1687,
+    0.3128,
+    0.4417
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2425356
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 668918
+    }
+   ]
+  },
+  "school": {
+   "id": "scythian_tombs_puresky",
+   "mirror": false,
+   "elMin": -4,
+   "k": 0.4178,
+   "sunDir": [
+    -0.853,
+    0.259,
+    0.453
+   ],
+   "photoSunEl": 13.169,
+   "mapSunEl": 15.0115,
+   "sunE": [
+    0.3012,
+    0.21,
+    0.1109
+   ],
+   "skyE": [
+    4.2317,
+    4.29,
+    4.4545
+   ],
+   "horizon": [
+    1.3984,
+    1.2115,
+    1.0074
+   ],
+   "zenith": [
+    0.8761,
+    0.9329,
+    1.0338
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2520686
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 729995
+    }
+   ]
+  },
+  "namwai": {
+   "id": "scythian_tombs_puresky",
+   "mirror": true,
+   "elMin": -4,
+   "k": 0.4178,
+   "sunDir": [
+    -0.7832,
+    0.2761,
+    -0.5571
+   ],
+   "photoSunEl": 13.169,
+   "mapSunEl": 16.0256,
+   "sunE": [
+    0.3012,
+    0.21,
+    0.1109
+   ],
+   "skyE": [
+    4.2317,
+    4.29,
+    4.4545
+   ],
+   "horizon": [
+    1.3984,
+    1.2115,
+    1.0074
+   ],
+   "zenith": [
+    0.8761,
+    0.9329,
+    1.0338
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2540082
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 733638
+    }
+   ]
+  },
+  "town": {
+   "id": "qwantani_late_afternoon_puresky",
+   "mirror": false,
+   "elMin": -4,
+   "k": 1.6508,
+   "sunDir": [
+    -0.8941,
+    0.3051,
+    -0.328
+   ],
+   "photoSunEl": 19.0981,
+   "mapSunEl": 17.7617,
+   "sunE": [
+    9.2766,
+    7.4702,
+    5.2969
+   ],
+   "skyE": [
+    1.0336,
+    1.3458,
+    1.8072
+   ],
+   "horizon": [
+    0.8484,
+    0.8092,
+    0.7262
+   ],
+   "zenith": [
+    0.1342,
+    0.1982,
+    0.3135
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2062082
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 569471
+    }
+   ]
+  },
+  "oceanpark": {
+   "id": "syferfontein_18d_clear_puresky",
+   "mirror": false,
+   "elMin": -4,
+   "k": 4.2772,
+   "sunDir": [
+    -0.2208,
+    0.4848,
+    0.8463
+   ],
+   "photoSunEl": 18.3853,
+   "mapSunEl": 28.9986,
+   "sunE": [
+    15.3735,
+    13.3127,
+    8.2391
+   ],
+   "skyE": [
+    0.3808,
+    0.5832,
+    1.011
+   ],
+   "horizon": [
+    0.5685,
+    0.6042,
+    0.5539
+   ],
+   "zenith": [
+    0.036,
+    0.0675,
+    0.1455
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2287979
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 622149
+    }
+   ]
+  },
+  "hkcentral": {
+   "id": "table_mountain_1_puresky",
+   "mirror": false,
+   "elMin": -4,
+   "k": 3.9957,
+   "sunDir": [
+    0.1311,
+    0.3341,
+    -0.9334
+   ],
+   "photoSunEl": 12.8611,
+   "mapSunEl": 19.5198,
+   "sunE": [
+    4.1603,
+    3.716,
+    2.3996
+   ],
+   "skyE": [
+    0.4665,
+    0.5292,
+    0.7083
+   ],
+   "horizon": [
+    0.4323,
+    0.5099,
+    0.504
+   ],
+   "zenith": [
+    0.0699,
+    0.0797,
+    0.1125
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "width": 4096,
+     "height": 1068,
+     "bytes": 2780997
+    },
+    {
+     "tier": "tablet",
+     "width": 2048,
+     "height": 536,
+     "bytes": 774651
+    }
+   ]
+  }
+ }
+}

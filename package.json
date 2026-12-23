@@ -1,0 +1,17 @@
+{
+  "name": "rivals-game",
+  "version": "1.0.0",
+  "description": "RIVALS-style 1v1 shooter: readable source and build script",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev",
+    "serve": "node server.js",
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "shots": "node tools/shot.mjs tools/steps-smoke.json"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.170.0"
+  }
+}

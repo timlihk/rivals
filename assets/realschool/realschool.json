@@ -1,0 +1,375 @@
+{
+ "sources": {
+  "plaster_grey_04": {
+   "name": "Plaster Grey 04",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/plaster_grey_04",
+   "checked": "2026-12-18"
+  },
+  "linoleum_brown": {
+   "name": "Linoleum Brown",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/linoleum_brown",
+   "checked": "2026-12-18"
+  },
+  "granite_tile": {
+   "name": "Granite Tile",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/granite_tile",
+   "checked": "2026-12-18"
+  },
+  "oak_veneer_01": {
+   "name": "Oak Veneer 01",
+   "authors": [
+    "Jenelle van Heerden"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/oak_veneer_01",
+   "checked": "2026-12-18"
+  },
+  "concrete_wall_006": {
+   "name": "Concrete Wall 006",
+   "authors": [
+    "Dario Barresi",
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/concrete_wall_006",
+   "checked": "2026-12-18"
+  },
+  "concrete_floor_01": {
+   "name": "Concrete Floor 01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/concrete_floor_01",
+   "checked": "2026-12-18"
+  },
+  "rubberized_track": {
+   "name": "Rubberized Track",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rubberized_track",
+   "checked": "2026-12-23"
+  },
+  "brown_mud_leaves_01": {
+   "name": "Brown Mud Leaves 01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/brown_mud_leaves_01",
+   "checked": "2026-12-23"
+  }
+ },
+ "surfaces": {
+  "scpaint": {
+   "id": "plaster_grey_04",
+   "metres": 1.5,
+   "meanCol": [
+    0.2801,
+    0.2677,
+    0.2334
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 850725,
+      "nor": 426087,
+      "orh": 309949
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 239946,
+      "nor": 135268,
+      "orh": 71429
+     }
+    }
+   ]
+  },
+  "sclino": {
+   "id": "linoleum_brown",
+   "metres": 2,
+   "meanCol": [
+    0.2645,
+    0.1948,
+    0.1328
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 781458,
+      "nor": 300959,
+      "orh": 252090
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 218490,
+      "nor": 58043,
+      "orh": 62131
+     }
+    }
+   ]
+  },
+  "sctile": {
+   "id": "granite_tile",
+   "metres": 2.3,
+   "meanCol": [
+    0.0772,
+    0.0776,
+    0.0779
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 774669,
+      "nor": 332427,
+      "orh": 207607
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 216189,
+      "nor": 85904,
+      "orh": 52237
+     }
+    }
+   ]
+  },
+  "scoak": {
+   "id": "oak_veneer_01",
+   "metres": 1.83,
+   "meanCol": [
+    0.3167,
+    0.2105,
+    0.1213
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 804285,
+      "nor": 227060,
+      "orh": 255079
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 217780,
+      "nor": 40629,
+      "orh": 70882
+     }
+    }
+   ]
+  },
+  "sccast": {
+   "id": "concrete_wall_006",
+   "metres": 2,
+   "meanCol": [
+    0.0969,
+    0.0827,
+    0.0694
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 806161,
+      "nor": 433886,
+      "orh": 285849
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 228976,
+      "nor": 138870,
+      "orh": 75509
+     }
+    }
+   ]
+  },
+  "scslab": {
+   "id": "concrete_floor_01",
+   "metres": 2,
+   "meanCol": [
+    0.1765,
+    0.1562,
+    0.1248
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 941379,
+      "nor": 407854,
+      "orh": 326318
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 264017,
+      "nor": 131819,
+      "orh": 82017
+     }
+    }
+   ]
+  },
+  "scrub": {
+   "id": "rubberized_track",
+   "metres": 2,
+   "meanCol": [
+    0.1286,
+    0.0666,
+    0.0599
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 1024,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 218335,
+      "nor": 425927,
+      "orh": 316958
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 512,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 77988,
+      "nor": 132710,
+      "orh": 72247
+     }
+    }
+   ]
+  },
+  "scsoil": {
+   "id": "brown_mud_leaves_01",
+   "metres": 1.3,
+   "meanCol": [
+    0.1283,
+    0.0979,
+    0.0457
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 1034613,
+      "nor": 468385,
+      "orh": 326277
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 288276,
+      "nor": 148353,
+      "orh": 82883
+     }
+    }
+   ]
+  }
+ }
+}

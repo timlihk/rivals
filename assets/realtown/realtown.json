@@ -1,0 +1,329 @@
+{
+  "sources": {
+    "cobblestone_floor_03": {
+      "name": "Cobblestone Floor 03",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "licence": "CC0 1.0",
+      "page": "https://polyhaven.com/a/cobblestone_floor_03",
+      "checked": "2026-12-18"
+    },
+    "red_brick": {
+      "name": "Red Brick",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "licence": "CC0 1.0",
+      "page": "https://polyhaven.com/a/red_brick",
+      "checked": "2026-12-18"
+    },
+    "clay_roof_tiles_02": {
+      "name": "Clay Roof Tiles 02",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "licence": "CC0 1.0",
+      "page": "https://polyhaven.com/a/clay_roof_tiles_02",
+      "checked": "2026-12-18"
+    },
+    "old_planks_02": {
+      "name": "Old Planks 02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "licence": "CC0 1.0",
+      "page": "https://polyhaven.com/a/old_planks_02",
+      "checked": "2026-12-18"
+    },
+    "bark_brown_02": {
+      "name": "Bark Brown 02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "licence": "CC0 1.0",
+      "page": "https://polyhaven.com/a/bark_brown_02",
+      "checked": "2026-12-18"
+    },
+    "plaster_grey_04": {
+      "name": "Plaster Grey 04",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "licence": "CC0 1.0",
+      "page": "https://polyhaven.com/a/plaster_grey_04",
+      "checked": "2026-12-18"
+    },
+    "worn_rock_natural_01": {
+      "name": "Worn Rock Natural 01",
+      "authors": [
+        "Rob Tuytel",
+        "Dimitrios Savva"
+      ],
+      "licence": "CC0 1.0",
+      "page": "https://polyhaven.com/a/worn_rock_natural_01",
+      "checked": "2026-12-18"
+    }
+  },
+  "surfaces": {
+    "tplaster": {
+      "id": "plaster_grey_04",
+      "metres": 1.5,
+      "meanCol": [
+        0.2768,
+        0.2666,
+        0.2379
+      ],
+      "tiers": [
+        {
+          "tier": "full",
+          "sizes": {
+            "col": 2048,
+            "nor": 1024,
+            "orh": 512
+          },
+          "bytes": {
+            "col": 833151,
+            "nor": 426087,
+            "orh": 308966
+          }
+        },
+        {
+          "tier": "tablet",
+          "sizes": {
+            "col": 1024,
+            "nor": 512,
+            "orh": 256
+          },
+          "bytes": {
+            "col": 234523,
+            "nor": 135268,
+            "orh": 70478
+          }
+        }
+      ]
+    },
+    "tsetts": {
+      "id": "cobblestone_floor_03",
+      "metres": 2.4,
+      "meanCol": [
+        0.1868,
+        0.1718,
+        0.1382
+      ],
+      "tiers": [
+        {
+          "tier": "full",
+          "sizes": {
+            "col": 2048,
+            "nor": 1024,
+            "orh": 512
+          },
+          "bytes": {
+            "col": 913009,
+            "nor": 403190,
+            "orh": 254106
+          }
+        },
+        {
+          "tier": "tablet",
+          "sizes": {
+            "col": 1024,
+            "nor": 512,
+            "orh": 256
+          },
+          "bytes": {
+            "col": 260956,
+            "nor": 135382,
+            "orh": 68556
+          }
+        }
+      ]
+    },
+    "tashlar": {
+      "id": "worn_rock_natural_01",
+      "metres": 2,
+      "meanCol": [
+        0.3201,
+        0.2643,
+        0.1945
+      ],
+      "tiers": [
+        {
+          "tier": "full",
+          "sizes": {
+            "col": 2048,
+            "nor": 1024,
+            "orh": 512
+          },
+          "bytes": {
+            "col": 871303,
+            "nor": 421950,
+            "orh": 244237
+          }
+        },
+        {
+          "tier": "tablet",
+          "sizes": {
+            "col": 1024,
+            "nor": 512,
+            "orh": 256
+          },
+          "bytes": {
+            "col": 246984,
+            "nor": 137772,
+            "orh": 66664
+          }
+        }
+      ]
+    },
+    "tbrick": {
+      "id": "red_brick",
+      "metres": 1.4,
+      "meanCol": [
+        0.2573,
+        0.1416,
+        0.095
+      ],
+      "tiers": [
+        {
+          "tier": "full",
+          "sizes": {
+            "col": 1024,
+            "nor": 1024,
+            "orh": 512
+          },
+          "bytes": {
+            "col": 245391,
+            "nor": 432430,
+            "orh": 267607
+          }
+        },
+        {
+          "tier": "tablet",
+          "sizes": {
+            "col": 512,
+            "nor": 512,
+            "orh": 256
+          },
+          "bytes": {
+            "col": 90732,
+            "nor": 136876,
+            "orh": 69776
+          }
+        }
+      ]
+    },
+    "troof": {
+      "id": "clay_roof_tiles_02",
+      "metres": 2.5,
+      "meanCol": [
+        0.2655,
+        0.0932,
+        0.0393
+      ],
+      "tiers": [
+        {
+          "tier": "full",
+          "sizes": {
+            "col": 2048,
+            "nor": 1024,
+            "orh": 512
+          },
+          "bytes": {
+            "col": 947037,
+            "nor": 431484,
+            "orh": 229467
+          }
+        },
+        {
+          "tier": "tablet",
+          "sizes": {
+            "col": 1024,
+            "nor": 512,
+            "orh": 256
+          },
+          "bytes": {
+            "col": 271274,
+            "nor": 134128,
+            "orh": 63238
+          }
+        }
+      ]
+    },
+    "ttimber": {
+      "id": "old_planks_02",
+      "metres": 2,
+      "meanCol": [
+        0.1125,
+        0.0913,
+        0.0712
+      ],
+      "tiers": [
+        {
+          "tier": "full",
+          "sizes": {
+            "col": 2048,
+            "nor": 1024,
+            "orh": 512
+          },
+          "bytes": {
+            "col": 772932,
+            "nor": 383788,
+            "orh": 227691
+          }
+        },
+        {
+          "tier": "tablet",
+          "sizes": {
+            "col": 1024,
+            "nor": 512,
+            "orh": 256
+          },
+          "bytes": {
+            "col": 219820,
+            "nor": 120703,
+            "orh": 62615
+          }
+        }
+      ]
+    },
+    "tbark": {
+      "id": "bark_brown_02",
+      "metres": 1,
+      "meanCol": [
+        0.1093,
+        0.0967,
+        0.0705
+      ],
+      "tiers": [
+        {
+          "tier": "full",
+          "sizes": {
+            "col": 1024,
+            "nor": 512,
+            "orh": 256
+          },
+          "bytes": {
+            "col": 276606,
+            "nor": 145112,
+            "orh": 73043
+          }
+        },
+        {
+          "tier": "tablet",
+          "sizes": {
+            "col": 512,
+            "nor": 256,
+            "orh": 128
+          },
+          "bytes": {
+            "col": 100095,
+            "nor": 52653,
+            "orh": 19706
+          }
+        }
+      ]
+    }
+  }
+}

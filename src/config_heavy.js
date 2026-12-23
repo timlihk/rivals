@@ -1,0 +1,55 @@
+import { ROUNDS } from './config_ballistics.js';
+// Round-1 heavy weapons (TEMPEST minigun, THUMPER 40, NIGHTJAR crossbow, SCORCHER flamethrower), merged into
+// WEAPONS by config.js. A factory taking config.js's NOISE table, so there is no circular import. Field
+// meanings are documented above WEAPONS in config.js.
+export const heavyWeapons = (NOISE) => ({
+  minigun: {
+    id: 'minigun', cat: 'heavy', name: 'TEMPEST MINIGUN', short: 'MINIGUN', cls: 'MINIGUN', slot: 0, auto: true,
+    dmg: 15, head: 1.8, limb: 0.7, pellets: 1, moveMul: 0.90,
+    interval: 0.045, mag: 150, reserve: 150, reload: 4.6,
+    spreadHip: 2.0, spreadAds: 0.9, bloom: 0.06, bloomMax: 3.2, bloomRecover: 3, moveSpread: 1.4,
+    recoil: { up: 0.2, upEnd: 0.1, ease: 10, side: 0.32, sidePeriod: 9, sideBias: 0.04, jitter: 0.12, recover: 0.75, rate: 7, reset: 0.4 },
+    kick: 0.006, sway: 0.2,
+    falloffStart: 25, falloffEnd: 70, falloffMin: 0.6,
+    ...ROUNDS.minigun, tracerEvery: 3,
+    spinUp: 0.45, spinDown: 1.2, spinMoveMul: 0.55, spinBarrels: 6,
+    desc: 'Spin up, then a 150-round storm. Slow on your feet.',
+    stats: { dmg: 0.45, rate: 1.0, range: 0.5 },
+  },
+  gl: {
+    id: 'gl', cat: 'heavy', name: 'THUMPER 40', short: 'THUMPER', cls: 'GRENADE LAUNCHER', slot: 0, auto: false,
+    dmg: 105, head: 1, limb: 1, pellets: 1, moveMul: 0.88,
+    interval: 0.6, mag: 6, reserve: 12, reload: 0.55, shellReload: true,
+    spreadHip: 1.6, spreadAds: 0.3, bloom: 0, bloomMax: 0, bloomRecover: 10, moveSpread: 1.0,
+    recoil: { up: 3.0, upEnd: 3.0, ease: 1, side: 0.6, sidePeriod: 2, sideBias: 0, jitter: 0.4, recover: 0.6, rate: 4.5, reset: 0.8 },
+    kick: 0.06, sway: 0.14,
+    falloffStart: 999, falloffEnd: 999, falloffMin: 1,
+    projectile: 'nade40', speed: 30, gravity: 9.81, radius: 4.5, selfMul: 0.5, fuse: 1.4, restitution: 0.45, friction: 0.7,
+    noise: NOISE.launcher,
+    desc: 'Six-round drum of bouncing 40 mm. Pops on a direct hit.',
+    stats: { dmg: 0.8, rate: 0.35, range: 0.55 },
+  },
+  crossbow: {
+    id: 'crossbow', cat: 'rifle', name: 'NIGHTJAR CROSSBOW', short: 'CROSSBOW', cls: 'CROSSBOW', slot: 0, auto: false,
+    dmg: 95, head: 2.0, limb: 0.7, pellets: 1, moveMul: 0.90,
+    interval: 0.5, mag: 1, reserve: 14, reload: 1.6,
+    spreadHip: 1.8, spreadAds: 0.0, bloom: 0, bloomMax: 0, bloomRecover: 10, moveSpread: 1.6,
+    recoil: { up: 1.2, upEnd: 1.2, ease: 1, side: 0.3, sidePeriod: 2, sideBias: 0, jitter: 0.2, recover: 0.7, rate: 5, reset: 0.8 },
+    kick: 0.03, sway: 0.12,
+    falloffStart: 999, falloffEnd: 999, falloffMin: 1,
+    projectile: 'arrow', speed: 65, gravity: 9.81, stick: true, noise: NOISE.crossbow,
+    desc: 'Silent bolt with real drop. A headshot is lethal.',
+    stats: { dmg: 0.9, rate: 0.12, range: 0.7 },
+  },
+  flamer: {
+    id: 'flamer', cat: 'heavy', name: 'SCORCHER FLAMETHROWER', short: 'FLAMER', cls: 'FLAMETHROWER', slot: 0, auto: true,
+    dmg: 4, head: 1, limb: 1, pellets: 1, moveMul: 0.95,
+    interval: 0.06, mag: 100, reserve: 200, reload: 3.2,
+    spreadHip: 0, spreadAds: 0, bloom: 0, bloomMax: 0, bloomRecover: 10, moveSpread: 0,
+    kick: 0.004, sway: 0.05,
+    falloffStart: 5, falloffEnd: 12, falloffMin: 0.45,
+    flame: { range: 12, cone: 9, speed: 18, particles: 2, core: 10, coreCurve: 1.7, coreNear: 0.14, coreFar: 1.3 }, noise: NOISE.flame,
+    desc: 'Short fire stream that burns while they stay in it.',
+    stats: { dmg: 0.75, rate: 1.0, range: 0.12 },
+  },
+});

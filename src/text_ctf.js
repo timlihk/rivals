@@ -1,0 +1,38 @@
+// Capture the Flag words in English and Chinese, registered with the one lookup
+// (src/i18n.js, src/text_all.js). Pure data. Chinese follows the design notes (旗帜, 扛旗者, 夺回, 基地).
+export const CTF_TEXT = {
+  en: {
+    ctfTitle: 'CAPTURE THE FLAG', ctfBlue: 'BLUE', ctfRed: 'RED',
+    ctfBrief: 'First to {caps} captures or the most at {mins} min · you are {team}',
+    ctfNoMap: 'Capture the Flag is not offered on this map',
+    ctfMode: 'Capture the Flag', ctfModeNo: 'Capture the Flag · not on this map', ctfCaps: 'Captures', ctfCaps1: '1 capture', ctfCapsN: '{n} captures',
+    ctfHome: 'HOME', ctfTaken: 'TAKEN', ctfDropped: 'DROPPED {s}', ctfYou: 'YOU',
+    ctfYouHave: 'YOU HAVE THE FLAG · TAKE IT HOME', ctfNeedHome: 'YOUR FLAG MUST BE HOME TO SCORE',
+    ctfNoSpecial: 'Flag carriers cannot use gadgets',
+    ctfDroneHome: 'Drone called back: you carry the flag',
+    ctfMkAttack: 'ENEMY FLAG', ctfMkDefend: 'OUR FLAG', ctfMkCarrier: 'CARRIER', ctfMkReturn: 'RETURN', ctfMkBase: 'HOME BASE',
+    ctfOurTaken: 'Our flag has been taken', ctfWeTake: 'We have the enemy flag', ctfYouTake: 'You have the enemy flag',
+    ctfOurDropped: 'Our flag was dropped', ctfTheirDropped: 'The enemy flag was dropped',
+    ctfOurReturned: 'Our flag is back', ctfTheirReturned: 'The enemy flag went back',
+    ctfWeCapture: 'We captured the flag', ctfTheyCapture: 'The enemy captured our flag',
+    ctfOvertime: 'Overtime · the next capture wins', ctfDraw: 'Draw',
+    ctfWave: 'NEXT WAVE {s}', ctfWaveIn: 'Next wave in', ctfDist: '{m} m',
+  },
+  zh: {
+    ctfTitle: '夺旗', ctfBlue: '蓝队', ctfRed: '红队',
+    ctfBrief: '先夺旗 {caps} 次获胜，或 {mins} 分钟时夺旗多者获胜 · 你在{team}',
+    ctfNoMap: '本地图不能玩夺旗',
+    ctfMode: '夺旗', ctfModeNo: '夺旗 · 本地图不可用', ctfCaps: '夺旗次数', ctfCaps1: '1 次夺旗', ctfCapsN: '{n} 次夺旗',
+    ctfHome: '在基地', ctfTaken: '被夺走', ctfDropped: '掉落 {s}', ctfYou: '你',
+    ctfYouHave: '你扛着敌旗 · 带回基地', ctfNeedHome: '我方旗帜回到基地才能得分',
+    ctfNoSpecial: '扛旗时不能用特殊武器',
+    ctfDroneHome: '无人机已召回：你正扛着旗',
+    ctfMkAttack: '敌方旗帜', ctfMkDefend: '我方旗帜', ctfMkCarrier: '扛旗者', ctfMkReturn: '夺回', ctfMkBase: '我方基地',
+    ctfOurTaken: '我方旗帜被夺走了', ctfWeTake: '我们拿到了敌方旗帜', ctfYouTake: '你拿到了敌方旗帜',
+    ctfOurDropped: '我方旗帜掉落了', ctfTheirDropped: '敌方旗帜掉落了',
+    ctfOurReturned: '我方旗帜已归位', ctfTheirReturned: '敌方旗帜已归位',
+    ctfWeCapture: '我方夺旗得分', ctfTheyCapture: '敌方夺旗得分',
+    ctfOvertime: '加时 · 下一次夺旗获胜', ctfDraw: '平局',
+    ctfWave: '下一波 {s}', ctfWaveIn: '下一波重生', ctfDist: '{m} 米',
+  },
+};

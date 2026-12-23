@@ -1,0 +1,389 @@
+{
+ "pier": {
+  "graph": {
+   "nodes": 10176,
+   "links": 75382,
+   "nComp": 25,
+   "mainList": 9706,
+   "nodeHash": "91f1a30ddfa28250933fc5581dc92a8c",
+   "linkHash": "d8f500327574f5e3fcf8250ea1f8af33",
+   "cellHash": "0cbb712903d7823ba2178746b6dc52e2",
+   "compHash": "30b3f915f1bd1ed8bd2c2c70e74d6f2b"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 184,
+   "pathHash": "7a9d92fea4719ea2c6a58391d0163495"
+  },
+  "api": "0b6bfe066e42a65314d81eaa4bfe781f",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 10232,
+    "links": 75468,
+    "nComp": 25,
+    "mainList": 9711,
+    "nodeHash": "826c89abb888b55020891092a203b845",
+    "linkHash": "2d439bfc8cc329991f8e4ac9db9a9c7e",
+    "cellHash": "79b3db69cd1bfb133b31fd171cbcf020",
+    "compHash": "8e33448716d26e94c665c2fd6658573f"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 35,
+    "pathHash": "2f7bda979323b4c313532ddd9c5629e8"
+   },
+   "restores": true
+  }
+ },
+ "bridge": {
+  "graph": {
+   "nodes": 6626,
+   "links": 57036,
+   "nComp": 15,
+   "mainList": 6226,
+   "nodeHash": "d3b4f1b7eebb7d2c10f52ba4fd025bd6",
+   "linkHash": "0ccb1d59f5ee37a1aed434962f384857",
+   "cellHash": "416d7e188ec70294c874700f7ff41abc",
+   "compHash": "fc7f8a1146ff9e8f2fcbcb80790bdfc4"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 166,
+   "pathHash": "1258789645a49cb1d10a03d2d90f03e0"
+  },
+  "api": "87b803621bb47dea35d5e900a89ff848",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 6755,
+    "links": 57426,
+    "nComp": 15,
+    "mainList": 6261,
+    "nodeHash": "8d2e91a5d15de423a89210d56218146d",
+    "linkHash": "516370fbb78977b3b6e4c5cf9ba80fee",
+    "cellHash": "5ad15b608402380874df7dee44dd709a",
+    "compHash": "270fb7fdd0062640240041f028e7f616"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 36,
+    "pathHash": "b3ed310524e89e1240278dbc368bd8ca"
+   },
+   "restores": true
+  }
+ },
+ "port": {
+  "graph": {
+   "nodes": 47249,
+   "links": 348602,
+   "nComp": 75,
+   "mainList": 41327,
+   "nodeHash": "e06bc2c66c7fbfe17a99a57505892d8f",
+   "linkHash": "13bfc0f95ab9fb54f4b814220fdea50b",
+   "cellHash": "e74977faf851ccfc511c70af0f406996",
+   "compHash": "541536756499b419967c6c0c8ae4020b"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 177,
+   "pathHash": "8d636de2f8e44ec82c543732f4064b48"
+  },
+  "api": "ef2703f79b155237b51d5181c5dd6228",
+  "patch": {
+   "critical": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 47374,
+    "links": 348765,
+    "nComp": 75,
+    "mainList": 41340,
+    "nodeHash": "c6fbeb101ddff883b5a3b94673b93d1c",
+    "linkHash": "1a8eabb46b89371ba19172d829c580b4",
+    "cellHash": "c2ddbfdb9a13010d0585ecb0138468d6",
+    "compHash": "5c5211bea3f1b08175079fec07eb1877"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 35,
+    "pathHash": "2235d32ddb8d3e0cf15f1bdbbc7fe32f"
+   },
+   "restores": true
+  }
+ },
+ "town": {
+  "graph": {
+   "nodes": 45194,
+   "links": 340114,
+   "nComp": 65,
+   "mainList": 38556,
+   "nodeHash": "663f2db7cf7b6a2ebdff0452b1c93894",
+   "linkHash": "10d713702b162d97567cad63829076d8",
+   "cellHash": "b02640abef02ef16d48b3889f6b835e3",
+   "compHash": "3fb256b4117a92edc45b4f36e256a3c9"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 178,
+   "pathHash": "682f18339530ea631624a0e62564b9bb"
+  },
+  "api": "76ac38de11518eac7b9c218f63b47277",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 45304,
+    "links": 340122,
+    "nComp": 65,
+    "mainList": 38558,
+    "nodeHash": "8487aea224442b139735aa93830bb551",
+    "linkHash": "995189ab49a546d977ae9d2f804ac894",
+    "cellHash": "aef0e822d2a5c26e227ca32a8f9e31cb",
+    "compHash": "3abcfde18097158bae9b11dc10f2dfe6"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 32,
+    "pathHash": "390531c528cd9daa3d85566726bc8944"
+   },
+   "restores": true
+  }
+ },
+ "hkcentral": {
+  "graph": {
+   "nodes": 55051,
+   "links": 418234,
+   "nComp": 42,
+   "mainList": 48370,
+   "nodeHash": "e9879dc218c67074b7a001a589ee7092",
+   "linkHash": "440095bd2ed902469e46a2e846a92bb5",
+   "cellHash": "16a1ddb9315db4a31f16540ac3ab78e7",
+   "compHash": "44e16351b9358881738ec0bcfe1375fb"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 171,
+   "pathHash": "d88ae55dff005be2a172feae57d07f8a"
+  },
+  "api": "4a37eca259b8391f3e6f1ac50aa4b344",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    false,
+    true
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 55211,
+    "links": 418556,
+    "nComp": 42,
+    "mainList": 48401,
+    "nodeHash": "7143dac366c04284989af3b29e19d60c",
+    "linkHash": "545a87ac90978c1a8f39137b06e71f45",
+    "cellHash": "e2ff931a3304cd8fbe76e71a1c7aa1db",
+    "compHash": "38b6f425d48c19263e031fcf0552eac6"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 35,
+    "pathHash": "e6f8aa9d7404cd13b8e8e09270a20b14"
+   },
+   "restores": true
+  }
+ },
+ "namwai": {
+  "graph": {
+   "nodes": 61100,
+   "links": 521478,
+   "nComp": 37,
+   "mainList": 53352,
+   "nodeHash": "c019be6f88990938f05cf2e23dcbac71",
+   "linkHash": "daf6575bd0acd0ac8724a6df276a5e80",
+   "cellHash": "7fce728962f06ef15496840529dcfc88",
+   "compHash": "aaf0b1bf26473574d576f3347b1c736b"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 188,
+   "pathHash": "bc6f67db6ad1b1de00ee76ecbd3a8b1f"
+  },
+  "api": "42207922b372ea220ccdcac4686e3eb5",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 61202,
+    "links": 521748,
+    "nComp": 37,
+    "mainList": 53383,
+    "nodeHash": "52de8e8c8b29ee77dd18ce0e0be410a0",
+    "linkHash": "48ea8e4bcef942eb28842aed84c7ce39",
+    "cellHash": "8aea73685163489cb11aa36ef9c1eebf",
+    "compHash": "4f0ef0dff6eb9dc41fee5239f25fafab"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 38,
+    "pathHash": "8f71af417598c06f570c14ba9d2790eb"
+   },
+   "restores": true
+  }
+ },
+ "oceanpark": {
+  "graph": {
+   "nodes": 95982,
+   "links": 696878,
+   "nComp": 77,
+   "mainList": 81071,
+   "nodeHash": "af87266ca1fd7e614fd75d4c80529915",
+   "linkHash": "98baca4ddf27c0a4907ea57ae191fdc1",
+   "cellHash": "01535c706d4311cd7dc1ec4da279bd0e",
+   "compHash": "09e099044f86fd46caad6ce4010c0f41"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 187,
+   "pathHash": "bdc590036530d771ef085926efaa175f"
+  },
+  "api": "061544101dbd8ee364dbcd964ff4f86a",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    true,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 96064,
+    "links": 696971,
+    "nComp": 77,
+    "mainList": 81078,
+    "nodeHash": "68f1b3a0d91e2a24a092776b86bac1a6",
+    "linkHash": "314c6cbd425c6579a59a5cb5e5a3b921",
+    "cellHash": "6226d188ebc0744e45828f7af1155f0c",
+    "compHash": "5949289657347f7ec6f1a1bc5174da0f"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 32,
+    "pathHash": "db97bafb1286533ebf03fced3d7cbb92"
+   },
+   "restores": true
+  }
+ },
+ "school": {
+  "graph": {
+   "nodes": 46614,
+   "links": 358184,
+   "nComp": 70,
+   "mainList": 34823,
+   "nodeHash": "a75ac8319fd837314965012c2d24c188",
+   "linkHash": "f93b62b61bd2efb823580c05d7bc8665",
+   "cellHash": "2059fc969f8f762b58f9af64863fb080",
+   "compHash": "730545099d90451b087d616741a0312c"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 175,
+   "pathHash": "bfc68a3a55c58d0596e2236cd5368047"
+  },
+  "api": "a16ac6b45636bbff3b8328a74c51b530",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 46732,
+    "links": 358613,
+    "nComp": 70,
+    "mainList": 34861,
+    "nodeHash": "1d273fd432ef3cbe6cfad3a3dbebac96",
+    "linkHash": "d19bcf8ecf26aa77cd4e4faa9b31a5bc",
+    "cellHash": "fede8d2ade3d938b2624ef3687cd2ef8",
+    "compHash": "832dbea3108b91dc57722ca4fd2a84e6"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 35,
+    "pathHash": "dab7b4979d9b2fc920e142b625e45acd"
+   },
+   "restores": true
+  }
+ },
+ "peak": {
+  "graph": {
+   "nodes": 112297,
+   "links": 852392,
+   "nComp": 65,
+   "mainList": 100553,
+   "nodeHash": "a5dbf3bd62c2bebeb912788e0a9c78f0",
+   "linkHash": "14097369abd868ec3a64f291b0f932ed",
+   "cellHash": "4326ffa12a954a36ca3747be673cac78",
+   "compHash": "ef54a98da7ebc2a01672022d6744589d"
+  },
+  "queries": {
+   "queries": 200,
+   "found": 145,
+   "pathHash": "c1c4a9ceba5e84a2fba11f808a643906"
+  },
+  "api": "756733bf9023e8382a8a5c75b0abdcdc",
+  "patch": {
+   "critical": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "routeRestores": true,
+   "patched": {
+    "nodes": 112505,
+    "links": 852882,
+    "nComp": 65,
+    "mainList": 100597,
+    "nodeHash": "b479540311d966c9d4d9847b8837b0c4",
+    "linkHash": "51be5284083967c2d14cb91ea7f9da66",
+    "cellHash": "3fafc93067a61818f10efd448b76063b",
+    "compHash": "4d83df40b68aa8e89156f72788888fa4"
+   },
+   "patchedQueries": {
+    "queries": 40,
+    "found": 28,
+    "pathHash": "79243670db75d153ddf2470d28897048"
+   },
+   "restores": true
+  }
+ }
+}

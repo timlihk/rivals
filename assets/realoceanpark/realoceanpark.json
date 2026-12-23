@@ -1,0 +1,190 @@
+{
+ "sources": {
+  "leafy_grass": {
+   "name": "Leafy Grass",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/leafy_grass",
+   "checked": "2026-12-23"
+  },
+  "large_sandstone_blocks_01": {
+   "name": "Large Sandstone Blocks 01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/large_sandstone_blocks_01",
+   "checked": "2026-12-23"
+  },
+  "ganges_river_pebbles": {
+   "name": "Ganges River Pebbles",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/ganges_river_pebbles",
+   "checked": "2026-12-23"
+  },
+  "blue_metal_plate": {
+   "name": "Blue Metal Plate",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/blue_metal_plate",
+   "checked": "2026-12-23"
+  }
+ },
+ "surfaces": {
+  "opgrass": {
+   "id": "leafy_grass",
+   "metres": 2,
+   "meanCol": [
+    0.3234,
+    0.2385,
+    0.1082
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 1078507,
+      "nor": 463019,
+      "orh": 322046
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 298065,
+      "nor": 147155,
+      "orh": 81712
+     }
+    }
+   ]
+  },
+  "opwall": {
+   "id": "large_sandstone_blocks_01",
+   "metres": 3,
+   "meanCol": [
+    0.2611,
+    0.2328,
+    0.1783
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 929394,
+      "nor": 441495,
+      "orh": 315826
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 263567,
+      "nor": 141266,
+      "orh": 81107
+     }
+    }
+   ]
+  },
+  "oppebble": {
+   "id": "ganges_river_pebbles",
+   "metres": 2.16,
+   "meanCol": [
+    0.223,
+    0.194,
+    0.1617
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 930099,
+      "nor": 464808,
+      "orh": 286062
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 267942,
+      "nor": 148679,
+      "orh": 79367
+     }
+    }
+   ]
+  },
+  "oppaint": {
+   "id": "blue_metal_plate",
+   "metres": 2.5,
+   "meanCol": [
+    0.0444,
+    0.0444,
+    0.0444
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 409438,
+      "nor": 93463,
+      "orh": 169638
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 126577,
+      "nor": 24913,
+      "orh": 44465
+     }
+    }
+   ]
+  }
+ }
+}

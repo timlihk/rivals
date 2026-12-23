@@ -1,0 +1,108 @@
+// Look tuning for the combat effects (impact dust, sparks, chips and explosions), kept out of the
+// gameplay balance tables in config_gunfeel.js. Every multiplier here is applied on the high/ultra
+// tiers only: a tablet keeps the recipe counts and sizes of src/config_gunfeel.js (the design notes
+// §5), so the extra fill and geometry cost is spent only where it shows.
+export const FX_LOOK_TIERS = Object.freeze(['high', 'ultra']);
+
+export const isLookHigh = (q) => q === 'high' || q === 'ultra';
+
+// dust: particle-count multiplier, size multiplier, life multiplier, alpha multiplier, extra plume
+// puffs spawned along the surface normal; chips: count and size multipliers; sparks: count, speed
+// and length multipliers; jet: count and speed multipliers; flash: size multiplier (keeps the
+// tone: tint of the dust colour, so stone dust in shade does not turn blue under a blue sky;
+// impact flash from clipping to a white bulb); smoke: optional neutral puff colour for dark surfaces.
+export const IMPACT_LOOK = Object.freeze({
+  concrete: { tone: [1.14, 1.0, 0.82], dust: 1.8, size: 1.8, life: 1.6, alpha: 1.15, extra: 4, chips: 1.5, chipSize: 1.35 },
+  plaster: { tone: [1.10, 1.0, 0.86], dust: 1.8, size: 1.8, life: 1.6, alpha: 1.2, extra: 4, chips: 1.4, chipSize: 1.3 },
+  brick: { dust: 1.7, size: 1.7, life: 1.5, alpha: 1.15, extra: 4, chips: 1.4, chipSize: 1.3 },
+  wood: { dust: 1.5, size: 1.5, life: 1.3, alpha: 1.05, extra: 3, chips: 1.5, chipSize: 1.35 },
+  dirt: { dust: 1.4, size: 1.4, life: 1.3, alpha: 1, extra: 4, chips: 1.35, chipSize: 1.25 },
+  grass: { dust: 1.4, size: 1.25, life: 1.2, alpha: 1, extra: 2, chips: 1.3, chipSize: 1.25 },
+  metal: { dust: 1.2, size: 1.15, alpha: 0.8, extra: 0, sparks: 1.55, sparkSpeed: 1.25, sparkLen: 1.6, flash: 0.6, jet: 1.4 },
+  glass: { dust: 1.3, size: 1.2, alpha: 0.9, extra: 0, glints: 1.6, glintLen: 1.6, chips: 1.35, chipSize: 1.2 },
+  rubber: { dust: 1.5, size: 1.3, life: 1.15, alpha: 1.05, extra: 1, chips: 1.3, chipSize: 1.2, smoke: [0.52, 0.51, 0.49] },
+  flesh: { dust: 1.4, size: 1.25, life: 1.1, alpha: 0.95, extra: 1 },
+  water: { dust: 1.3, size: 1.2, alpha: 0.95, extra: 0, spray: 1.35 },
+});
+
+// Sparks: speeds follow a skewed spread (many slow, a few fast), so a hit throws a ragged burst instead of an
+// even star; each spark lives as long as its own draw. Holes: size multiplier on DECALS.size, all tiers.
+export const SPARK_LOOK = Object.freeze({
+  speed: [0.18, 1.75], skew: 2.4,  // x the recipe speed: slowest, extra of the fastest, exponent
+  life: [0.45, 1.5], lifeSkew: 1.6, // x the recipe life
+  cone: 0.8,                       // exponent of the ricochet cone: above 0.5 gathers sparks along the glance
+  size: [0.5, 1.1],
+});
+export const HOLE_LOOK = Object.freeze({ concrete: 1.45, plaster: 1.4, brick: 1.45, metal: 1.5, wood: 1.35, dirt: 1.4, grass: 1.3, glass: 1.1, rubber: 1.2 });
+
+// Explosion (src/fx_blast.js): high-tier fireball/smoke scale and counts (the tablet keeps FRAG_BLAST.tiers.tablet).
+export const BLAST_LOOK = Object.freeze({
+  fireSize: 1.24, smokeSize: 1.32, ringSize: 1.25, dustAlpha: 0.74, flash: 1, extraSmoke: 0.40,
+});
+
+// Flipbook fireballs and shock front (src/fx_fireball.js), all explosions.
+export const FIREBALL = Object.freeze({
+  pool: 40, order: 2.5,       // drawn over the smoke and dust batch (2), under tracers (3)
+  playPower: 0.62,            // flipbook position = share of life ^ this: fast flame, slow smoke
+  fadeFrom: 0.62, drag: 2.6,
+  smokeGain: 3.2, smokeTint: 0.05, // the photographed soot is near black: lift it, and mix in some of the dust colour
+  softShare: 0.16, softMax: 1.2,   // fade band against walls and ground: share of the size, and m at most
+  floorShare: 0.17,           // the foot of a fireball dissolves over this share of its size
+  reducedStart: 4, reducedHeat: 0.35, // reduced-motion setting: skips the white frames and dims the flame
+});
+
+// Frag grenade explosion recipe (src/fx_blast.js): all counts, sizes, lifetimes, velocities and colours.
+export const FRAG_BLAST = Object.freeze({
+  radius: 3.7, scorch: 5.6, surfaceReach: 0.15,
+  tiers: {
+    low:    { balls: 1, fire: 2, smoke: 5,  column: 4,  ring: 7,  jets: 5,  chips: 12, embers: 8  },
+    tablet: { balls: 2, fire: 2, smoke: 8,  column: 6,  ring: 9,  jets: 8,  chips: 20, embers: 12 },
+    medium: { balls: 3, fire: 2, smoke: 11, column: 8,  ring: 13, jets: 11, chips: 28, embers: 16 },
+    high:   { balls: 4, fire: 3, smoke: 14, column: 10, ring: 18, jets: 16, chips: 44, embers: 26 },
+    ultra:  { balls: 5, fire: 3, smoke: 16, column: 12, ring: 20, jets: 20, chips: 52, embers: 32 },
+  },
+  core: [4.4, 2.6, 1.18], fire: [2.8, 0.9, 0.20], halo: [2.4, 1.05, 0.32], ember: [4.2, 1.8, 0.50],
+  soot: [0.13, 0.125, 0.12], ash: [0.34, 0.32, 0.29], hotAsh: [0.82, 0.45, 0.20],
+  ball: { size: [5.4, 1.0], sideSize: 0.62, life: [1.25, 0.45], lift: 0.75, spread: 0.65, rise: [1.0, 1.4], out: 2.4, delay: 0.035, heat: 5.5, alpha: 1 },
+  skirt: { size: [1.0, 13.0], life: 0.42, alpha: 0.62 }, shell: { size: [1.4, 11.0], life: 0.12, alpha: 0.13 },
+  jetSpeed: [7, 9], jetUp: [3.5, 7.5], jetLife: [0.45, 0.45], jetSize: [0.16, 0.34], jetStretch: 0.075, jetAlpha: 0.85, jetDrag: 2.2, jetGrav: 9.8, jetTone: 0.42,
+  coreLife: 0.09, coreSize: [1.3, 3.6], coreAlpha: 0.9,
+  haloLife: 0.20, haloSize: [2.4, 6.4], haloAlpha: 0.42,
+  fireSpeed: [1.8, 4.6], fireUp: [1.8, 5.2], fireLife: [0.26, 0.28], fireSize: [0.42, 1.65, 1.4], fireAlpha: 0.76, fireDrag: 3.3, fireGrav: -0.25,
+  smokeSpeed: [0.55, 2.2], smokeUp: [1.2, 3.4], smokeLife: [4.4, 2.8], smokeLateLife: [6.5, 3.0],
+  smokeSize0: [0.68, 0.48], smokeSize1: [3.0, 2.1], smokeAlpha: 0.94, smokeLateAlpha: 0.88, smokeDrag: 1.42, smokeGrav: -0.62,
+  colSpeed: [0.30, 1.15], colUp: [3.0, 4.5], colLife: [3.0, 2.2], colSize0: [0.62, 0.42], colSize1: [2.5, 1.8],
+  colAlpha: 0.92, colDrag: 1.32, colGrav: -0.24, colWarm: 0.58, colWarmDur: 0.16,
+  ringSpeed: [5.2, 4.6], ringUp: [0.30, 0.65], ringLife: [1.5, 1.4], ringSize0: 0.52, ringSize1: [1.75, 1.55],
+  ringAlpha: 0.72, ringDrag: 1.95, ringGrav: -0.08,
+  chipSpeed: [2.4, 8.6], chipUp: [2.4, 7.6], chipSize: [0.03, 0.085], chipSizeHigh: [0.034, 0.125], chipLife: [2.1, 1.5],
+  emberSpeed: [2.0, 9.5], emberUp: [2.0, 10.5], emberLife: [0.45, 0.95], emberSize: [0.022, 0.026, 0.010], emberStretch: 0.020, emberAlpha: 0.90, emberDrag: 1.5, emberGrav: 9.0,
+  dustMul: 0.82, warmInner: 0.92, warmOuter: 0.46, warmInnerDur: 0.17, warmOuterDur: 0.15,
+});
+
+// Heavy rocket / homing blast recipe (src/fx_heavy.js): tiered counts, rising dust column, clearer billowing smoke, heavier debris scatter.
+export const ROCKET_BLAST = Object.freeze({
+  scorch: 8.6,                // m across: soot reaches well past the crater of src/damage.js
+  surfaceReach: 0.35,
+  tiers: {
+    low:    { core: 2, balls: 2, jets: 6, fire: 2,  lit: 4,  smoke: 10, column: 6,  ring: 8,  embers: 6,  debris: 14, sparks: 12 },
+    tablet: { core: 3, balls: 3, jets: 10, fire: 3,  lit: 6,  smoke: 14, column: 8,  ring: 11, embers: 9,  debris: 24, sparks: 20 },
+    medium: { core: 3, balls: 4, jets: 14, fire: 3, lit: 7,  smoke: 18, column: 10, ring: 14, embers: 11, debris: 34, sparks: 26 },
+    high:   { core: 4, balls: 6, jets: 20, fire: 4, lit: 9,  smoke: 24, column: 14, ring: 18, embers: 14, debris: 50, sparks: 38 },
+    ultra:  { core: 4, balls: 7, jets: 26, fire: 5, lit: 11, smoke: 28, column: 16, ring: 20, embers: 16, debris: 58, sparks: 46 },
+  },
+  ball: { size: [8.4, 1.8], sideSize: 0.66, life: [1.9, 0.7], lift: 1.5, spread: 1.4, rise: [1.4, 2.0], out: 4.2, delay: 0.05, heat: 6.5, alpha: 1 },
+  skirt: { size: [2.0, 22.0], life: 0.55, alpha: 0.70 }, shell: { size: [2.4, 18.0], life: 0.15, alpha: 0.16 },
+  jetSpeed: [10, 12], jetUp: [5, 11], jetLife: [0.6, 0.6], jetSize: [0.24, 0.55], jetStretch: 0.075, jetAlpha: 0.88, jetDrag: 2.0, jetGrav: 9.8, jetTone: 0.42,
+  core: [6.0, 4.2, 2.2], fire: [5.0, 2.2, 0.55], lit: [1.15, 0.58, 0.26],
+  smoke: [0.18, 0.17, 0.16], ash: [0.38, 0.35, 0.31], dust: [0.58, 0.54, 0.49],
+  ember: [5.0, 2.4, 0.60], debris: [0.28, 0.27, 0.25], blast: [0.70, 0.70, 0.68],
+  fireSpeed: 12.0, fireUp: 8.5, fireNorm: 4.0, fireLife: [0.35, 0.32], fireSize: [1.1, 4.5], fireDrag: 4.2,
+  litSpeed: 5.0, litUp: [2.2, 4.4], litNorm: 1.5, litLife: [0.95, 0.55], litSize: [1.4, 4.8], litAlpha: 0.88, litDrag: 2.1,
+  smokeSpeed: 4.8, smokeUp: [1.8, 4.6], smokeNorm: 1.0, smokeLife: [5.4, 3.8], smokeSize: [1.3, 6.4, 3.2], smokeAlpha: 0.88, smokeDrag: 1.35, smokeGrav: -0.78,
+  colSpeed: [0.5, 2.0], colUp: [4.0, 5.8], colLife: [2.8, 2.2], colSize: [0.9, 0.55, 3.8, 2.4], colAlpha: 0.84, colDrag: 1.25, colGrav: -0.32,
+  ringSpeed: [9.5, 3.5], ringUp: [0.45, 0.85], ringLife: [1.35, 0.85], ringSize: [0.95, 3.8], ringAlpha: 0.66, ringDrag: 2.8, ringGrav: -0.10,
+  emberSpeed: 16.0, emberUp: [5.5, 9.5], emberNorm: 3.0, emberLife: [0.6, 1.1], emberSize: [0.045, 0.014], emberStretch: 0.022, emberGrav: 9.0,
+  debrisSpeed: 18.0, debrisUp: [3.5, 11.5], debrisNorm: 4.8, debrisSize: [0.04, 0.15], debrisLife: [2.6, 2.0],
+  warmLit: 0.95, warmSmoke: 0.45, warmDur: 0.28, dustMul: 0.86,
+});

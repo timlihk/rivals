@@ -1,0 +1,474 @@
+{
+ "sources": {
+  "mossy_rock": {
+   "name": "Mossy Rock",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/mossy_rock",
+   "checked": "2026-12-18"
+  },
+  "kloofendal_38d_partly_cloudy_puresky": {
+   "name": "Kloofendal 38d Partly Cloudy (Pure Sky)",
+   "authors": [
+    "Greg Zaal",
+    "Jarod Guest"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
+   "checked": "2026-12-18"
+  },
+  "granite_tile_03": {
+   "name": "Granite Tile 03",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/granite_tile_03",
+   "checked": "2026-12-18"
+  },
+  "rock_08": {
+   "name": "Rock 08",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rock_08",
+   "checked": "2026-12-18"
+  },
+  "concrete_wall_006": {
+   "name": "Concrete Wall 006",
+   "authors": [
+    "Dario Barresi",
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/concrete_wall_006",
+   "checked": "2026-12-18"
+  },
+  "asphalt_02": {
+   "name": "Asphalt 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/asphalt_02",
+   "checked": "2026-12-18"
+  },
+  "brushed_concrete": {
+   "name": "Brushed Concrete ",
+   "authors": [
+    "Dario Barresi",
+    "Dimitrios Savva"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/brushed_concrete",
+   "checked": "2026-12-18"
+  },
+  "leaves_forest_ground": {
+   "name": "Leaves Forest Ground",
+   "authors": [
+    "Dario Barresi",
+    "Dimitrios Savva"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/leaves_forest_ground",
+   "checked": "2026-12-18"
+  },
+  "bark_platanus": {
+   "name": "Bark Platanus",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/bark_platanus",
+   "checked": "2026-12-18"
+  },
+  "island_tree_02": {
+   "name": "Island Tree 02",
+   "authors": [
+    "Rob Tuytel",
+    "Rico Cilliers"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/island_tree_02",
+   "checked": "2026-12-23"
+  }
+ },
+ "surfaces": {
+  "rock": {
+   "id": "mossy_rock",
+   "metres": 3,
+   "meanCol": [
+    0.1545,
+    0.1494,
+    0.1115
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 987926,
+      "nor": 428727,
+      "orh": 287323
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 279353,
+      "nor": 138954,
+      "orh": 76336
+     }
+    }
+   ]
+  },
+  "granite": {
+   "id": "granite_tile_03",
+   "metres": 1.802,
+   "meanCol": [
+    0.1226,
+    0.1089,
+    0.0975
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 901989,
+      "nor": 383679,
+      "orh": 190034
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 253056,
+      "nor": 124942,
+      "orh": 51636
+     }
+    }
+   ]
+  },
+  "masonry": {
+   "id": "rock_08",
+   "metres": 1.5,
+   "meanCol": [
+    0.2484,
+    0.2059,
+    0.1558
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 912585,
+      "nor": 423076,
+      "orh": 302768
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 257038,
+      "nor": 135896,
+      "orh": 79416
+     }
+    }
+   ]
+  },
+  "concrete": {
+   "id": "concrete_wall_006",
+   "metres": 2,
+   "meanCol": [
+    0.0993,
+    0.0829,
+    0.0675
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 806594,
+      "nor": 433886,
+      "orh": 285849
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 227406,
+      "nor": 138870,
+      "orh": 75509
+     }
+    }
+   ]
+  },
+  "asphalt": {
+   "id": "asphalt_02",
+   "metres": 3,
+   "meanCol": [
+    0.1144,
+    0.1132,
+    0.1034
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 917513,
+      "nor": 429298,
+      "orh": 332977
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 256093,
+      "nor": 135211,
+      "orh": 82952
+     }
+    }
+   ]
+  },
+  "walk": {
+   "id": "brushed_concrete",
+   "metres": 2.5,
+   "meanCol": [
+    0.1401,
+    0.1262,
+    0.1064
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 845086,
+      "nor": 400187,
+      "orh": 300647
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 238169,
+      "nor": 128176,
+      "orh": 72291
+     }
+    }
+   ]
+  },
+  "litter": {
+   "id": "leaves_forest_ground",
+   "metres": 1.26,
+   "meanCol": [
+    0.1818,
+    0.1163,
+    0.0526
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 1029195,
+      "nor": 481060,
+      "orh": 308358
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 292985,
+      "nor": 150148,
+      "orh": 83151
+     }
+    }
+   ]
+  },
+  "bark": {
+   "id": "bark_platanus",
+   "metres": 1.5,
+   "meanCol": [
+    0.087,
+    0.0692,
+    0.0569
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 251901,
+      "nor": 147014,
+      "orh": 76620
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 512,
+      "nor": 256,
+      "orh": 128
+     },
+     "bytes": {
+      "col": 93911,
+      "nor": 53709,
+      "orh": 19897
+     }
+    }
+   ]
+  }
+ },
+ "sky": {
+  "id": "kloofendal_38d_partly_cloudy_puresky",
+  "elMin": -4,
+  "k": 2.202,
+  "sunDir": [
+   -0.4672,
+   0.6152,
+   0.635
+  ],
+  "sunElevationDeg": 37.963,
+  "sunE": [
+   2.7431,
+   2.6254,
+   2.3767
+  ],
+  "skyE": [
+   1.3532,
+   1.4525,
+   1.6524
+  ],
+  "horizon": [
+   0.3705,
+   0.4028,
+   0.4259
+  ],
+  "zenith": [
+   0.0788,
+   0.1129,
+   0.1785
+  ],
+  "skyMedian": 0.2044,
+  "tiers": [
+   {
+    "tier": "full",
+    "width": 4096,
+    "height": 1068,
+    "bytes": 2739869
+   },
+   {
+    "tier": "tablet",
+    "width": 2048,
+    "height": 536,
+    "bytes": 808432
+   }
+  ]
+ },
+ "atlases": {
+  "leaves": {
+   "id": "island_tree_02",
+   "leaves": 8,
+   "meanCol": [
+    0.1178,
+    0.136,
+    0.0174
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "size": 1024,
+     "bytes": {
+      "wood": 537943,
+      "broad": 218801,
+      "shrub": 227306
+     }
+    },
+    {
+     "tier": "tablet",
+     "size": 512,
+     "bytes": {
+      "wood": 151403,
+      "broad": 60986,
+      "shrub": 61672
+     }
+    }
+   ]
+  }
+ }
+}

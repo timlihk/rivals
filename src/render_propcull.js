@@ -1,0 +1,75 @@
+// Distance cull of small static world props on the touch presets (tablet / low): a prop whose radius is
+// RENDER.shadow.propMin..propMax m is hidden from the colour and shadow passes beyond `maxDist` m.
+//
+// Only static world props are candidates: meshes under the map's world group (geo.js WorldBuilder plus
+// the streamed prop models), not skinned, instanced, points, lines or sprites. Soldiers, weapons, fx,
+// pickups and ragdolls live outside the world group and are never touched.
+//
+// Hiding moves the mesh to a layer no camera renders (RENDER.shadow.propLayer) instead of clearing
+// `visible`, so game code that shows or hides a prop (destructibles) is never overridden. The local
+// bounding-sphere centre is copied at scan time; a prop whose geometry is replaced or disposed, or that
+// (or an ancestor) leaves the world, is shown again and dropped from the list. No allocation per frame.
+import { RENDER } from './config_render.js';
+
+const SH = RENDER.shadow;
+
+function candidate(o) {
+  if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.userData.shadowChunk || o.userData.noPropCull) return false;
+  const g = o.geometry;
+  if (!g || !g.attributes || !g.attributes.position) return false;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const r = g.boundingSphere ? g.boundingSphere.radius : 0;
+  return r > SH.propMin && r < SH.propMax;
+}
+
+export function createPropCull() {
+  const list = []; // { o, geo, x, y, z, mask, hidden }
+  const disposed = new WeakSet();
+  const onDispose = (e) => disposed.add(e.target);
+  let root = null, scanned = false, hiddenCount = 0;
+
+  const show = (rec) => { if (rec.hidden) { rec.o.layers.mask = rec.mask; rec.hidden = false; hiddenCount--; } };
+  const clear = () => { for (const rec of list) show(rec); list.length = 0; hiddenCount = 0; };
+  const scan = (r) => {
+    clear();
+    root = r; scanned = true;
+    if (!r) return;
+    r.traverse((o) => {
+      if (!candidate(o)) return;
+      const geo = o.geometry, c = geo.boundingSphere.center;
+      geo.addEventListener('dispose', onDispose);
+      list.push({ o, geo, x: c.x, y: c.y, z: c.z, mask: o.layers.mask, hidden: false });
+    });
+  };
+  const inWorld = (o) => {
+    let p = o.parent;
+    while (p && p !== root) p = p.parent;
+    return p === root;
+  };
+  const drop = (i) => {
+    show(list[i]);
+    list[i] = list[list.length - 1];
+    list.pop();
+  };
+
+  return {
+    invalidate() { scanned = false; },
+    get count() { return list.length; },
+    // camera: the main camera; maxDist 0 shows everything; worldRoot: the map's world group (or null)
+    update(camera, maxDist, worldRoot) {
+      if (!scanned || worldRoot !== root) scan(worldRoot || null);
+      if (!(maxDist > 0)) { if (hiddenCount) for (const rec of list) show(rec); return; }
+      const px = camera.position.x, pz = camera.position.z, lim = maxDist * maxDist;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const rec = list[i], o = rec.o;
+        if (o.geometry !== rec.geo || disposed.has(rec.geo) || !inWorld(o)) { drop(i); continue; }
+        const e = o.matrixWorld.elements;
+        const x = e[0] * rec.x + e[4] * rec.y + e[8] * rec.z + e[12];
+        const z = e[2] * rec.x + e[6] * rec.y + e[10] * rec.z + e[14];
+        const far = (x - px) * (x - px) + (z - pz) * (z - pz) > lim;
+        if (far === rec.hidden) continue;
+        if (far) { rec.mask = o.layers.mask; o.layers.set(SH.propLayer); rec.hidden = true; hiddenCount++; } else show(rec);
+      }
+    },
+  };
+}

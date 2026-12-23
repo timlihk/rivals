@@ -1,0 +1,70 @@
+// The waves of Co-op Survival (pure): how many enemies, which kinds and how strong.
+//   waveKind(n, drones)                    'mixed' | 'rush' | 'marks' | 'drones' | 'leader'
+//   waveSize(n, humans, kind)                  enemies in the wave
+//   aliveMax(n, humans)                    of them on the field at once
+//   planWave(n, { humans, base, drones, rnd }) -> { n, kind, queue: [{ kind, diff }] }  in order of arrival
+//   enemyDiff(kind, key, table)            the DIFFICULTY entry a bot of this kind plays with
+//   takenOf(kind, n)                       its damage multiplier
+import { COOP } from './config_coop.js';
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+export function waveKind(n, drones = true) {
+  const o = COOP.opening, k = n <= o.length ? o[Math.max(0, n - 1)] : COOP.cycle[(n - o.length - 1) % COOP.cycle.length];
+  return k === 'drones' && !drones ? 'mixed' : k; // the room switched special weapons off
+}
+
+export function waveSize(n, humans = 1, kind = 'mixed') {
+  const S = COOP.size, mul = S.humansMul[Math.min(S.humansMul.length - 1, Math.max(1, humans))] * (kind === 'leader' ? S.leaderShare : 1);
+  return Math.min(S.max, Math.max(1, Math.round((S.base + S.perWave * (n - 1)) * mul)));
+}
+
+export function aliveMax(n, humans = 1) {
+  const base = COOP.alive[Math.min(COOP.alive.length, Math.max(1, n)) - 1];
+  return Math.min(COOP.reds, base + (humans > 1 ? COOP.aliveExtra : 0));
+}
+
+// one enemy's difficulty key at this level (wave + the lobby's own difficulty)
+export function pickDiff(level, rnd) {
+  const elite = COOP.eliteMax * clamp01((level - COOP.eliteFrom + 1) / (COOP.eliteFull - COOP.eliteFrom + 1));
+  if (level >= COOP.eliteFrom && rnd() < elite) return 'hard';
+  const normal = level < COOP.normalFrom ? 0 : clamp01((level - COOP.normalFrom + 1) / (COOP.normalFull - COOP.normalFrom + 1));
+  return rnd() < normal ? 'normal' : 'easy';
+}
+
+// the kinds of a wave of `size` enemies, in order of arrival
+function kindsOf(kind, n, size) {
+  const at = (every, k, from = 0) => (i) => (i >= from && (i - from) % every === 0 ? k : null);
+  const pickers = {
+    mixed: n === 1 ? [] : [at(3, 'rusher', 1), ...(n > 4 ? [at(5, 'marksman', 3)] : [])],
+    rush: [(i) => (i % 4 === 3 ? 'soldier' : 'rusher')],
+    marks: [at(2, 'marksman', 0)],
+    drones: [at(2, 'pilot', 0), at(4, 'rusher', 1)],
+    leader: [(i) => (i === Math.min(2, size - 1) ? 'leader' : null), at(4, 'rusher', 1)],
+  }[kind];
+  return Array.from({ length: size }, (_, i) => pickers.reduce((k, f) => k || f(i), null) || 'soldier');
+}
+
+export function planWave(n, { humans = 1, base = 'easy', drones = true, rnd = Math.random } = {}) {
+  const kind = waveKind(n, drones), level = n + (COOP.baseLevel[base] ?? 0);
+  const queue = kindsOf(kind, n, waveSize(n, humans, kind)).map((k) => {
+    const d = pickDiff(level, rnd);
+    return { kind: k, diff: k === 'leader' && d === 'easy' && level >= COOP.leaderNormal ? 'normal' : d };
+  });
+  return { n, kind, queue };
+}
+
+export function takenOf(kind, n) {
+  const K = COOP.kinds[kind] || COOP.kinds.soldier;
+  if (kind === 'leader') return Math.max(COOP.leaderFloor, K.taken * COOP.leaderTough ** Math.max(0, Math.floor(n / COOP.cycle.length) - 1));
+  return K.taken * (n <= COOP.gentle ? COOP.gentleTaken : 1);
+}
+
+// the level's own numbers with this kind's way of fighting on top (a new object: DIFFICULTY is shared)
+export function enemyDiff(kind, key, table) {
+  const D = table[key] || table.easy, K = COOP.kinds[kind] || COOP.kinds.soldier;
+  const speed = Math.min(K.speedMax ?? Infinity, D.speed * K.speed);
+  if (kind === 'rusher') return { ...D, speed, cover: 0, retreatHp: 0, crouch: 0, flank: 0, aimSigma: D.aimSigma * 1.25, grenades: 0 };
+  if (kind === 'leader') return { ...D, speed, retreatHp: 0, grenades: Math.max(1, D.grenades) };
+  return { ...D, speed };
+}
