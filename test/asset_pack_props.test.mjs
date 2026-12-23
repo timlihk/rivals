@@ -49,7 +49,12 @@ test('school asks for its own prop pack and nothing else', () => {
   assert.deepEqual(propGroups('school').map((g) => g.name), ['props-school']);
   const packs = selectPacks({ map: 'school', primary: 'ar', quality: 'high', touch: false });
   assert.deepEqual(packs.filter((name) => name.startsWith('props-')), ['props-school']);
-  for (const map of ['hkcentral', 'namwai', 'oceanpark', 'peak', 'pier']) assert.deepEqual(propGroups(map), [], map + ' fetches no prop pack');
+  for (const map of ['oceanpark', 'peak', 'pier']) assert.deepEqual(propGroups(map), [], map + ' fetches no prop pack');
+  // Central and Nam Wai build their furniture in code and add the scene pass's small things from two packs only
+  for (const map of ['hkcentral', 'namwai']) {
+    assert.deepEqual(propGroups(map).map((g) => g.name), ['props-scenekit', 'props-scenestreet'], map);
+    assert.deepEqual(propGroups(map, false), [], map + ' asks for no prop pack without packs');
+  }
   // Old Town's scanned dressing is a pack-only group: fetched by a packs page, never asked for by the single file
   assert.deepEqual(propGroups('town').map((g) => g.name), ['props-town']);
   assert.deepEqual(propGroups('town', false), [], 'town asks for no prop pack without packs');

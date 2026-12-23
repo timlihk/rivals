@@ -70,3 +70,22 @@ test('warm the soldier cutout without triggering new depth clones for hidden sce
   assert.ok(!sign.visible && sign.frustumCulled && sign.layers.mask === 1 << 30);
   assert.ok(!shadowMap.needsUpdate && mesh.frustumCulled);
 });
+
+test('the catalogue soldier\'s world guns are drawn wherever it stands and at either gun LOD', () => {
+  const group = new THREE.Group(), near = new THREE.Mesh(), far = new THREE.Mesh();
+  const HIDDEN = 5;
+  near.layers.set(HIDDEN); // the far model was showing when the match was prepared
+  group.add(near, far);
+  group.visible = false;
+  const body = new THREE.Mesh();
+  let drawn = 0;
+  drawVariants({}, [], [{ body, guns: [[group, false, far, 1]] }, { body: new THREE.Mesh(), guns: [] }], () => {
+    drawn++;
+    assert.ok(group.visible && !near.frustumCulled && !far.frustumCulled);
+    assert.ok(near.layers.isEnabled(0) && near.layers.isEnabled(HIDDEN));
+  });
+  assert.equal(drawn, 1);
+  assert.ok(!group.visible && near.frustumCulled && far.frustumCulled);
+  assert.equal(near.layers.mask, 1 << HIDDEN);
+  assert.equal(far.layers.mask, 1);
+});

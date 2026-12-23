@@ -6,7 +6,7 @@ import { SlotPicker } from './touch_slot_picker.js';
 import { isDoubleTap, saveProfile } from './touch_profile.js';
 import { TOUCH, MOBILE } from './config_touch.js';
 import { DRONE_DIVE_KEY as DIVE_KEY } from './config_specials.js';
-import { touchLayout, touchLabelFont, fullscreenSafe } from './touch_layout.js';
+import { touchLayout, touchLabelFont, fullscreenSafe, touchSlopTarget } from './touch_layout.js';
 import { touchLookDelta, touchLookStep, stickAnalog, readAnalogMove, startsStick } from './touch_look.js';
 import {
   createTouchMoveHudState,
@@ -399,7 +399,7 @@ export class Input {
       const now = self._now();
       for (const t of e.changedTouches) {
         const el = document.elementFromPoint(t.clientX, t.clientY);
-        const act = el && el.dataset ? el.dataset.act : null;
+        const act = (el && el.dataset ? el.dataset.act : null) || self._slopAct(t.clientX, t.clientY);
         if (act) { self._tbtn.set(t.identifier, { act: act, x: t.clientX, y: t.clientY, t: now, v: 0 }); self._act(act, true); }
         else if (t.clientX < TOUCH.edgeGuard || t.clientX > window.innerWidth - TOUCH.edgeGuard) continue; // a palm or gripping finger
         else if (startsStick(prefs.mirror ? window.innerWidth-t.clientX : t.clientX, self._stickZone(), !!self._joy)) {
@@ -510,6 +510,12 @@ export class Input {
     const slots = a.slots.map((id) => { const d = a.states[id] && a.states[id].def; return { id, label: (d && weaponShort(d)) || id }; });
     const win = this.touchRoot.ownerDocument.defaultView || window;
     return { allowed, slots, current: a.pending || a.current, anchor: r, view: { w: win.innerWidth, h: win.innerHeight } };
+  }
+  // a touch beside a button, on none: the button it was meant for, if one is close enough (TOUCH.slop)
+  _slopAct(x, y) {
+    if (!this.layout || !this.tb) return null;
+    const shown = Object.keys(this.tb).filter((id) => !this.tb[id].classList.contains('hidden'));
+    return touchSlopTarget(x, y, this.layout.rects, shown);
   }
   _stickZone() { return this.layout ? this.layout.stick.w : window.innerWidth * TOUCH.stickZone; }
   // look multiplier for the current field of view (focal-length scale, see src/touch_look.js) and the

@@ -56,7 +56,9 @@ export function buildFurniture(b, M, o = {}) {
 }
 
 export function buildTaxiVisuals(b, M) {
-  // Central's own model (src/hk_car.js) on the rank and, outside the play area, at the kerbs
-  for (const [x, z, ry, rgb] of [...HK_FURNITURE.taxis, ...HK_FURNITURE.cars]) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb });
+  // the shared vehicle kit (src/hk_car.js) on the rank and, outside the play area, at the kerbs. The roof sign is a
+  // piece of this map's own: only the rank's taxis carry it (those beyond the railings are never seen that close).
+  for (const [x, z, ry, rgb] of HK_FURNITURE.taxis) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb, sign: true });
+  for (const [x, z, ry, rgb] of HK_FURNITURE.cars) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb });
   for (const [x, z, ry, rgb] of HK_FURNITURE.queue) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb, plain: true });
 }

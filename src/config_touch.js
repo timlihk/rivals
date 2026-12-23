@@ -61,6 +61,11 @@ export const TOUCH = {
   // px band along the left and right screen edges where a touch that misses every button is ignored: the palm or
   // fingers gripping a tablet land there, and would otherwise take the stick before the thumb (or turn the view)
   edgeGuard: 20,
+  // px of forgiveness round a button for a touch that lands on no button at all: it presses the nearest button
+  // whose rim is within its slop. FIRE takes the most (a small thumb coming down in the bottom corner, beside the
+  // round button, still fires); the others take only the sliver between neighbours; pause, SCORE and the context
+  // slot take none (a miss there must stay a miss).
+  slop: { fire: 26, other: 5, none: ['pause', 'score', 'context', 'fullscreen'] },
   stickZone: 0.42,         // share of the width in which the floating stick may start (left side)
   stick: { radius: 62, dead: 0.08, sprint: 0.93, sprintMinSpeed: 0.1 }, // px; dead zone + forward sprint threshold
 

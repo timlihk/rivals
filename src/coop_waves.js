@@ -1,5 +1,5 @@
 // The waves of Co-op Survival (pure): how many enemies, which kinds and how strong.
-//   waveKind(n, drones)                    'mixed' | 'rush' | 'marks' | 'drones' | 'leader'
+//   waveKind(n, drones)                    'mixed' | 'rush' | 'marks' | 'drones' | 'leader' | 'heavy'
 //   waveSize(n, humans, kind)                  enemies in the wave
 //   aliveMax(n, humans)                    of them on the field at once
 //   planWave(n, { humans, base, drones, rnd }) -> { n, kind, queue: [{ kind, diff }] }  in order of arrival
@@ -15,7 +15,7 @@ export function waveKind(n, drones = true) {
 }
 
 export function waveSize(n, humans = 1, kind = 'mixed') {
-  const S = COOP.size, mul = S.humansMul[Math.min(S.humansMul.length - 1, Math.max(1, humans))] * (kind === 'leader' ? S.leaderShare : 1);
+  const S = COOP.size, mul = S.humansMul[Math.min(S.humansMul.length - 1, Math.max(1, humans))] * (kind === 'leader' ? S.leaderShare : kind === 'heavy' ? S.heavyShare : 1);
   return Math.min(S.max, Math.max(1, Math.round((S.base + S.perWave * (n - 1)) * mul)));
 }
 
@@ -36,9 +36,10 @@ export function pickDiff(level, rnd) {
 function kindsOf(kind, n, size) {
   const at = (every, k, from = 0) => (i) => (i >= from && (i - from) % every === 0 ? k : null);
   const pickers = {
-    mixed: n === 1 ? [] : [at(3, 'rusher', 1), ...(n > 4 ? [at(5, 'marksman', 3)] : [])],
+    mixed: n === 1 ? [] : [at(3, 'rusher', 1), ...(n > 4 ? [at(5, 'marksman', 3)] : []), ...(n >= COOP.mixedHeavyFrom ? [at(6, 'heavy', 5)] : [])],
     rush: [(i) => (i % 4 === 3 ? 'soldier' : 'rusher')],
     marks: [at(2, 'marksman', 0)],
+    heavy: [at(2, 'heavy', 0)],
     drones: [at(2, 'pilot', 0), at(4, 'rusher', 1)],
     leader: [(i) => (i === Math.min(2, size - 1) ? 'leader' : null), at(4, 'rusher', 1)],
   }[kind];
@@ -66,5 +67,18 @@ export function enemyDiff(kind, key, table) {
   const speed = Math.min(K.speedMax ?? Infinity, D.speed * K.speed);
   if (kind === 'rusher') return { ...D, speed, cover: 0, retreatHp: 0, crouch: 0, flank: 0, aimSigma: D.aimSigma * 1.25, grenades: 0 };
   if (kind === 'leader') return { ...D, speed, retreatHp: 0, grenades: Math.max(1, D.grenades) };
+  if (kind === 'heavy') return { ...D, speed, cover: 0, retreatHp: 0, crouch: 0, flank: 0, grenades: 0 };
   return { ...D, speed };
 }
+
+// The leader's call for help: the enemies that join the wave when a leader's health (0..1) has fallen to
+// COOP.boss.backupAt, once a wave. -> [{ kind, diff }] ([]: not now)
+export function leaderBackup({ hp, called, base = 'easy', wave = 1, room = Infinity, rnd = Math.random } = {}) {
+  const B = COOP.boss;
+  if (!B || called || !(hp > 0) || hp > B.backupAt || !Array.isArray(B.backup)) return [];
+  const level = wave + (COOP.baseLevel[base] ?? 0);
+  return B.backup.slice(0, Math.max(0, room)).map((kind) => ({ kind, diff: pickDiff(level, rnd) }));
+}
+
+// how much bigger than an ordinary soldier this kind is drawn (hit volumes follow the drawn body)
+export const kindScale = (kind) => (COOP.sizes && COOP.kinds[kind] && COOP.kinds[kind].scale) || 1;

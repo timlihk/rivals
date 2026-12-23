@@ -141,10 +141,21 @@ export class DamageView {
     if (this.slots[i] === k) return;
     this.slots[i] = k;
     let mk = this.masks.get(k);
-    if (!mk) { mk = maskFor(this.skin, m); this.masks.set(k, mk); if (this.masks.size > 4 * MASK_TILES * MASK_TILES) this.masks.delete(this.masks.keys().next().value); }
+    if (!mk) { mk = this._cut(m, maskFor(this.skin, m)); this.masks.set(k, mk); if (this.masks.size > 4 * MASK_TILES * MASK_TILES) this.masks.delete(this.masks.keys().next().value); }
     const x0 = (i % MASK_TILES) * MASK_N, y0 = Math.floor(i / MASK_TILES) * MASK_N;
     for (let r = 0; r < MASK_N; r++) this.maskData.set(mk.subarray(r * MASK_N, (r + 1) * MASK_N), (y0 + r) * MASK_SIZE + x0);
     this.maskTex.needsUpdate = true;
+  }
+  // cells of a mark that lie where the wall is gone (this.cutout(x, y, z): src/struct.js) draw nothing
+  _cut(m, mk) {
+    if (!this.cutout) return mk;
+    const F = FRAMES[m.f], n = MASK_N;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      if (!mk[j * n + i]) continue;
+      const u = m.u0 + (i + 0.5) / n * (m.u1 - m.u0), v = m.v0 + (j + 0.5) / n * (m.v1 - m.v0);
+      if (this.cutout(m.x + F.u[0] * u + F.v[0] * v, m.y + F.u[1] * u + F.v[1] * v, m.z + F.u[2] * u + F.v[2] * v)) mk[j * n + i] = 0;
+    }
+    return mk;
   }
   _flag() {
     this.mesh.instanceMatrix.needsUpdate = true;

@@ -9,6 +9,7 @@ import { setSurfaceWaterY } from './surface_detail.js';
 import { SURFACE } from './config_surface.js';
 import { trussMembers, overheadBracing, trussZ } from './bridge_truss.js';
 import { stay, pylonDetail, trussLamps } from './bridge_stays.js';
+import { bridgeScene } from './bridge_scene.js';
 import { topRail, footwayCovers, chordConduit, gussetBolts, asphaltPatches, gutterGrime } from './bridge_deck.js';
 import { riverPiers, underDeck } from './bridge_under.js';
 import { officeExtras } from './bridge_skyline.js';
@@ -40,6 +41,7 @@ export function buildBridge(b, M, D) {
   gussetBolts(b, M, W);
   asphaltPatches(b, M);
   gutterGrime(b, W, W - 2.2);
+  bridgeScene(b);
   trussLamps(b, M, W, BRIDGE_GEO.truss.zOff);
   boundary(b, -32, -W, 32, W, 5);
 

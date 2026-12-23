@@ -11,10 +11,15 @@
 // Anything else visible (a custom shader, points, lines: the weather's full-screen lens quad) makes it the whole target.
 import * as THREE from 'three';
 import { RENDER } from './config_render.js';
-import { cornersToNdc, ndcToPixels, unionRect } from './viewmodel_rect_math.js';
+import { growPixelBox } from './viewmodel_rect_math.js';
 
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _b = new THREE.Matrix4();
-const corners = new Float64Array(24);
+const corners = new Float64Array(24), _box = new Float64Array(6);
+// the frame's running pixel box [x0, y0, x1, y1] and what it is measured against: nothing here allocates per frame
+const _acc = new Float64Array(4);
+const _F = { e: null, near: 0, w: 0, h: 0, pad: 0, full: false };
+const grow = (c) => growPixelBox(_acc, c, _F.e, _F.near, _F.w, _F.h, _F.pad);
+const setBox = (x0, y0, z0, x1, y1, z1) => { _box[0] = x0; _box[1] = y0; _box[2] = z0; _box[3] = x1; _box[4] = y1; _box[5] = z1; return _box; };
 const boxVersion = new WeakMap(); // geometry -> position version its bounding box was computed at
 const boneBoxes = new WeakMap();  // skinned mesh -> Float32Array, per bone [x0, y0, z0, x1, y1, z1] in bone space
 export const FULL = 'full';
@@ -64,30 +69,37 @@ function boneBoxesOf(o) {
   return out;
 }
 
-function skinnedRect(o, view, px) {
+// each of these joins the object's rectangle into the frame's box; false: the object needs the whole target
+function skinnedRect(o, view) {
   const g = o.geometry;
-  if (!g.attributes.skinIndex || !g.attributes.skinWeight || g.morphAttributes.position) return FULL;
+  if (!g.attributes.skinIndex || !g.attributes.skinWeight || g.morphAttributes.position) return false;
   const bb = boneBoxesOf(o), bones = o.skeleton.bones;
   _t.multiplyMatrices(view, o.matrixWorld).multiply(o.bindMatrixInverse); // view from the skinned (bind) space
-  let rect = null;
   for (let i = 0; i < bones.length; i++) {
     if (!(bb[i * 6 + 3] >= bb[i * 6]) || !bones[i]) continue;
-    rect = unionRect(rect, px(viewCorners(_b.multiplyMatrices(_t, bones[i].matrixWorld), bb, i * 6)));
+    grow(viewCorners(_b.multiplyMatrices(_t, bones[i].matrixWorld), bb, i * 6));
   }
-  return rect;
+  return true;
 }
 
-function objectRect(o, view, px) {
-  if (o.isSkinnedMesh) return skinnedRect(o, view, px);
+function objectRect(o, view) {
+  if (o.isSkinnedMesh) return skinnedRect(o, view);
   if (o.isSprite) {
     // a unit quad scaled by the world matrix; 1.5 covers it for any sprite.center in [0, 1]
     const r = o.matrixWorld.getMaxScaleOnAxis() * 1.5;
     _v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(view);
-    return px(viewCorners(_b.identity(), [_v.x - r, _v.y - r, _v.z - r, _v.x + r, _v.y + r, _v.z + r]));
+    grow(viewCorners(_b.identity(), setBox(_v.x - r, _v.y - r, _v.z - r, _v.x + r, _v.y + r, _v.z + r)));
+    return true;
   }
   const bb = boundingBoxOf(o.geometry);
-  if (!bb || bb.isEmpty()) return FULL;
-  return px(viewCorners(_b.multiplyMatrices(view, o.matrixWorld), [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]));
+  if (!bb || bb.isEmpty()) return false;
+  grow(viewCorners(_b.multiplyMatrices(view, o.matrixWorld), setBox(bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z)));
+  return true;
+}
+
+function visit(o) {
+  if (_F.full || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
+  if (o.isPoints || o.isLine || !builtIn(o.material) || !objectRect(o, _m)) _F.full = true;
 }
 
 // [x, y, w, h] in pixels of a w x h target, FULL for the whole target, or null when nothing is drawn.
@@ -97,15 +109,12 @@ export function weaponRect(scene, camera, w, h) {
   if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
   if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
   _m.copy(camera.matrixWorld).invert();
-  const e = camera.projectionMatrix.elements, near = camera.near;
-  const px = (c) => ndcToPixels(cornersToNdc(c, e, near), w, h, C.pad);
-  let rect = null, full = false;
-  scene.traverseVisible((o) => {
-    if (full || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
-    const r = o.isPoints || o.isLine || !builtIn(o.material) ? FULL : objectRect(o, _m, px);
-    if (r === FULL) full = true; else rect = unionRect(rect, r);
-  });
-  if (full) return FULL;
-  if (rect && rect[2] * rect[3] > C.maxShare * w * h) return FULL;
-  return rect;
+  _F.e = camera.projectionMatrix.elements; _F.near = camera.near; _F.w = w; _F.h = h; _F.pad = C.pad; _F.full = false;
+  _acc[0] = _acc[1] = Infinity; _acc[2] = _acc[3] = -Infinity;
+  scene.traverseVisible(visit);
+  if (_F.full) return FULL;
+  if (!(_acc[2] > _acc[0])) return null;
+  const rw = _acc[2] - _acc[0], rh = _acc[3] - _acc[1];
+  if (rw * rh > C.maxShare * w * h) return FULL;
+  return [_acc[0], _acc[1], rw, rh];
 }

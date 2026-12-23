@@ -78,13 +78,14 @@ test('classic is the old drone: it reads DRONE and DRONE_GUN themselves and has 
 });
 
 // ------------------------------------------------------------------------------------------------ the numbers
-test('sortie: the price of a flight, and never a better rifle', () => {
+test('sortie: the price of a flight, and one burst for a soldier', () => {
   assert.equal(S.drone.batteryMax, 300);
   assert.equal(S.gun.mag, 200);
   assert.equal(S.drone.perMatch, 4);
   const hits = Math.ceil(100 / S.gun.dmg), bursts = Math.ceil(hits / S.gun.burst);
   const ttk = (hits - bursts) * S.gun.interval + (bursts - 1) * S.gun.burstGap;
-  assert.ok(ttk > 1.2, 'perfect aim needs ' + ttk.toFixed(2) + ' s for a soldier');
+  assert.equal(S.gun.dmg, 42);
+  assert.ok(bursts === 1 && ttk < 0.3, 'perfect aim needs ' + ttk.toFixed(2) + ' s for a soldier');
   assert.ok(Math.ceil(DRONE.hp / S.gun.dmg) <= 2 * S.gun.burst, 'two bursts bring a drone down');
   assert.ok(S.drone.diveDmg < 100 && S.drone.diveDmgSpent < S.drone.diveDmg / 2);
   assert.ok(S.drone.rearmCooldown > S.drone.recallCooldown);
@@ -93,7 +94,7 @@ test('sortie: the price of a flight, and never a better rifle', () => {
 test('the receiver caps follow the match: a sortie round and dive, and classic unchanged', () => {
   const cap = (g, w) => maxDamage(w, false) * droneCapMul(g, w);
   const s = { droneId: 'sortie' }, c = { droneId: 'classic' };
-  assert.ok(cap(s, DRONE_GUN_ID) >= S.gun.dmg * DRONE_GUN.head && cap(s, DRONE_GUN_ID) < DRONE_GUN.dmg);
+  assert.ok(cap(s, DRONE_GUN_ID) >= S.gun.dmg * DRONE_GUN.head);
   assert.ok(cap(s, 'drone') >= S.drone.diveDmg && cap(c, 'drone') >= DRONE.diveDmg);
   for (const w of [DRONE_GUN_ID, 'drone', 'ar']) assert.equal(droneCapMul(c, w), 1);
   assert.equal(droneCapMul(s, 'ar'), 1);

@@ -1,0 +1,76 @@
+// Structural destruction on the real maps (src/struct.js over the map harness, no scene): every map yields the
+// same candidates twice; on Town, School and The Peak a rocket opens a wall that the AI then walks through, a
+// block comes down, and a reset leaves the colliders and the nav grid as built.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadMaps } from './helpers/map_harness.mjs';
+import { Structures } from '../src/struct.js';
+import { NavPatcher } from '../src/destruct_nav.js';
+import { findWalls, findBlocks } from '../src/struct_plan.js';
+import { STRUCT as S } from '../src/config_struct.js';
+
+const { MAP_ORDER, build } = await loadMaps();
+const walk = (path) => (path ? path.slice(1).reduce((d, q, i) => d + Math.hypot(q.x - path[i].x, q.z - path[i].z), 0) : Infinity);
+function setup(key) {
+  const w = build(key);
+  const game = { physics: w.physics, nav: w.nav, map: w.map, mp: false, fx: null, roster: null };
+  const dx = { solids: w.physics.solids.slice(), nav: new NavPatcher(w.nav), epoch: 0, defs: null, state: null };
+  const st = new Structures(game, dx, null);
+  st.onMap();
+  return { w, game, dx, st };
+}
+
+test('every map: the candidates are the same on every build, masonry only, within the caps', () => {
+  for (const key of MAP_ORDER) {
+    const a = build(key), b = build(key);
+    const wa = findWalls(a.physics.solids, a.physics, a.nav, a.map.bounds), wb = findWalls(b.physics.solids, b.physics, b.nav, b.map.bounds);
+    const ba = findBlocks(a.physics.solids, a.physics, a.nav, a.map.bounds), bb = findBlocks(b.physics.solids, b.physics, b.nav, b.map.bounds);
+    assert.deepEqual(wa.map((x) => x.id), wb.map((x) => x.id), key + ' walls');
+    assert.deepEqual(ba.map((x) => x.id), bb.map((x) => x.id), key + ' blocks');
+    assert.ok(ba.length <= S.block.maxPerMap, key);
+    for (const x of wa) { assert.ok(S.wall.classes.includes(x.cls), `${key}: wall class ${x.cls}`); assert.ok(x.t <= S.wall.thin[1] + 1e-9 && x.L >= S.wall.minLen - 1e-9); }
+    for (const x of ba) assert.ok(S.block.classes.includes(x.cls), `${key}: block class ${x.cls}`);
+  }
+});
+
+for (const key of ['town', 'school', 'peak']) {
+  test(`${key}: a rocket opens a wall the AI then walks through; a block comes down; a reset restores the map`, () => {
+    const { w, dx, st } = setup(key), ph = w.physics, asBuilt = ph.solids.slice();
+    const nodes = w.nav.count;
+    let done = 0;
+    for (const wall of st.walls) {
+      if (wall.H < 2.3 || done >= 3) continue;
+      const c = wall.c, u = wall.L / 2, y = c.minY + 1.1;
+      if (!st.openAt(wall, u, y)) continue;
+      const P = (d) => (wall.ax === 0 ? [(c.minX + c.maxX) / 2 + d, wall.lo + u] : [wall.lo + u, (c.minZ + c.maxZ) / 2 + d]);
+      const [ax, az] = P(1.3), [bx, bz] = P(-1.3), ya = ph.groundY(ax, y, az), yb = ph.groundY(bx, y, bz);
+      if (Math.abs(ya - yb) > 0.45) continue; // no floor in common: the hole would be a window
+      const before = walk(w.nav.findPath(ax, ya, az, bx, yb, bz));
+      assert.ok(!ph.los(ax, ya + 1.2, az, bx, yb + 1.2, bz), `${key} wall ${wall.id}: no sight through the whole wall`);
+      const [px, pz] = P(wall.t / 2 + 0.15);
+      st.burst({ x: px, y, z: pz }, { weapon: 'bazooka' }); st.flush();
+      if (!wall.holes.length) continue;
+      assert.ok(ph.los(ax, ya + 1.2, az, bx, yb + 1.2, bz), `${key} wall ${wall.id}: sight through the hole`);
+      const after = walk(w.nav.findPath(ax, ya, az, bx, yb, bz));
+      assert.ok(after < 4.5 && after <= before, `${key} wall ${wall.id}: the AI walks ${after.toFixed(1)} m through the hole (was ${before.toFixed(1)})`);
+      done++;
+    }
+    assert.ok(done >= 2, `${key}: ${done} walls breached and checked`);
+    const b = st.blocks[0];
+    if (b) {
+      const c = b.c, at = { x: c.minX - 0.2, y: c.minY + 1, z: (c.minZ + c.maxZ) / 2 };
+      st.burst(at, { weapon: 'bazooka' }); st.flush();
+      assert.equal(b.stage, 1);
+      st.burst(at, { weapon: 'bazooka' }); st.flush();
+      assert.equal(b.stage, 2);
+      assert.ok(ph.los(c.minX - 1, c.minY + 1.6, (c.minZ + c.maxZ) / 2, c.maxX + 1, c.minY + 1.6, (c.minZ + c.maxZ) / 2), 'sight over the heap');
+      assert.ok(ph.boxFree((c.minX + c.maxX) / 2, c.minY + S.block.fill[1] + 0.02, (c.minZ + c.maxZ) / 2, 0.3, 1.8), 'a body stands on the heap');
+    }
+    // what src/destruct.js reset does for the colliders and the nav grid, then the module's own reset
+    ph.solids.length = 0; for (const s of dx.solids) ph.solids.push(s);
+    dx.nav.restore(); st.reset();
+    assert.ok(ph.solids.length === asBuilt.length && ph.solids.every((s, i) => s === asBuilt[i]));
+    assert.equal(w.nav.count, nodes);
+    assert.equal(st.holes, 0);
+  });
+}

@@ -35,15 +35,24 @@ export function pickPaint(rgb) {
   return best;
 }
 
+// How worn the cars of a map are. Scene pass 2026-12-24: most cars are in use (lacquer that still reflects, glass you
+// can see through); the heavy chalk and the milky windows are kept for the old and the wrecked. Before it the shares
+// were 0.3 / 0.62 / 0.85, age [0.1, 0.35, 0.6, 0.4] and dust [0.12, 0.55, 0.35, 0.3, 0.4], and every car read as clay.
+//   parked / dusty / old: upper bounds of the story shares (the rest are wrecks)
+//   age:  sun fade of the lacquer for parked, dusty, old (base, range)
+//   dust: film on upward faces for parked, dusty (base, range), old (base, range)
+//   glassFilm: share of the dust that also lies on the glass
+export const WEAR = Object.freeze({ parked: 0.42, dusty: 0.7, old: 0.88, age: [0.05, 0.2, 0.45, 0.35], dust: [0.05, 0.26, 0.22, 0.2, 0.3], glassFilm: 0.38 });
+
 // Variant for a placement at (x, z): stable for that spot (and for its mirror twin), varied across a map.
 export function pickVariant(x, z, o = {}) {
   const h = hash01(Math.abs(x), Math.abs(z), 7.3), h2 = hash01(Math.abs(z), Math.abs(x), 1.1), h3 = hash01(Math.abs(x) * 0.5, Math.abs(z) * 0.3, 9.9);
-  const story = h < 0.3 ? 'parked' : h < 0.62 ? 'dusty' : h < 0.85 ? 'old' : 'wreck';
+  const story = h < WEAR.parked ? 'parked' : h < WEAR.dusty ? 'dusty' : h < WEAR.old ? 'old' : 'wreck';
   const old = story === 'old' || story === 'wreck';
   return {
-    story, age: story === 'parked' ? 0.1 : story === 'dusty' ? 0.35 : 0.6 + 0.4 * h2,
+    story, age: story === 'parked' ? WEAR.age[0] : story === 'dusty' ? WEAR.age[1] : WEAR.age[2] + WEAR.age[3] * h2,
     dirt: story === 'parked' ? 0.2 + 0.2 * h2 : 0.4 + 0.45 * h2, spray: 0.3 + 0.6 * h3,
-    dust: story === 'parked' ? 0.12 : story === 'dusty' ? 0.55 + 0.35 * h3 : 0.3 + 0.4 * h3,
+    dust: story === 'parked' ? WEAR.dust[0] : story === 'dusty' ? WEAR.dust[1] + WEAR.dust[2] * h3 : WEAR.dust[3] + WEAR.dust[4] * h3,
     rust: old ? 0.45 + 0.5 * h2 : 0, primer: story === 'wreck' ? (h2 > 0.5 ? 'wingF' : 'door') : null,
     flat: story !== 'parked' && h2 > 0.6 ? Math.floor(h3 * 4) : -1, blocks: story === 'wreck' && h2 <= 0.6 && !o.lite ? 3 : -1,
     broken: story === 'wreck' ? (h3 > 0.5 ? ['side0L', 'rs'] : ['side1R']) : [], crazed: old && h3 > 0.4 ? ['ws'] : [],

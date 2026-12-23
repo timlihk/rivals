@@ -1,6 +1,6 @@
 // Co-op Survival calls: what changed between two states (pure: events), and how each one sounds,
 // reads and is spoken. The host and every guest compare the states they hold, so all pages announce the same things.
-//   events(prev, st)  -> [{ ev: 'wave' | 'clear' | 'down' | 'up', n?, kind?, id?, by? }]
+//   events(prev, st)  -> [{ ev: 'wave' | 'clear' | 'backup' | 'down' | 'up', n?, kind?, id?, by? }]
 //   sound(audio, name), speak(audio, text)
 import { getLang } from './menu_text.js';
 import { PHASE, manOf } from './coop_rules.js';
@@ -10,6 +10,8 @@ export function events(prev, st) {
   if (!prev || !st) return out;
   if (st.phase === PHASE.fight && (prev.phase !== PHASE.fight || prev.wave !== st.wave)) out.push({ ev: 'wave', n: st.wave, kind: st.kind });
   if (st.phase === PHASE.rest && prev.phase === PHASE.fight) out.push({ ev: 'clear', n: st.wave });
+  // more enemies than a moment ago in the same fight: the leader called friends in (src/mode_coop.js _coopBackup)
+  if (st.phase === PHASE.fight && prev.phase === PHASE.fight && prev.wave === st.wave && st.left > prev.left) out.push({ ev: 'backup', n: st.left - prev.left });
   for (const key of Object.keys(st.men)) {
     const id = Number(key), a = manOf(prev, id), b = st.men[key];
     if (b.down && !a.down) out.push({ ev: 'down', id });
@@ -27,6 +29,8 @@ const TONES = {
   down: [{ f0: 440, f1: 220, dur: 0.35, gain: 0.18, type: 'square' }, { f0: 440, f1: 220, dur: 0.35, gain: 0.18, type: 'square', delay: 0.4 }],
   up: up([440, 660, 880]),
   tick: [{ f0: 880, dur: 0.08, gain: 0.12, type: 'square' }],
+  backup: [{ f0: 330, f1: 220, dur: 0.3, gain: 0.2, type: 'sawtooth' }, { f0: 330, f1: 220, dur: 0.3, gain: 0.2, type: 'sawtooth', delay: 0.32 }, { f0: 330, f1: 196, dur: 0.45, gain: 0.2, type: 'sawtooth', delay: 0.64 }],
+  boss: up([392, 523, 659, 784, 1047], 'triangle', 0.18, 0.11),
 };
 
 export function sound(audio, name) {

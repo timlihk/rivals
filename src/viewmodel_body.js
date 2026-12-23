@@ -8,12 +8,16 @@ import { axisQuat, EU, eulerOrder, eulerQuat, twistAngle } from './soldier_math.
 import { TS } from './viewmodel_arms.js';
 import { Glove } from './viewmodel_hand.js';
 import { setOilskin } from './viewmodel_glove.js';
-import { FP_BODY, FP_HAND } from './viewmodel_config.js';
+import { FP_BODY, FP_ELBOW, FP_HAND, FP_WRIST, FP_WRIST_STYLE } from './viewmodel_config.js';
+import { ARM_RIG } from './viewmodel_arm_mesh.js';
+import { wristElbow } from './viewmodel_wrist.js';
+import { fragFit, fragReach } from './viewmodel_frag.js';
 
 const SIDES = ['r', 'l'];
 const _G = new THREE.Vector3(), _T = new THREE.Vector3(), _E = new THREE.Vector3(), _S = new THREE.Vector3();
 const _F = new THREE.Vector3(), _N = new THREE.Vector3(), _ax = new THREE.Vector3(), _v = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _A = new THREE.Vector3();
+const _mi = new THREE.Matrix4(), _eu = new THREE.Euler(), ZERO3 = [0, 0, 0];
 const _gq = new THREE.Quaternion(), _hq = new THREE.Quaternion(), _q = new THREE.Quaternion();
 const FWD = new THREE.Vector3(0, 0, -1), DOWN = new THREE.Vector3(0, -1, 0);
 const cfgCache = {};
@@ -23,6 +27,8 @@ function cfgFor(id) {
   if (!cfgCache[id]) {
     const o = { ...FP_BODY.base, ...(FP_BODY.weapons[id] || {}) };
     if (!FP_BODY.weapons[id] || !FP_BODY.weapons[id].ads) o.ads = o.ads || FP_BODY.base.ads;
+    const e = FP_ELBOW.weapons[id] || {};
+    o.elbow = { r: e.r || FP_ELBOW.base.r, l: e.l || FP_ELBOW.base.l, adsR: e.adsR || e.r || FP_ELBOW.base.adsR, adsL: e.adsL || e.l || FP_ELBOW.base.adsL };
     cfgCache[id] = o;
   }
   return cfgCache[id];
@@ -36,6 +42,7 @@ export class FpBody {
     parent.add(this.root);
     this.parent = parent;
     this.gloves = {};
+    this.cook = 0; // share of the grenade-holding pose (viewmodel_frag.js)
     this.ready = false;
     this.hidden = { r: false, l: false };
     this.moveWeight = null;
@@ -96,7 +103,7 @@ export class FpBody {
     for (const s of SIDES) {
       const a = m.arms[s];
       this._show(s, !!a);
-      if (a) this._reach(s, a, m, press, release, elbowY, elbowIn);
+      if (a) this._reach(s, a, m, press, release, elbowY, elbowIn, cfg, ads);
     }
   }
 
@@ -114,7 +121,7 @@ export class FpBody {
     for (const s of SIDES) {
       const a = m.arms[s];
       this._show(s, !!a);
-      if (a) this._reach(s, a, m, this._lastPress, this._lastRelease, elbowY, elbowIn);
+      if (a) this._reach(s, a, m, this._lastPress, this._lastRelease, elbowY, elbowIn, cfg, this._lastAds);
     }
   }
 
@@ -156,7 +163,7 @@ export class FpBody {
 
   // One arm onto its grip: wrist target from the fitted hand pose, clavicle shrug, IK (the shoulder gives
   // way if the grip is out of reach), wrist twist shared with the forearm, then the arm mesh on the wrist.
-  _reach(s, a, m, press, release, elbowY = 0, elbowIn = 0) {
+  _reach(s, a, m, press, release, elbowY = 0, elbowIn = 0, cfg = cfgFor(''), ads = 0) {
     const rig = this.rig, side = rig.side[s], hs = FP_HAND.scale;
     const hand = a.arm.userData.hand, fit = a.arm.userData.fit;
     if (!fit) return;
@@ -165,9 +172,9 @@ export class FpBody {
     _F.copy(FWD).applyQuaternion(_hq); // wrist -> knuckles
     _N.copy(DOWN).applyQuaternion(_hq); // palm normal, toward the gripped part
     _T.copy(_G).addScaledVector(_F, -fit.back * hs).addScaledVector(_N, -fit.seat * hs);
-    if (s === 'l' && release > 0) {
-      _T.x -= release*.057; _T.y += release*.041; _T.z -= release*.075;
-    }
+    // the throwing hand leaves the weapon for the grenade it holds, and goes forward with the throw
+    const frag = s === 'l' && (this.cook > 0 || release > 0);
+    if (frag) fragReach(this.parent.matrixWorld, _T, _F, _N, this.cook, release);
     _E.copy(a.arm.userData.elbow).applyMatrix4(m.group.matrixWorld);
     _E.y += elbowY;
     if (elbowIn) _E.x += (s === 'r' ? -elbowIn : elbowIn);
@@ -191,8 +198,39 @@ export class FpBody {
     side.fore.updateMatrixWorld(true);
     rig.orientHand(side, _F, _N);
     const gl = this.gloves[s];
-    gl.place(this.parent, _T, _F, _N, hs, worldP(side.fore, _v), worldP(side.upper, _S));
-    gl.pose(fit, s === 'r' && (a.style === 'pistol' || a.style === 'handgun') ? press : 0, s === 'l' ? release : 0);
+    // the elbow the mesh uses: where this weapon rests it (camera space), as far as the wrist's range lets it go
+    const e0 = s === 'r' ? cfg.elbow.r : cfg.elbow.l, e1 = s === 'r' ? cfg.elbow.adsR : cfg.elbow.adsL;
+    _E.x = e0[0] + (e1[0] - e0[0]) * ads + (elbowIn ? (s === 'r' ? -elbowIn : elbowIn) : 0);
+    _E.y = e0[1] + (e1[1] - e0[1]) * ads + elbowY; _E.z = e0[2] + (e1[2] - e0[2]) * ads;
+    // ... and it goes with the wrist when the hand leaves its hip place (reloads, the throw, a raised hand)
+    _mi.copy(this.parent.matrixWorld).invert();
+    if (m.hip && a.rest) {
+      const k = FP_ELBOW.follow * (1 - ads), r = m.hipRot || ZERO3;
+      // where the wrist rests at the hip (camera space): the hold on the weapon, carried as the weapon is
+      _b.copy(FWD).applyQuaternion(a.rest.q); _v.copy(DOWN).applyQuaternion(a.rest.q);
+      _b.multiplyScalar(-fit.back * hs).addScaledVector(_v, -fit.seat * hs).add(a.rest.pos).applyMatrix4(m.group.matrix);
+      _b.applyQuaternion(_q.setFromEuler(_eu.set(r[0], r[1], r[2], 'YXZ')));
+      _a.copy(_T).applyMatrix4(_mi);
+      _E.x += (_a.x - _b.x - m.hip[0]) * k; _E.y += (_a.y - _b.y - m.hip[1]) * k; _E.z += (_a.z - _b.z - m.hip[2]) * k;
+    }
+    _E.applyMatrix4(this.parent.matrixWorld);
+    _b.copy(_N).negate().addScaledVector(_F, _N.dot(_F)).normalize(); // out of the back of the hand
+    _a.crossVectors(_F, _b).multiplyScalar(gl.ts);                    // toward the thumb
+    const L = ARM_RIG.fore * hs;
+    _v.copy(_E);
+    wristElbow(_T, _F, _b, _a, _E, L, FP_WRIST_STYLE[a.style] || FP_WRIST, _E);
+    // the wrist gives a little past its easy range when the arm is pulled further (a reload turns the weapon in the
+    // hand), and the elbow never rides up beside the eye
+    _v.sub(_T).setLength(L).add(_T);
+    _E.lerp(_v, FP_WRIST.give).sub(_T).setLength(L).add(_T);
+    _v.copy(_E).applyMatrix4(_mi);
+    if (_v.y > FP_ELBOW.top) {
+      _a.copy(_T).applyMatrix4(_mi);
+      _v.y = FP_ELBOW.top; _v.sub(_a);
+      if (_v.lengthSq() > 1e-8) _E.copy(_v.setLength(L).add(_a)).applyMatrix4(this.parent.matrixWorld);
+    }
+    gl.place(this.parent, _T, _F, _N, hs, _E, worldP(side.upper, _S));
+    gl.pose(frag ? fragFit(fit, this.cook, gl.ts) : fit, s === 'r' && (a.style === 'pistol' || a.style === 'handgun') ? press : 0, s === 'l' ? release : 0);
   }
 }
 

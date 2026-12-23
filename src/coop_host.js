@@ -17,11 +17,12 @@ import { enemyDiff, takenOf } from './coop_waves.js';
 import { equipDevice, rankOf } from './bot_specials.js';
 import { launchScout } from './bot_drone.js';
 import { teamSpawnSet } from './maps.js';
+import { sizeSoldier } from './coop_looks.js';
 
 const EYE = 1.6;
 const REST = { near: 6, far: 40, dy: 3 }; // nav cells, nav cells, m
 const styleNamed = (name) => BOT_STYLES.find((s) => s.name === name) || BOT_STYLES[0];
-const STYLE = { rusher: 'rusher', marksman: 'marksman', leader: 'anchor', pilot: 'anchor' };
+const STYLE = { rusher: 'rusher', marksman: 'marksman', leader: 'anchor', pilot: 'anchor', heavy: 'anchor' };
 
 export function restSpot(nav, b) {
   if (!nav || !nav.nodeAt) return { x: b.x, y: b.y, z: b.z };
@@ -132,7 +133,7 @@ export function flyPilot(game, c, blues) {
   return true;
 }
 
-const plain = (e) => { if (e) { e.coopKind = null; e.coopTaken = 0; e.coopMove = null; e.coopAim = null; e.coopHelp = null; } };
+const plain = (e) => { if (e) { e.coopKind = null; e.coopTaken = 0; e.coopMove = null; e.coopAim = null; e.coopHelp = null; sizeSoldier(e, null); } };
 export function clearCoopBots(game) {
   for (const e of (game.pool && game.pool.all) || []) plain(e);
   if (game.player) game.player.coopTaken = 0;

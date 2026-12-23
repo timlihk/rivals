@@ -16,14 +16,17 @@ export const COOP = {
   firstRest: 5,          // s after FIGHT before wave 1
   rest: 12,              // s between waves
   // ---- wave size: round((base + perWave * (wave - 1)) * humansMul[humans]), at most max ----
-  size: { base: 3, perWave: 0.9, max: 26, leaderShare: 0.7 /* a leader brings fewer friends */, humansMul: [1, 1, 1.2, 1.5, 1.8] },
+  size: { base: 3, perWave: 0.9, max: 26, leaderShare: 0.7 /* a leader brings fewer friends */, heavyShare: 0.7 /* so do the heavies */, humansMul: [1, 1, 1.2, 1.5, 1.8] },
   // enemies on the field at once, by wave (index 0 = wave 1; the last entry holds from there on), + per extra human
   alive: [2, 2, 2, 3, 2, 3, 3, 3, 3, 3, 4],
   aliveExtra: 1,         // added when two or more humans play
   spawnGap: [2, 4],  // s between two arrivals
   // a kind for each wave: the opening ones by hand, then the cycle for ever
-  opening: ['mixed', 'mixed', 'rush', 'marks', 'leader', 'drones'],
-  cycle: ['mixed', 'rush', 'marks', 'leader', 'drones'],
+  // (2026-12-24: heavies at wave 4, slow and close-range, where the far-away marksmen were; those now come at 7.
+  //  The order before was opening mixed, mixed, rush, marks, leader, drones and cycle mixed, rush, marks, leader, drones.)
+  opening: ['mixed', 'mixed', 'rush', 'heavy', 'leader', 'drones', 'marks'],
+  cycle: ['mixed', 'rush', 'heavy', 'leader', 'drones', 'marks'],
+  mixedHeavyFrom: 8,     // wave from which a mixed wave has a heavy among its soldiers
   // ---- strength of the enemies: level = wave + baseLevel[lobby difficulty of the red team] ----
   baseLevel: { easy: 0, normal: 2, hard: 7 },
   normalFrom: 5, normalFull: 11, // level at which VETERAN enemies start to appear / all are at least VETERAN
@@ -36,8 +39,13 @@ export const COOP = {
     rusher: { taken: 1.35, speed: 1.28, speedMax: 6.6, gun: 'mp7', points: 120 },
     marksman: { taken: 1.2, speed: 1, gun: 'sniper', points: 150 },
     pilot: { taken: 1.1, speed: 0.95, gun: null, points: 150 },
-    leader: { taken: 0.3, speed: 0.9, gun: 'm4a1', points: 500 },
+    leader: { taken: 0.3, speed: 0.9, gun: 'm4a1', points: 500, scale: 1.28 },
+    // slow, tough, dangerous only close by (a shotgun), never hides: "keep your distance"
+    heavy: { taken: 0.55, speed: 0.74, gun: 'shotgun', points: 250, scale: 1.15 },
   },
+  sizes: true,           // false: every enemy has the ordinary body size (kinds.*.scale is ignored)
+  // ---- the leader's fight: at this share of its health it calls these in once (false / []: it never does) ----
+  boss: { backupAt: 0.5, backup: ['rusher', 'rusher'], markUp: 0.5 /* m the marker sits higher over a big body */ },
   gentle: 2,             // the first waves...
   gentleTaken: 1.4,      // ...take this much more damage on top
   leaderNormal: 9,       // level from which a leader is at least VETERAN
@@ -81,5 +89,6 @@ export const COOP = {
   storageKey: 'rivals.coop',
 };
 
-export const KINDS = Object.freeze(['soldier', 'rusher', 'marksman', 'pilot', 'leader']); // wire order
-export const WAVE_KINDS = Object.freeze(['mixed', 'rush', 'marks', 'drones', 'leader']);  // wire order
+// wire order: a new kind goes at the end (an older page then drops a snapshot that names it, src/coop_wire.js)
+export const KINDS = Object.freeze(['soldier', 'rusher', 'marksman', 'pilot', 'leader', 'heavy']);
+export const WAVE_KINDS = Object.freeze(['mixed', 'rush', 'marks', 'drones', 'leader', 'heavy']);

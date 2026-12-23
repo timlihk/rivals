@@ -30,6 +30,7 @@ import { buildModeSheet } from './menu_mode.js';
 import { buildMapSheet } from './menu_map.js';
 import { buildSettingsBlock } from './menu_settings.js';
 import { buildHome, syncHome, showJoin, setWeaponThumb, styleCreditsButton } from './menu_home.js';
+import { mountCareer } from './career_home.js';
 import { getRules, bindRules } from './menu_rules.js';
 import { createVeilHold } from './veil_hold.js';
 import { VEIL_HOLD } from './config_prep.js';
@@ -39,6 +40,7 @@ import { mountSafariNotice } from './browser_notice.js';
 import { injectAccessCss } from './access_css.js';
 import { formatAccessOutput } from './access_settings.js';
 import { updateCrosshairGap } from './access_crosshair.js';
+import { resolveCameraMotion } from './camera_comfort.js';
 import { motionScreenFlashMul, motionExplosionFlashMul, isReducedMotionSetting } from './access_motion.js';
 import { REDUCED_MOTION } from './config_access.js';
 import { t, onLang, relabel } from './menu_text.js';
@@ -129,6 +131,7 @@ export class HUD {
     const home = $('settingsHome') || Object.assign(document.createElement('div'), { id: 'settingsHome' });
     this.settingsSheet.body.appendChild(home);
     const open = (sheet) => (from) => { ui(); sheet.toggle(from); };
+    this.career = mountCareer(g, { sheetOpts, ui }); // stars, ranks, the sticker book and the match goal
     buildHome(g, { onMode: open(this.modeSheet.sheet), onMap: open(this.mapSheet.sheet), onWeapon: open(this.weaponSheet.sheet), onSettings: open(this.settingsSheet) });
     mountSafariNotice();
     $('hostBtn').addEventListener('click', () => { ui(); g.lanHost(); });
@@ -202,7 +205,7 @@ export class HUD {
     for (const d of this.settingsEl.querySelectorAll('[data-k]')) {
       const k = d.dataset.k;
       if (d.type === 'checkbox') d.checked = !!s[k];
-      else d.value = s[k];
+      else d.value = k === 'cameraMotion' ? resolveCameraMotion(s) : s[k]; // unset: show the mode in effect, not a blank
       const out = d.nextElementSibling;
       if (out && out.tagName === 'OUTPUT') {
         const acc = formatAccessOutput(k, s[k]);
@@ -555,6 +558,7 @@ export class HUD {
     this.coach?.update(dt);
     this.minimap.update(dt);
     this.medals?.update(dt);
+    this.career?.update(dt);
   }
 
   // Drawn-frame FPS readout: called from main.js only when a frame is rendered,

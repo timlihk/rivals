@@ -18,7 +18,8 @@ import { TdmEndPart } from './mode_tdm_end.js';
 import { applyKill } from './tdm_rules.js';
 import { teamSpawnSet } from './maps.js';
 import { createCoop, startWave, clearWave, addKill, stepMen, stepRest, over, manOf, mergeBest, PHASE } from './coop_rules.js';
-import { planWave, aliveMax } from './coop_waves.js';
+import { planWave, aliveMax, leaderBackup } from './coop_waves.js';
+import { sizeSoldier } from './coop_looks.js';
 import { encode, decode, fits, rateOk } from './coop_wire.js';
 import { blueList, enemySpot, dressEnemy, armEnemy, lostEnemy, flyPilot, restSpot, clearCoopBots } from './coop_host.js';
 import { installCoopBots, aimCoopBots } from './coop_bots.js';
@@ -133,7 +134,7 @@ export class CoopPart {
     const D = this.coop, n = Math.min(COOP.waveMax, D.st.wave + 1);
     const plan = planWave(n, { humans: this._coopHumans(blues), base: this._coopBase(), drones: !!this.specials?.allowed() });
     D.st = startWave(D.st, plan);
-    D.queue = plan.queue; D.spawnAt = this.time; D.dirty = true;
+    D.queue = plan.queue; D.spawnAt = this.time; D.dirty = true; D.called = false;
     D.log.push({ ev: 'wave', n, kind: plan.kind, size: plan.queue.length, t: this.time });
   }
 
@@ -152,10 +153,20 @@ export class CoopPart {
     for (const c of up) {
       if (lostEnemy(this, c, blues)) this._coopMove(c, blues);
       else flyPilot(this, c, blues);
+      if (c.ent.coopKind === 'leader') this._coopBackup(c);
     }
     const left = D.queue.length + up.length;
     if (left !== D.st.left) { D.st = { ...D.st, left }; D.dirty = true; }
     if (!left) this._coopClear();
+  }
+
+  // a leader at half health calls friends in, once a wave (COOP.boss)
+  _coopBackup(c) {
+    const D = this.coop;
+    const more = leaderBackup({ hp: c.ent.hp / PLAYER.hp, called: D.called, base: this._coopBase(), wave: D.st.wave, room: COOP.size.max - D.st.left });
+    if (!more.length) return;
+    D.called = true; D.queue = [...more, ...D.queue]; D.spawnAt = Math.min(D.spawnAt, this.time + 1); D.dirty = true;
+    D.log.push({ ev: 'backup', n: D.st.wave, size: more.length, t: this.time });
   }
 
   _coopArrive(c, item) {
@@ -335,6 +346,7 @@ export class CoopPart {
       const left = D.corpses.get(c.id) || 0;
       if (!e.alive && left > 0) D.corpses.set(c.id, left - dt);
       if (root) root.visible = e.alive ? !(e.remote && !c.seen) : left > 0;
+      sizeSoldier(e, kind);
     }
   }
 

@@ -5,6 +5,7 @@ import { el } from './hud_dom.js';
 import { injectMatchendCss } from './matchend_css.js';
 import { mt } from './matchend_text.js';
 import { formatAcc, formatDist, formatDuration, formatInt, sortBoardRows } from './matchend_stats.js';
+import { buildCareerBlock } from './career_view.js';
 
 // a player's or bot's name: the same in every language (src/hud_scoreboard.js does the same)
 function nameEl(cls, name) {
@@ -225,6 +226,8 @@ export function renderMatchendView(root, model) {
   root.append(buildHeader(model));
   const pb = buildPbBanner(model.pb);
   if (pb) root.append(pb);
+  const career = buildCareerBlock(model.career, root.ownerDocument); // stars, rank and the match goal
+  if (career) root.append(career);
   const aw = buildAwards(model.awards, lang);
   if (aw) root.append(aw);
   root.append(el('div', 'me-sec', mt('scoreboardHeading', null, lang)));

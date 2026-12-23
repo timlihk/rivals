@@ -249,7 +249,7 @@ class Game {
     if (!show) { el.classList.add('hidden'); return; }
     const key = mapKey(map || this.settings.map);
     if (el.dataset.map !== key) {
-      const blob = embeddedBlob('menu/map_' + key + '.webp') || embeddedBlob('menu/yard.webp');
+      const blob = embeddedBlob('menu/map_' + key + '.webp') || embeddedBlob('menu/map_pier.webp');
       if (blob) {
         if (this._menuMapBgUrl) URL.revokeObjectURL(this._menuMapBgUrl);
         this._menuMapBgUrl = URL.createObjectURL(blob);

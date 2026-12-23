@@ -5,12 +5,19 @@
 // (src/hk_frame.js). Invented shapes, no badges, plates that cannot be read. Local frame: x forward, z across.
 // No collider here: the rank's boxes are src/hk_vehicles.js `taxi()`.
 import * as THREE from 'three';
-import { nearBuilder, nearOf, farOf, sheetQuad, vehicleOf } from './hk_near.js';
+import { nearBuilder, nearOf, sheetQuad, vehicleOf } from './hk_near.js';
 import { SALOON, TAXI, shape, loftBody } from './hk_car_body.js';
 import { dress } from './hk_car_parts.js';
 import { makeSoup } from './hk_car_soup.js';
+import { boxGeo, place } from './geo.js';
+import { placeVehicleSmart } from './vehicle_real_hook.js';
+import { CAR_TYPES } from './vehicle_types.js';
+import { CLEAN, hash01 } from './vehicle_look.js';
+import { sceneLevel } from './scene_props.js';
 
 const TAXI_RED = [0.5, 0.035, 0.035], TAXI_ROOF = [0.74, 0.75, 0.76];
+const KERB_TYPES = ['sedan', 'estate', 'hatch', 'sedan'];        // what stands at the kerbs beside the taxis
+const TAXI_SIGN = { x: 0.02, y: 1.452, w: 0.36, h: 0.115, d: 0.1 }; // the roof sign: along the car, base height, width, height, depth (m)
 const cache = new Map();
 // One body in one version, in its own frame: { meshes: [body, glazing], quads, tris }.
 export function carTemplate(taxi, far) {
@@ -41,14 +48,24 @@ export function stand(t, x, z, ry, body, roof) {
   return g;
 }
 
-// One car at (x, z) heading ry. o.plain: a car beyond the play area, only ever the far version. o.taxi: the taxi body, red under a silver roof, with its roof sign. rgb: body colour (sRGB).
+// One car at (x, z) heading ry. o.plain: a car beyond the play area, only ever the far lofted version. o.taxi: red
+// under a silver roof; o.sign: with its roof sign. rgb: body colour (sRGB). A car that is not plain is the shared vehicle
+// kit's saloon (src/vehicle_real_hook.js: the modelled body where its pack has loaded, the kit's built one until
+// then), kept clean: a rank in use, not an abandoned street.
 export function centralCar(b, M, x, z, ry, rgb, o = {}) {
   const D = nearBuilder(b, M), body = rgb || TAXI_RED, roof = o.taxi ? TAXI_ROOF : body, cs = Math.cos(ry), sn = Math.sin(ry);
-  for (const far of o.plain ? [true] : [false, true]) {
-    const t = carTemplate(!!o.taxi, far), of = o.plain ? (m) => m : far ? farOf : nearOf; // o.plain: the far version at every distance
-    t.meshes.forEach((m, i) => { if (m.i.length) b.add(of(vehicleOf(i ? M.carPane : M.carCoat), x, z), stand(m, x, z, ry, body, roof)); });
-    if (!o.plain) for (const [cell, lx, ly, lz, w, h, face] of t.quads) b.add(of(cell === 'taxi' ? D.K.lit : D.K.plate, x, z), sheetQuad(cell, x + lx * cs + lz * sn, ly, z - lx * sn + lz * cs, w, 0, ry + face * Math.PI / 2, h));
+  if (o.plain) {
+    const t = carTemplate(!!o.taxi, true);
+    t.meshes.forEach((m, i) => { if (m.i.length) b.add(vehicleOf(i ? M.carPane : M.carCoat), stand(m, x, z, ry, body, roof)); });
+    return;
   }
-  D.mark('shade', x, z, 5.4, 2.7, ry, 0.016);                    // the soft shade round the car, and the dark under it
-  D.mark('shade', x, z, 4.3, 1.75, ry, 0.019);
+  const h = hash01(x, z, 4.2), kind = o.taxi ? 'sedan' : KERB_TYPES[Math.floor(hash01(z, x, 1.7) * KERB_TYPES.length)];
+  const vr = { ...CLEAN, dirt: 0.1 + 0.12 * h, dust: 0.03, spray: 0.25, age: 0.06, lit: 0, plate: Math.floor(h * 8) };
+  placeVehicleSmart(b, M, CAR_TYPES[kind], x, z, ry, body, vr, { lite: sceneLevel() === 0, ...(o.taxi ? { roofRgb: TAXI_ROOF } : {}) }); // below High: the middle version only
+  if (o.taxi && o.sign) {
+    const S = TAXI_SIGN, at = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs], [sx, sz] = at(S.x, 0);
+    D.P(place(boxGeo(S.d + 0.06, 0.03, S.w + 0.06, 0.008), sx, S.y + 0.015, sz, ry), 0.05, 0.05, 0.055);
+    D.P(place(boxGeo(S.d, S.h, S.w, 0.02), sx, S.y + 0.03 + S.h / 2, sz, ry), 0.9, 0.88, 0.8);
+    for (const s of [1, -1]) { const [qx, qz] = at(S.x + s * (S.d / 2 + 0.002), 0); b.add(nearOf(D.K.lit, x, z), sheetQuad('taxi', qx, S.y + 0.03 + S.h / 2, qz, S.w - 0.04, 0, ry + s * Math.PI / 2, S.h - 0.02)); }
+  }
 }

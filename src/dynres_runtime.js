@@ -11,6 +11,7 @@ import { worldScaleAllowed, worldFloor } from './dynres_math.js';
 import { estimateGpuTier } from './device_profile.js';
 import { createGpuProbe } from './render_probe.js';
 import { createFencePairProbe, fencePairUsable } from './gpu_fence_pair.js';
+import { isCountdownActive } from './countdown_prep.js';
 
 const GPU_COSTS_MAX = 7200; // readings kept for the readout (an hour of play at the desktop rate)
 
@@ -58,13 +59,14 @@ export function afterDraw(game, t0, drawDt, dyn) {
     return;
   }
   if (game.profile.cls === 'desktop') return worldStep(game, drawDt);
-  const s = game.scaleCtl.feed(drawDt * 1000);
+  const strict = isCountdownActive(game); // the match is still being set up on the CPU (src/render_scale.js)
+  const s = game.scaleCtl.feed(drawDt * 1000, strict);
   if (s) game.post.setScale(s);
   const ms = p ? p.take() : null;
   if (!(ms > 0)) return;
   keep(game, ms, drawDt);
   game.profile.gpu = estimateGpuTier(ms, game.post.ratios().chainPx);
-  const s2 = game.scaleCtl.measure(ms);
+  const s2 = game.scaleCtl.measure(ms, strict);
   if (s2) game.post.setScale(s2);
 }
 

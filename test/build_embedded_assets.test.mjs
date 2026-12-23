@@ -14,7 +14,8 @@ import {
 } from '../src/asset_pack_groups.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const UNUSED_PROPS = ['buoy', 'lifebuoy', 'rock', 'shrub', 'trashbag', 'weed', 'wine_barrel'];
+// (the rubbish bag left this list on 2026-12-24: the scene pass packs it in `props-scenekit`, still not embedded)
+const UNUSED_PROPS = ['buoy', 'lifebuoy', 'rock', 'shrub', 'weed', 'wine_barrel'];
 const UNUSED_SKIES = ['freight', 'pier', 'bridge'];
 
 registerHooks({
@@ -59,11 +60,14 @@ test('every asset referenced by MAP_ORDER is present in single-file and packs bu
       assert.ok(single.has(`tablet/tex/${key}_nor.webp`), `${map} needs tablet/tex/${key}_nor.webp`);
     }
     // 2. Props
+    const embeddedProps = new Set(Object.keys(PROP_GROUPS).filter((k) => !PACK_ONLY_PROPS.includes(k) && Object.values(MAP_PROPS).some((s) => s.split(' ').includes(k)))
+      .flatMap((k) => PROP_GROUPS[k].map((f) => `props/${f}.glb`)));
     for (const g of propGroups(map)) {
       assert.ok(packs.has(g.name), `${map} needs pack ${g.name}`);
       for (const p of g.paths) {
         // a pack-only group (Old Town's scanned dressing) must stay out of the single file, which is near its budget
-        if (PACK_ONLY_PROPS.includes(g.name.slice('props-'.length))) assert.equal(single.has(p), false, `${p} is pack only`);
+        // (a file an embedded group also lists, such as the cardboard box, is in the single file through that group)
+        if (PACK_ONLY_PROPS.includes(g.name.slice('props-'.length))) assert.equal(single.has(p), embeddedProps.has(p), `${p} is pack only`);
         else assert.ok(single.has(p), `${map} needs ${p} in single-file build`);
         assert.ok(packs.get(g.name).has(p), `${map} needs ${p} in pack ${g.name}`);
       }
@@ -94,6 +98,7 @@ test('unused prop GLBs and unused photographed skies stay on disk but are exclud
     assert.equal(single.has(rel), false, `unused prop must not be embedded: ${rel}`);
     assert.equal(packFiles.has(rel), false, `unused prop must not be packed: ${rel}`);
   }
+  assert.equal(single.has('props/trashbag.glb'), false, 'the rubbish bag is packed only');
   for (const group of ['dock', 'wine', 'weed', 'clutter']) {
     assert.equal(packNames.has('props-' + group), false, `unused prop pack must not be built: props-${group}`);
   }

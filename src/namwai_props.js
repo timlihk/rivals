@@ -12,6 +12,7 @@ import { placeVehicleSmart as placeVehicle } from './vehicle_real_hook.js';
 import { CAR_TYPES } from './vehicle_types.js';
 import { CLEAN } from './vehicle_look.js';
 import { nwCarLib } from './namwai_car.js';
+import { namwaiScene } from './namwai_scene.js';
 import { NW_PROPS as P } from './namwai_props_tune.js';
 import { buildPlants, clear, lifted, obstacles } from './namwai_plants.js';
 import { floraOf } from './namwai_flora.js';
@@ -362,6 +363,7 @@ export function buildProps(b, M, L) {
   addCover(b, R, M, L, ob, out, rnd);
   addBikes(b, R, M, L, ob);
   addBanners(b, g);
+  namwaiScene(b, g);
   for (const [x, z] of P.bin) if (clear(ob, x - 0.3, z - 0.3, x + 0.3, z + 0.3)) litterBin(lifted(b, g.heightAt(x, z)), { ...R, pole: R.dark }, x, z); else out.skipped.push('bin ' + x + ',' + z);
   for (const [x, z] of P.bollard) if (clear(ob, x - 0.15, z - 0.15, x + 0.15, z + 0.15)) bollard(lifted(b, g.heightAt(x, z)), R, x, z); else out.skipped.push('bollard ' + x + ',' + z);
 

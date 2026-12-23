@@ -1,7 +1,8 @@
 // The opponent: a skinned, animated human soldier (assets/soldier.glb) that holds and aims the game's
 // third-person weapon models. Clips give the gait; on top of them, every frame and in this order: the legs
 // (soldier_legs.js: stride turned onto the direction of travel, planted feet, crouch / jump / landing), the
-// body's weight (soldier_body.js: lean, landing dip, breathing), the aim through spine and head, hit reactions
+// body's weight (soldier_body.js: lean, landing dip, breathing; soldier_weight.js: standing stance, stride
+// swing of the shoulders, idle drift), the aim through spine and head, hit reactions
 // (soldier_react.js), weapon handling (soldier_handling.js: lowered sprint carry, draw, reload, melee, throw)
 // and both hands on the weapon. Death hands the skeleton to a ragdoll (soldier_death.js).
 // Satisfies the "Character model" contract in the design notes.
@@ -23,12 +24,15 @@ import { BodyMotion } from './soldier_body.js';
 import { Handling } from './soldier_handling.js';
 import { Corpse } from './soldier_death.js';
 import { HitReact, hitPart } from './soldier_react.js';
+import { skinnedDepthMaterial } from './skinned_depth.js';
 import { baseMaterial, flashMaterial } from './soldier_team_shader.js';
+import { idleShift, strideSwing } from './soldier_weight.js';
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 const _cp = new THREE.Vector3(), _sp = new THREE.Vector3();
 const _mod = { leanP: 0, leanR: 0, twist: 0, breath: 0, low: 0 };
+const _swing = { twist: 0, bob: 0, gun: 0 };
 
 // Distance from the last (perspective) camera that drew the body, for LOD. Shadow cameras are skipped.
 // onBeforeRender does not run for a frustum-culled mesh, so a frame with drawn still 0 is off-screen.
@@ -117,7 +121,7 @@ export function buildSoldier(M, opts = {}) {
       const snap = dt === 0;
       st.aimPitch += (pitch - st.aimPitch) * (snap ? 1 : ease(SOLDIER.aimRate, dt));
       st.crouch += (crouch - st.crouch) * (snap ? 1 : ease(SOLDIER.crouchRate, dt));
-      st.air += ((onGround ? 0 : 1) - st.air) * (snap ? 1 : ease(SOLDIER.airRate, dt));
+      st.air += ((onGround ? 0 : 1) - st.air) * (snap ? 1 : ease(onGround ? SOLDIER.landRate : SOLDIER.airRate, dt));
       st.slide += (slide - st.slide) * (snap ? 1 : ease(SOLDIER.crouchRate * 1.5, dt));
       root.updateMatrixWorld(true);
       const k = root.scale.x, M = st.motion, H = st.handling, L = st.legs, carry = w.carry;
@@ -144,13 +148,18 @@ export function buildSoldier(M, opts = {}) {
         I.pitch -= uphillFacing * STAIR.bodyLean * I.stair.grade;
       }
       I.speed = Math.hypot(vx, vz); I.buckleL = 0; I.buckleR = 0;
+      // standing: the weight drifts slowly from one leg to the other over the planted boots
+      I.shiftX += idleShift(M.swayT, L.stand * (1 - st.crouch) * stand);
       if (move?.lean) I.shiftX += move.lean * TRAVERSE.hipShare / k;
       I.travel = travel;
       if (travel) I.drop += TRAVERSE.hipDrop * travel.tuck * (1 - TRAVERSE.standLift * travel.pull);
       st.react.legs(I);
       L.solve(dt);
       slideLegs(st.rig, st.loco.hip, st.slide);
-      _mod.leanP = I.pitch; _mod.leanR = M.roll * stand; _mod.twist = H.twist + M.twist; _mod.gestureTwist = H.twist;
+      // the shoulders swing against the hips with each stride and the weapon rides the footfalls; the aim line
+      // itself stays where the soldier is pointing
+      strideSwing(st.loco.phase, onGround && !travel ? Math.min(1, I.speed / (k * BODY.runSpeed)) * stand * glide : 0, _swing);
+      _mod.leanP = I.pitch; _mod.leanR = M.roll * stand; _mod.twist = H.twist + M.twist + _swing.twist; _mod.gestureTwist = H.twist;
       _mod.leanP += HANDLING.recoil.shoulder*H.kick; _mod.lookDown = HANDLING.reloadLook*H.cant; _mod.breath = M.breath; _mod.low = carry.cfg.low ? H.low : 0;
       if (travel) _mod.low = Math.max(_mod.low, travel.plant);
       aimUpperBody(st.rig, carry, st.aimPitch, torso.rotation.x, _mod);
@@ -160,7 +169,7 @@ export function buildSoldier(M, opts = {}) {
       if (st.flashT > 0 && (st.flashT -= dt) <= 0 && st.body) st.body.material = st.baseMat;
       const carryLow = H.low;
       if (travel) H.low = Math.max(carryLow, travel.plant);
-      placeGun(st.rig, w, st.aimPitch, H, M.swayX + st.react.gunPitch(), M.swayY + st.react.gunYaw(), travel);
+      placeGun(st.rig, w, st.aimPitch, H, M.swayX + st.react.gunPitch() + _swing.bob, M.swayY + st.react.gunYaw() + _swing.gun, travel);
       gripGun(st.rig, w, H, travel);
       H.low = carryLow;
       torso.rotation.x = 0;
@@ -213,7 +222,7 @@ export function buildSoldier(M, opts = {}) {
     root.add(holder);
     st.teamCtl = teamControl(scene);
     if (st.teamCtl) { api.tagAnchor = st.teamCtl.anchor; api.team = st.teamCtl.set(st.team); }
-    scene.traverse((o) => { if (o.isSkinnedMesh) { trackDistance(o, st, root); st.body = o; st.baseMat = baseMaterial(o.material); } });
+    scene.traverse((o) => { if (o.isSkinnedMesh) { trackDistance(o, st, root); st.body = o; st.baseMat = baseMaterial(o.material); o.customDepthMaterial ||= skinnedDepthMaterial(); } });
     const rig = new Rig(scene, root);
     for (const p of rig.hits) parts.push(p);
     soldierStates.set(root, st);

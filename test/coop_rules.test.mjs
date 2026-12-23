@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { COOP, KINDS, WAVE_KINDS } from '../src/config_coop.js';
 import { DIFFICULTY, WEAPONS } from '../src/config.js';
 import { PHASE, createCoop, manOf, startWave, clearWave, addKill, stepMen, stepRest, cleanBest, mergeBest, over } from '../src/coop_rules.js';
-import { waveKind, waveSize, aliveMax, planWave, pickDiff, takenOf, enemyDiff } from '../src/coop_waves.js';
+import { waveKind, waveSize, aliveMax, planWave, pickDiff, takenOf, enemyDiff, leaderBackup, kindScale } from '../src/coop_waves.js';
+import { events } from '../src/coop_announce.js';
 
 const DT = 1 / 20;
 const man = (id, o = {}) => ({ id, human: true, here: true, alive: true, x: id * 50, y: 0, z: 0, ...o });
@@ -31,8 +32,8 @@ test('the first waves are gentle: few soldiers at the lowest level, two at a tim
   assert.ok(planWave(1).queue.every((q) => q.kind === 'soldier'));
 });
 
-test('every kind of wave comes up in the first six and again in every cycle', () => {
-  const first = Array.from({ length: 6 }, (_, i) => waveKind(i + 1));
+test('every kind of wave comes up in the opening waves and again in every cycle', () => {
+  const first = Array.from({ length: COOP.opening.length }, (_, i) => waveKind(i + 1));
   assert.deepEqual([...new Set(first)].sort(), [...WAVE_KINDS].sort());
   const cycle = Array.from({ length: COOP.cycle.length }, (_, i) => waveKind(20 + i));
   assert.deepEqual([...new Set(cycle)].sort(), [...WAVE_KINDS].sort());
@@ -52,7 +53,9 @@ test('waves grow with the number and the players, and stay inside the wire and t
 test('a wave brings what it announces', () => {
   const kinds = (n) => planWave(n).queue.map((q) => q.kind);
   assert.ok(kinds(3).filter((k) => k === 'rusher').length > kinds(3).length / 2);
-  assert.ok(kinds(4).includes('marksman'));
+  assert.ok(kinds(4).includes('heavy') && !kinds(4).includes('marksman'), 'the fourth wave is close-range heavies, not far-away marksmen');
+  assert.ok(kinds(7).includes('marksman'));
+  assert.ok(!kinds(7).includes('heavy') && kinds(COOP.mixedHeavyFrom).includes('heavy'));
   assert.equal(kinds(5).filter((k) => k === 'leader').length, 1);
   assert.ok(kinds(6).includes('pilot'));
   for (let n = 1; n < 60; n++) for (const k of kinds(n)) assert.ok(KINDS.includes(k));
@@ -148,4 +151,33 @@ test('the best run survives bad storage and keeps wave and score apart', () => {
   assert.deepEqual(cleanBest(null), { wave: 0, score: 0 });
   const m = mergeBest({ wave: 7, score: 100 }, { wave: 6, score: 900 });
   assert.deepEqual(m, { best: { wave: 7, score: 900 }, newWave: false, newScore: true });
+});
+
+test('a heavy is slow, tough and never hides; it and the leader are drawn bigger', () => {
+  const h = enemyDiff('heavy', 'easy', DIFFICULTY);
+  assert.ok(h.speed < DIFFICULTY.easy.speed && h.cover === 0 && h.retreatHp === 0);
+  assert.ok(takenOf('heavy', 9) < takenOf('soldier', 9) && takenOf('heavy', 9) > takenOf('leader', 9));
+  assert.ok(kindScale('leader') > kindScale('heavy') && kindScale('heavy') > 1);
+  assert.equal(kindScale('soldier'), 1); assert.equal(kindScale(null), 1); assert.equal(kindScale('nonsense'), 1);
+  assert.ok(kindScale('leader') <= 1.3, 'the far check of the hit test (1.3 m around the chest) still holds the head');
+  assert.ok(waveSize(4, 1, 'heavy') < waveSize(4, 1, 'mixed'));
+});
+
+test('the leader calls for help once, at half health', () => {
+  const B = COOP.boss;
+  assert.deepEqual(leaderBackup({ hp: 0.9, called: false }), []);
+  assert.deepEqual(leaderBackup({ hp: 0, called: false }), [], 'a beaten leader calls nobody');
+  assert.deepEqual(leaderBackup({ hp: 0.2, called: true }), []);
+  const more = leaderBackup({ hp: B.backupAt, called: false, wave: 5, rnd: () => 0.99 });
+  assert.deepEqual(more.map((m) => m.kind), B.backup);
+  assert.ok(more.every((m) => m.diff === 'easy'));
+  assert.equal(leaderBackup({ hp: 0.1, called: false, room: 1 }).length, 1, 'never past the wire\'s largest wave');
+  assert.equal(leaderBackup({ hp: 0.1, called: false, room: 0 }).length, 0);
+});
+
+test('more enemies in the same fight is announced as the call for help, and only that', () => {
+  const a = { ...fighting(5), left: 3 };
+  assert.deepEqual(events(a, { ...a, left: 5 }), [{ ev: 'backup', n: 2 }]);
+  assert.deepEqual(events(a, { ...a, left: 2 }), []);
+  assert.deepEqual(events(createCoop(), fighting(5)).map((e) => e.ev), ['wave']);
 });

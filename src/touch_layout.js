@@ -177,6 +177,25 @@ function contextRect(k, gap, R, rowBTop, aboveBottom, centre, topLimit) {
   return rectsOverlap(r, centre) && up >= topLimit ? { ...r, y: up } : r;
 }
 
+/**
+ * The button a touch that hit no button should still press: the nearest of `ids` whose rim is within its slop
+ * (TOUCH.slop), or null. Buttons are round, so the distance is taken from the rim of the inscribed circle.
+ * @param {number} x @param {number} y touch position (px)
+ * @param {Record<string, {x:number,y:number,w:number,h:number}>} rects placed buttons (touchLayout().rects)
+ * @param {Iterable<string>} ids the buttons that are on screen right now
+ */
+export function touchSlopTarget(x, y, rects, ids, S = TOUCH.slop) {
+  let best = null, bestD = Infinity;
+  for (const id of ids) {
+    const r = rects && rects[id];
+    if (!r || S.none.includes(id)) continue;
+    const d = Math.hypot(x - (r.x + r.w / 2), y - (r.y + r.h / 2)) - Math.min(r.w, r.h) / 2;
+    const slop = id === 'fire' || id === 'extraFire' ? S.fire : S.other;
+    if (d <= slop && d < bestD) { best = id; bestD = d; }
+  }
+  return best;
+}
+
 /** Font size (px) of a button label: scaled with the button, larger for a one- or two-character label. */
 const CJK = /[\u3400-\u9fff]/;
 export function touchLabelFont(size, label) {

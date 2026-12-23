@@ -40,10 +40,10 @@ PALM_LIFT = .3                                       # units toward the back: pu
 S_WRIST, S_CUFF, S_SLEEVE = .0066, .0058, .0055      # across the glove's wrist, the cuff and the sleeve (the model's are bulky)
 GAUNTLET = 32., 1.9                                  # the glove below this y is drawn out by this factor: a wrist of its own
 CUFF_BACK = 3.3, 8., 20.                             # the cuff sits this far up the forearm; the shift fades in between these y
-SEAM_WEAR = 1.5, .6, 1.45                            # gain, lowest and highest shade of the wear drawn from the normal map
+SEAM_WEAR = .45, .78, 1.18                           # gain, lowest and highest shade of the wear drawn from the normal map
 TAIL = (-6., 2.4)                                    # the upper arm below this y is drawn out, so its open end stays off screen
 CUFF_RIM = (.893, .925, .62, .985)                  # u0, u1, v0, v1 of the cuff's edge in the maps
-PALE = .33, 2.2                                      # luminance knee and slope for the glove's pale leather
+PALE = .42, .9                                       # luminance knee and slope for the glove's pale leather
 HALF = dict(mcp=1.6, pip=1.35, dip=1.0, thumb=1.0, wrist=2.1, elbow=4.0)  # half-width of a joint's blend (units)
 ROOT, FORE, UPPER, WRIST, ELBOW = range(5)
 FIRST_FINGER, PER_DIGIT = 5, 6                       # digit bones: P, M, D, then the half-turn helpers of each

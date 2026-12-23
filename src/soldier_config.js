@@ -42,7 +42,7 @@ export const SOLDIER = {
   legYawRate: 9, // lower-body yaw smoothing (1/s)
   crouchRate: 10,
   crouchDrop: 0.42, // hip drop at crouch 1 (m, model scale)
-  airRate: 8, airLift: 0.24,
+  airRate: 8, airLift: 0.24, landRate: 30, // landRate: the legs reach the ground at touchdown (1/s)
   maxLegYaw: 0.75, // rad the hips turn toward the travel; the stride itself is turned the rest of the way (soldier_legs.js)
   turnStep: 0.85, // standing still: feet step round once the upper body has twisted this far (rad)
   chestPitch: 0.55, // share of the aim pitch taken by the spine (the arms and gun take the rest)
@@ -60,6 +60,13 @@ export const SOLDIER = {
 // down is not a footstep event; crouchWalk: share of the crouch drop given back when moving at crouchWalkAt m/s.
 export const LEGS = { contact: 0.035, maxStretch: 0.3, release: 18, backLift: 0.6, backFlat: 0.8, pelvisLean: 0.5, airVy: 5, stepSpeed: 0.5,
   bootGap: .065, ankleRelease: 14, swingSpeedCap: 9,
+  // standing combat stance: extra half-width, support-side (left) foot ahead / other foot behind (m at model
+  // scale), hip drop that bends the knees, hips set back and pelvis tipped forward (m, rad); it applies below
+  // standBelow m/s and comes in at standRate 1/s. catchLift: height a foot is lifted per metre it has to catch
+  // up after being left behind (moving off from rest), at most catchLiftMax (m); landAir: the feet take the
+  // ground once the airborne weight is under this (the first frame of a landing), so they plant where they come down
+  stand: { width: 0.045, lead: 0.13, trail: -0.10, drop: 0.045, back: 0.03, lean: 0.07, knee: 0 },
+  standBelow: 0.6, standRate: 7, catchLift: 1.0, catchLiftMax: 0.11, landAir: 0.9,
   crouchWalk: 0.3, crouchWalkAt: 1.5,
   // crouched stance (soldier_math.js crouchStance): extra half-width, lead foot ahead / other foot (negative:
   // behind), m at model scale; knee: extra outward pull of the knee pole at full crouch (m)
@@ -71,13 +78,17 @@ export const LEGS = { contact: 0.035, maxStretch: 0.3, release: 18, backLift: 0.
 // Body weight (soldier_body.js). Speeds m/s at model scale, angles rad.
 export const BODY = {
   accelRate: 9, accelLean: 0.012, maxLean: 0.16, leanRate: 7, // lean per m/s² of acceleration
-  runSpeed: 4.5, runLean: 0.07, strafeLean: 0.05, // steady lean at run speed (forward / sideways)
+  runSpeed: 4.5, runLean: 0.10, strafeLean: 0.05, // steady lean at run speed (forward / sideways)
   sprintFrom: 6.0, sprintRate: 6, sprintLean: 0.13,
   landFrom: 2.2, landMax: 11, landKick: 0.3, landK: 150, landC: 15, landDrop: 0.3, // landing dip spring
   breathHz: 0.27, breathHzHard: 0.8, breathAmp: 0.012, breathAmpHard: 0.034, exertUp: 0.5, exertDown: 0.14,
   sway: 0.0035,
   shoulderFollow: 9, maxTwist: .26, turnWarp: .65, warpDistance: 1.5,
   stepShift: .025, shiftSpeed: 1.45,
+  // strideTwist: shoulder swing against the hips at run speed (rad); strideBob / strideGun: pitch of the weapon
+  // per footfall (rad) and the share of the shoulder swing its muzzle follows; idleShift: sideways drift of the
+  // hips over planted feet when standing (m, model scale) at idleShiftHz
+  strideTwist: .075, strideBob: .014, strideGun: .35, idleShift: .016, idleShiftHz: .11,
 };
 
 // Weapon carry poses in the aim frame (x right, y up, z back), relative to the base of the neck, metres.
@@ -169,7 +180,7 @@ export const RAGDOLL = {
   impulse: { base: 0.3, near: 1.0, reach: 0.38, bullet: 1.2, head: 1.5, blastOut: 3.4, blastUp: 2.8, blastMaxOut: 9.5, blastMaxUp: 6.2, wakeOut: 7.8, wakeUp: 4.8, tumble: 0.35, velKeep: 0.85 },
   limpRate: 9, // hands / feet relax to their rest pose (1/s)
   fallSpeed: 1.6, // torso impact speed (m/s) that counts as the body hitting the ground (bodyFall event)
-  gun: { out: 0.9, up: 0.7, blastOut: 3.2, blastUp: 2.4, spin: 6.5, rest: 14, lift: 0.035 },
+  gun: { out: 0.7, up: 0.15, blastOut: 3.2, blastUp: 2.4, spin: 4.2, rest: 14, lift: 0.035 },
 };
 
 // Hit strength (soldier_hitinfo.js): power = damage / refDamage clamped to [minPower, maxPower]; a blast scales
@@ -260,7 +271,7 @@ export const HIT_REACT = {
   flash: 0.12, flashTime: 0.05,
   refDamage: 30, min: 0.45, max: 1.7, blast: 1.5,
   k: 150, c: 13, kHead: 230, cHead: 17, kSlow: 80, cSlow: 11,
-  pitchV: 5.2, rollV: 4.2, twistV: 5.5, headV: 9, shoulderV: 7.5, staggerV: 0.75, dropV: 1.2, buckleV: 4.4, buckleDrop: 0.15,
+  pitchV: 6.6, rollV: 5.2, twistV: 6.4, headV: 10, shoulderV: 8.5, staggerV: 0.95, dropV: 1.2, buckleV: 4.4, buckleDrop: 0.15,
   head: 0.5, gun: 0.6, legBelow: 0.98, maxAngle: 0.7, maxSlow: 0.3,
 };
 

@@ -79,7 +79,7 @@ export function portPool(lo, hi) {
 // ---- a page: headless Chrome, raw CDP, console errors / exceptions / browser log entries collected
 // bootMap: the map the page starts on (src/main.js reads it from localStorage before its first loadMap), so that a
 // page can be made to boot on a map that is not the one to be measured first.
-export async function openPage({ html, url = '', q = 'low', w = 1280, h = 720, query = '', bootMap = '', readyMs = 240000, label = 'page', debugPort = 0, dpr = 1, touch = false, onEvent = null }) {
+export async function openPage({ html, url = '', q = 'low', w = 1280, h = 720, query = '', bootMap = '', readyMs = 240000, label = 'page', debugPort = 0, dpr = 1, touch = false, onEvent = null, preScript = '' }) {
   // RIVALS_PROFILE=<dir>: reuse one Chrome profile (its GPU shader and pipeline caches stay warm, as for a returning
   // player); RIVALS_CHROME_ARGS: extra Chrome switches, space separated
   const prof = process.env.RIVALS_PROFILE || fs.mkdtempSync(path.join(os.tmpdir(), 'rivals-verify-'));
@@ -138,6 +138,7 @@ export async function openPage({ html, url = '', q = 'low', w = 1280, h = 720, q
   };
   await send('Runtime.enable'); await send('Page.enable'); await send('Log.enable'); await send('Network.enable');
   if (bootMap) await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rivals.settings', JSON.stringify({ map: ${JSON.stringify(bootMap)} })); } catch (e) {}` });
+  if (preScript) await send('Page.addScriptToEvaluateOnNewDocument', { source: preScript }); // runs before the page's own scripts
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr || 1, mobile: !!touch });
   if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   // url: an http page (a --packs build served locally) instead of the file

@@ -294,6 +294,7 @@ export class MatchendPart {
     const mvpId = o?.mvp || pickMvp(rows, 'kills').id;
 
     const run = mode === 'coop' && this.coop ? coopSummary(this.coop) : {}; // Co-op Survival: how far, how many points
+    const career = this.hud?.career?.finish(localRow, { mode, won, map: this.mapKey, humans: this.roster.list.filter((c) => c.kind !== 'bot').length }) || null;
     return {
       mode, lang, teamed: true,
       headline,
@@ -303,7 +304,7 @@ export class MatchendPart {
       rightLabel: mt('teamRed', null, lang),
       scoreLeft: sc[0] ?? 0,
       scoreRight: sc[1] ?? 0,
-      pb, awards, byPlayer, rows, mvpId, medals, ...run,
+      pb, awards, byPlayer, rows, mvpId, medals, career, ...run,
       focus: (btn) => focusPrimary(btn, M),
     };
   }
@@ -348,6 +349,7 @@ export class MatchendPart {
     const { awards, byPlayer } = pickAwards(rows, { mode: 'duel', localId: meId, lang });
     const medals = medalChips(snap?.medals);
     const mvpId = pickMvp(rows, 'rounds').id;
+    const career = this.hud?.career?.finish(myRow, { mode: 'duel', won: !!win && !draw, map: this.mapKey, humans: this.mp ? 2 : 1 }) || null;
 
     // Keep legacy #endTitle and button labels localized
     const titleEl = document.getElementById('endTitle');
@@ -366,7 +368,7 @@ export class MatchendPart {
       rightLabel: foeName,
       scoreLeft: this.score?.[0] ?? 0,
       scoreRight: this.score?.[1] ?? 0,
-      pb, awards, byPlayer, rows, mvpId, medals,
+      pb, awards, byPlayer, rows, mvpId, medals, career,
     });
     focusPrimary(againBtn, M);
   }

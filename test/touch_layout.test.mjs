@@ -4,7 +4,7 @@
 // look / stick response keeps slow drags precise and fast swipes quick.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { touchLayout, touchScale, touchButtonSize, touchLabelFont, fullscreenSafe, rectsOverlap, rectInside } from '../src/touch_layout.js';
+import { touchLayout, touchScale, touchButtonSize, touchLabelFont, fullscreenSafe, rectsOverlap, rectInside, touchSlopTarget } from '../src/touch_layout.js';
 import { touchLookGain, touchLookDelta, stickVector, startsStick } from '../src/touch_look.js';
 import { TOUCH } from '../src/config_touch.js';
 
@@ -371,4 +371,41 @@ test('the kill-streak REWARD button and the context slot never overlap, at every
       assert.equal(rectsOverlap(lay.rects.streak, lay.rects.context), false, size.name + ': REWARD under the context slot');
     }
   }
+});
+
+// ---- a touch beside a button (TOUCH.slop)
+test('a thumb in the bottom corner beside FIRE still fires, at every size', () => {
+  for (const size of SIZES) {
+    const lay = touchLayout(size, { actions: ALL, team: true });
+    const f = lay.rects.fire, ids = Object.keys(lay.rects);
+    // the corner of FIRE's box nearest the screen corner is outside the round button
+    const cx = f.x + f.w - 2, cy = f.y + f.h - 2;
+    assert.ok(Math.hypot(cx - (f.x + f.w / 2), cy - (f.y + f.h / 2)) > f.w / 2, size.name + ': the probe is off the button');
+    assert.equal(touchSlopTarget(cx, cy, lay.rects, ids), 'fire', size.name);
+  }
+});
+
+test('slop never reaches the middle of the view, a neighbour, pause, SCORE or the context slot', () => {
+  for (const size of SIZES) {
+    const lay = touchLayout(size, { actions: ALL, team: true });
+    const ids = Object.keys(lay.rects);
+    assert.equal(touchSlopTarget(size.w / 2, size.h / 2, lay.rects, ids), null, size.name + ': the crosshair');
+    for (const id of ['pause', 'score', 'context']) {
+      const r = lay.rects[id];
+      const hit = touchSlopTarget(r.x - 2, r.y + r.h / 2, lay.rects, [id]);
+      assert.equal(hit, null, size.name + ': ' + id + ' takes no slop');
+    }
+    // a touch just off a button's rim towards its neighbour belongs to the nearer one
+    const a = lay.rects.ads, f = lay.rects.fire;
+    assert.equal(touchSlopTarget(a.x + a.w + 2, a.y + a.h / 2, lay.rects, ids), 'ads', size.name + ': beside AIM');
+    assert.equal(touchSlopTarget(f.x - 2, f.y + f.h / 2, lay.rects, ids), 'fire', size.name + ': beside FIRE');
+    // FIRE's slop stops short of AIM's rim at the iPad sizes (the extra gap is there for that)
+    if (Math.min(size.w, size.h) >= 768) assert.ok(a.x + a.w + TOUCH.slop.other < f.x - TOUCH.slop.fire + 12, size.name + ': a dead strip is left between AIM and FIRE');
+  }
+});
+
+test('a button that is not on screen takes no slop', () => {
+  const lay = touchLayout(SIZES[0], { actions: ALL });
+  const z = lay.rects.zoomIn;
+  assert.equal(touchSlopTarget(z.x - 2, z.y + z.h / 2, lay.rects, ['fire', 'ads', 'jump']), null);
 });

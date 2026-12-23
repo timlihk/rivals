@@ -14,7 +14,8 @@ const SMALL = ['.kc-stats small', '.kc-none', '#tmProtect b', '.tb.fire.coach::a
 const css = () => `
 .lang-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .lang-row>span{font-size:14px;color:var(--mtx,#c3cfd8);margin-right:4px}
-.lang-row .lang-opt{flex:0 0 auto;min-height:44px;padding:6px 16px;font-size:17px}
+.lang-row .lang-opt{flex:0 0 auto;min-height:44px;padding:6px 16px;font-size:17px;font-family:inherit;color:var(--ink,#fff);background:#ffffff0d;border:1px solid #ffffff26;border-radius:8px}
+.lang-row .lang-opt:hover{background:#ffffff1c}
 .lang-row .lang-opt[aria-pressed=true]{border-color:var(--you);box-shadow:inset 0 0 0 2px var(--you);background:#62d6ff1f}
 .util.lang-btn span{display:inline!important}
 html.lang-zh body :not(.mh-word):not(.mh-word *):not(#loading h1):not(.me-board *){letter-spacing:0.02em!important;text-transform:none!important}

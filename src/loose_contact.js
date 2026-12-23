@@ -20,6 +20,7 @@ export class ContactWorld {
     this.cells.clear();
     this.version = (this.version || 0) + 1;
     this.count = this.solids.length;
+    if (this.contactSolids) flat.delete(this.contactSolids); // the same array may come back with other boxes in it
     this.contactSolids = this.solids.some(c => c.parts) ? this.solids.flatMap(c => c.parts || c) : this.solids;
   }
   near(p, r, dx, dz) {
@@ -40,34 +41,51 @@ export class ContactWorld {
 }
 
 const hit = { t: 0, axis: '', sign: 0, push: 0, solid: null };
-const axes = ['x', 'y', 'z'];
-const mins = ['minX', 'minY', 'minZ'], maxs = ['maxX', 'maxY', 'maxZ'];
+const AXES = ['x', 'y', 'z'];
+
+// Flat copy of a box list's bounds ([minX, minY, minZ, maxX, maxY, maxZ] each), kept per list. The boxes are
+// objects of many shapes, and reading their number fields one by one in the sweep made V8 allocate a heap number
+// per read (up to 53 KB of garbage a frame with casings and debris in the air). A list is rebuilt when its length
+// changes (ContactWorld.invalidate makes new lists); boxes marked dynamic are read again on every sweep.
+const flat = new WeakMap();
+function boundsOf(list) {
+  let f = flat.get(list);
+  if (!f || f.n !== list.length) {
+    f = { n: list.length, bb: new Float64Array(list.length * 6), moving: [] };
+    for (let k = 0; k < list.length; k++) { copyBox(f.bb, k * 6, list[k]); if (list[k].dynamic) f.moving.push(k); }
+    flat.set(list, f);
+  } else for (let m = 0; m < f.moving.length; m++) copyBox(f.bb, f.moving[m] * 6, list[f.moving[m]]);
+  return f.bb;
+}
+function copyBox(bb, o, c) { bb[o] = c.minX; bb[o + 1] = c.minY; bb[o + 2] = c.minZ; bb[o + 3] = c.maxX; bb[o + 4] = c.maxY; bb[o + 5] = c.maxZ; }
 
 // Segment/slab test. Starting against (or slightly inside) a face still lets a
 // piece travel out of it. Resolve a corner in at most three successive sweeps.
 function sweep(p, v, dt, r, list) {
   hit.t = 1; hit.solid = null;
-  for (const box of list) {
-    let enter = -Infinity, leave = hit.t, axis = '', sign = 0, depth = Infinity, face = '', outward = 0;
-    for (let i = 0; i < axes.length; i++) {
-      const a = axes[i], pos = p[a], d = v[a] * dt;
-      const lo = box[mins[i]] - r - pos, hi = box[maxs[i]] + r - pos;
-      if (-lo < depth) { depth = -lo; face = a; outward = -1; }
-      if (hi < depth) { depth = hi; face = a; outward = 1; }
+  const bb = boundsOf(list), n = list.length;
+  const px = p.x, py = p.y, pz = p.z, vx = v.x, vy = v.y, vz = v.z;
+  for (let k = 0, o = 0; k < n; k++, o += 6) {
+    let enter = -Infinity, leave = hit.t, axis = -1, sign = 0, depth = Infinity, face = -1, outward = 0;
+    for (let i = 0; i < 3; i++) {
+      const pos = i === 0 ? px : i === 1 ? py : pz, d = (i === 0 ? vx : i === 1 ? vy : vz) * dt;
+      const lo = bb[o + i] - r - pos, hi = bb[o + 3 + i] + r - pos;
+      if (-lo < depth) { depth = -lo; face = i; outward = -1; }
+      if (hi < depth) { depth = hi; face = i; outward = 1; }
       if (!d) {
         if (lo > 0 || hi < 0) { leave = -Infinity; break; }
         continue;
       }
       const t0 = (d > 0 ? lo : hi) / d, t1 = (d > 0 ? hi : lo) / d;
-      if (t0 > enter) { enter = t0; axis = a; sign = d > 0 ? -1 : 1; }
+      if (t0 > enter) { enter = t0; axis = i; sign = d > 0 ? -1 : 1; }
       leave = Math.min(leave, t1);
       if (enter > leave) break;
     }
     if (leave < 0 || enter > leave) continue;
     const inside = enter < 0;
-    if (inside && v[face] * outward >= 0) continue;
-    hit.t = Math.max(0, enter); hit.axis = inside ? face : axis;
-    hit.sign = inside ? outward : sign; hit.push = inside ? depth : 0; hit.solid = box;
+    if (inside && (face === 0 ? vx : face === 1 ? vy : vz) * outward >= 0) continue;
+    hit.t = Math.max(0, enter); hit.axis = AXES[inside ? face : axis] || '';
+    hit.sign = inside ? outward : sign; hit.push = inside ? depth : 0; hit.solid = list[k];
   }
   return hit;
 }

@@ -92,6 +92,24 @@ so its licence is unclear and it was not shipped.
 | assets/props/town_chair.glb | Painted Wooden Chair 01 | https://polyhaven.com/a/painted_wooden_chair_01 | Kuutti Siitonen | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
 | assets/props/town_bench.glb | Painted Wooden Bench | https://polyhaven.com/a/painted_wooden_bench | Kirill Sannikov | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
 | assets/props/town_drawers.glb | Vintage Wooden Drawer 01 | https://polyhaven.com/a/vintage_wooden_drawer_01 | James Ray Cock | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_handtruck.glb | Hand Truck | https://polyhaven.com/a/hand_truck | Mutanzom3D | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_crate_b.glb | Plastic Crate 02 | https://polyhaven.com/a/plastic_crate_02 | Fabi_G | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_utilbox_a.glb | Utility Box 01 | https://polyhaven.com/a/utility_box_01 | James Ray Cock | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_utilbox_b.glb | Utility Box 02 | https://polyhaven.com/a/utility_box_02 | James Ray Cock | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_propane.glb | Propane Tank | https://polyhaven.com/a/propane_tank | Slinc | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_chalkboard.glb | Standing Chalkboard 01 | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_planter.glb | Planter Box 01 | https://polyhaven.com/a/planter_box_01 | James Ray Cock | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_lpg.glb | Small Lpg Tank | https://polyhaven.com/a/small_lpg_tank | Ulan Cabanilla | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_wateringcan.glb | Watering Can Metal 01 | https://polyhaven.com/a/watering_can_metal_01 | Charles Nderitu | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_generator.glb | Portable Generator | https://polyhaven.com/a/portable_generator | James Ray Cock | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_toolchest.glb | Metal Tool Chest | https://polyhaven.com/a/metal_tool_chest | Yann Kervran, John Hutcheson | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_ibc.glb | Industrial Plastic Container | https://polyhaven.com/a/industrial_pastic_container | Galo Benivegna | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_jerry.glb | Plastic Jerrycan | https://polyhaven.com/a/plastic_jerrycan | Ulan Cabanilla | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_woodcrate.glb | Wooden Crate 02 | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_rim.glb | Rusted Wheel Rim 01 | https://polyhaven.com/a/rusted_wheel_rim_01 | John Hutcheson | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_welder.glb | Portable Welding Cart | https://polyhaven.com/a/portable_welding_cart | Georgii Gorbunov | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_ladder.glb | Ladder Sectioned 01 | https://polyhaven.com/a/ladder_sectioned_01 | MP | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/sc_toolcart.glb | Tool Cart | https://polyhaven.com/a/tool_cart | Savva Zakharov | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
 
 Processing (tools/fetch-props.mjs, @gltf-transform/cli): 1k glTF welded, simplified with meshoptimizer,
 textures resized to 512 px (car 1024 px, trash bag 256 px) and re-encoded as WebP, packed into one .glb per prop.

@@ -5,6 +5,7 @@ import { loadPropAssets, selectPropFiles, propTextures } from './assets_props.js
 import { placeStreamedProp, refreshClutterMaterials } from './props_clutter.js';
 import { replacePropPreviews } from './asset_prop_preview.js';
 import { tierOf, propGroups } from './asset_pack_groups.js';
+import { flagSceneProps } from './scene_props.js';
 import { ASSET_PACK_CONFIG } from './asset_pack_format.js';
 import { applyTextureLevel } from './texture_tier.js';
 import { releaseWorldTextures } from './texture_release.js';
@@ -98,6 +99,7 @@ export function prepareMapAssets(g, map, retryOrOpts = false) {
     if (reader || !g.__packSession) {
       const missing = await loadPropAssets(g.renderer, reader, groups[index].paths, step, file => {
         refreshClutterMaterials();
+        flagSceneProps();
         return replacePropPreviews(g, file, placeStreamedProp);
       }, g.qualityLevel);
       job.failedProps.push(...missing);

@@ -20,8 +20,9 @@ body.coop-on #tmTop { display: none !important; }
 body.coop-on.tm-dead #ksHud { visibility: hidden; }
 .cp-bar { margin-top: 8px; height: 12px; background: rgba(255,255,255,0.18); position: relative; }
 .cp-bar i { position: absolute; inset: 0 auto 0 0; background: #7dff9a; }
-/* below the radio captions (#voCap, top 13%) */
-.cp-last { position: absolute; top: calc(13% + 62px); left: 50%; transform: translateX(-50%); padding: 5px 14px; font-size: 18px; font-weight: 700;
+/* the radio captions (#voCap, top 13%) start below the wave strip with its leader bar, and this line below two of them */
+body.coop-on #voCap { top: max(13%, 96px); }
+.cp-last { position: absolute; top: calc(max(13%, 96px) + 62px); left: 50%; transform: translateX(-50%); padding: 5px 14px; font-size: 18px; font-weight: 700;
   background: rgba(70,12,10,0.92); border: 1px solid #ff8a7a; white-space: nowrap; }
 .cp-mk { position: absolute; transform: translate(-50%,-100%); display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 14px; font-weight: 700;
   white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
@@ -33,7 +34,7 @@ body.coop-on.tm-dead #ksHud { visibility: hidden; }
 .cp-mk.k-foe { --mc: var(--tm-red,#ff6a5c); } .cp-mk.k-leader { --mc: #ff9d2e; }
 @media (max-height: 480px) {
   .cp-top { top: 6px; min-width: 240px; padding: 3px 12px 4px; } .cp-line b { font-size: 18px; } .cp-line span { font-size: 14px; } .cp-sub { font-size: 12px; gap: 12px; }
-  .cp-boss { height: 7px; margin-top: 3px; } .cp-last { top: calc(13% + 36px); font-size: 15px; }
+  .cp-boss { height: 7px; margin-top: 3px; } body.coop-on #voCap { top: max(13%, 68px); } .cp-last { top: calc(max(13%, 68px) + 60px); font-size: 15px; }
   .cp-down { bottom: 16%; padding: 7px 12px; width: min(380px, 60vw); } .cp-down b { font-size: 18px; } .cp-down span { font-size: 14px; } .cp-bar { height: 9px; margin-top: 5px; }
 }
 `;

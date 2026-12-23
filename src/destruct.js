@@ -34,6 +34,8 @@ import { BuildingDamage } from './damage.js';
 import { DamageView } from './damage_view.js';
 import { DamageDebris } from './damage_debris.js';
 import { LampDark } from './lamp_dark.js';
+import { Structures } from './struct.js';
+import { StructView } from './struct_view.js';
 
 const _a = new THREE.Vector3(), _c = new THREE.Vector3(), _at = new THREE.Vector3(), _n = new THREE.Vector3(), _dir = new THREE.Vector3();
 const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -44,9 +46,10 @@ const PENDING_MAX = 64;
 // handed to the Destructibles built next (takeEarly), so the set is applied when that match's reset runs.
 export function earlyDx(game, raw, f) {
   if (!raw || !Number.isInteger(raw.r)) return;
-  if (Array.isArray(raw.a) && (!game.net || f !== game.net.hostId)) return;
+  if ((Array.isArray(raw.a) || Array.isArray(raw.b)) && (!game.net || f !== game.net.hostId)) return;
+  if (raw.q) return;
   const q = game._dxEarly || (game._dxEarly = []);
-  if (q.length < PENDING_MAX) q.push({ d: raw });
+  if (q.length < PENDING_MAX) q.push({ d: raw, f });
 }
 
 // collapse (or restore) one triangle range of a merged batch; saved[k] keeps its original contents
@@ -90,11 +93,13 @@ export class Destructibles {
   initDamage() {
     const g = this.game, scene = !!(g && g.scene);
     this.marks = new BuildingDamage(g, this, scene ? new DamageView(g) : null, scene ? new DamageDebris(g) : null);
+    // breached walls and collapsing blocks (src/struct.js); its break material lives in the destruct group
+    this.struct = new Structures(g, this, scene ? new StructView(g, this.fx.group) : null);
     const fx = this.fx, warm = fx && fx.setWarmVisible;
-    if (warm) fx.setWarmVisible = (on) => { warm.call(fx, on); this.marks.setWarmVisible(on); }; // compiled with the rest (src/fx.js warm)
+    if (warm) fx.setWarmVisible = (on) => { warm.call(fx, on); this.marks.setWarmVisible(on); this.struct.setWarmVisible(on); }; // compiled with the rest (src/fx.js warm)
   }
   // once a frame from fx.update (src/fx.js): building damage (sends, fading marks, rubble) and the cars' wreck smoke
-  update(dt) { if (this.marks) this.marks.update(dt); this.cars?.update?.(dt, this.game.fx); }
+  update(dt) { if (this.marks) this.marks.update(dt); this.struct?.update(dt); this.cars?.update?.(dt, this.game.fx); }
   takeEarly() {
     const q = this.game._dxEarly;
     this.game._dxEarly = null;
@@ -127,6 +132,7 @@ export class Destructibles {
     this.lamps?.onMap(this.defs);
     this.heavy.onMap(); // heavy props: which stay solid (src/destruct_heavy.js)
     this.marks?.onMap(); // building damage: marks and rubble (src/damage.js)
+    this.struct?.onMap(); // breachable walls and collapsible blocks (src/struct.js)
     // (pending messages stay: a late joiner's full set can arrive before its map is built; reset applies them)
   }
 
@@ -135,7 +141,7 @@ export class Destructibles {
     const g = this.game;
     if (!this.defs) return;
     const s = g.physics.solids;
-    if (s.length !== this.solids.length) { s.length = 0; for (const c of this.solids) s.push(c); }
+    if (s.length !== this.solids.length || this.struct?.dirty) { s.length = 0; for (const c of this.solids) s.push(c); }
     let coneBroken = false;
     for (let i = 0; i < this.defs.length; i++) {
       if (!this.state.level[i]) continue;
@@ -154,9 +160,11 @@ export class Destructibles {
     this.lamps?.reset();
     this.heavy?.reset();
     this.marks?.reset();
+    this.struct?.reset();
     const keep = [];
     for (const p of this.pending) {
       if (p.d.r === this.epoch) {
+        if (p.d.b) { this.struct?.onNet(p.d, p.f); continue; }
         if (p.d.m) { this.marks?.onNet(p.d); continue; }
         const d = cleanDx(p.d, this.state); if (d) this._take(d);
       } else if (p.d.r > this.epoch) keep.push(p);
@@ -224,8 +232,9 @@ export class Destructibles {
   }
   // any burst, frags included (src/blast.js): the marks it leaves on walls, floors and ceilings (src/damage.js)
   surface(pos, o) {
-    if (!this.marks || !o || !this._live() || !this._mine(o.owner)) return;
-    this.marks.blast(pos, o);
+    if (!o || !this._live() || !this._mine(o.owner)) return;
+    this.marks?.blast(pos, o);
+    this.struct?.burst(pos, o); // a wall breached, a block brought down (src/struct.js: the host decides)
   }
   _blast(pos, radius, dmg) {
     const ph = this.game.physics, r2 = radius * radius;
@@ -288,6 +297,11 @@ export class Destructibles {
   onNet(raw, f) {
     // only the host sends the whole set; a client without a net object (menu, teardown) ignores it too
     if (!raw || (Array.isArray(raw.a) && (!this.game.net || f !== this.game.net.hostId))) return;
+    if (raw.b) { // structural records, or a client's burst for the host (src/struct.js)
+      if (raw.r === this.epoch) this.struct?.onNet(raw, f);
+      else if (!raw.q && Number.isInteger(raw.r) && raw.r > this.epoch && this.pending.length < PENDING_MAX) this.pending.push({ d: raw, f });
+      return;
+    }
     if (raw.m) { // building damage marks (src/damage.js): this round's now, a later round's when it starts
       if (raw.r === this.epoch) this.marks?.onNet(raw);
       else if (Number.isInteger(raw.r) && raw.r > this.epoch && this.pending.length < PENDING_MAX) this.pending.push({ d: raw });
@@ -314,6 +328,7 @@ export class Destructibles {
     if (!g.net || !this.defs) return;
     g.net.send({ t: 'dx', r: this.epoch, a: this.state.snapshot() }, to);
     this.marks?.sendSet(to);
+    this.struct?.sendSet(to);
   }
 
   // ------------------------------------------------------------------ effects of a level

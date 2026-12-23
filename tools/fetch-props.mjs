@@ -60,6 +60,26 @@ export const PROPS = [
   { key: 'town_chair', id: 'painted_wooden_chair_01', ratio: 1, error: 0.001, tex: 256 },
   { key: 'town_bench', id: 'painted_wooden_bench', ratio: 1, error: 0.001, tex: 512 },
   { key: 'town_drawers', id: 'vintage_wooden_drawer_01', ratio: 0.5, error: 0.004, tex: 512 },
+  // Scene pass 2026-12-24 (Central's street, Nam Wai, Port, Bridge): things people leave at human scale. Pack only
+  // ('props-scene_kit', 'props-scene_street', 'props-scene_works').
+  { key: 'sc_handtruck', id: 'hand_truck', ratio: 0.1, error: 0.01, tex: 512 },
+  { key: 'sc_crate_b', id: 'plastic_crate_02', ratio: 0.35, error: 0.006, tex: 256 },
+  { key: 'sc_utilbox_a', id: 'utility_box_01', ratio: 0.5, error: 0.004, tex: 512 },
+  { key: 'sc_utilbox_b', id: 'utility_box_02', ratio: 0.4, error: 0.004, tex: 512 },
+  { key: 'sc_propane', id: 'propane_tank', ratio: 0.35, error: 0.004, tex: 256 },
+  { key: 'sc_chalkboard', id: 'standing_chalkboard_01', ratio: 1, error: 0.001, tex: 512 },
+  { key: 'sc_planter', id: 'planter_box_01', ratio: 0.3, error: 0.006, tex: 512 },
+  { key: 'sc_lpg', id: 'small_lpg_tank', ratio: 0.12, error: 0.006, tex: 256 },
+  { key: 'sc_wateringcan', id: 'watering_can_metal_01', ratio: 0.12, error: 0.006, tex: 256 },
+  { key: 'sc_generator', id: 'portable_generator', ratio: 0.05, error: 0.01, tex: 512 },
+  { key: 'sc_toolchest', id: 'metal_tool_chest', ratio: 0.15, error: 0.006, tex: 512 },
+  { key: 'sc_ibc', id: 'industrial_pastic_container', ratio: 0.3, error: 0.006, tex: 512 },
+  { key: 'sc_jerry', id: 'plastic_jerrycan', ratio: 0.25, error: 0.006, tex: 256 },
+  { key: 'sc_woodcrate', id: 'wooden_crate_02', ratio: 0.4, error: 0.004, tex: 512 },
+  { key: 'sc_rim', id: 'rusted_wheel_rim_01', ratio: 0.1, error: 0.008, tex: 256 },
+  { key: 'sc_welder', id: 'portable_welding_cart', ratio: 0.08, error: 0.006, tex: 512 },
+  { key: 'sc_ladder', id: 'ladder_sectioned_01', ratio: 0.08, error: 0.006, tex: 256 },
+  { key: 'sc_toolcart', id: 'tool_cart', ratio: 0.08, error: 0.006, tex: 512 },
 ];
 
 async function fetchJson(url) {

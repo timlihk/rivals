@@ -5,13 +5,15 @@
 //   grip: { r, l }   grip style names (FP_HAND.styles)
 //   tweak: { r, l }  per-hand overrides of the style (see FP_HAND in viewmodel_config.js)
 //   follow: { r, l } { part, pose, grip, tweak }: hand pose carried by a moving part during a reload / action
+//   seat: { r, l }   false: keep the authored hand as it is; or [roll, yaw] (rad) in place of the fitted turn
+//                    (viewmodel_seat.js)
 //   hip, hipRot      carry pose of the gun; adsZ: eye distance when aiming (alignment itself is untouched)
 export const FP_GRIPS = {
   // Seat the palm against the lower left flat of the octagonal handguard.
   // Keep the magazine follow pose independent during reload.
   ar: {
-    hands: { l: { shift: [-.002, -.002, .006], palm: [-.76, -.65, 0] } },
-    tweak: { l: { need: 5, edge: .003, thumb: { from: [.98,-.08,-.12], to: [.88,.22,-.42], toward: [0,.45,-.88] } } },
+    hands: { l: { shift: [-.002, -.002, .006], palm: [-.4, -.92, 0] } }, // under the handguard, a little to its near side
+    tweak: { l: { need: 5, edge: .003 } },
   },
   revolver: {
     grip: { l: 'support' },
@@ -19,7 +21,10 @@ export const FP_GRIPS = {
     hip: [0.1, -0.082, -0.4], adsZ: -0.56, // hands low on the grip (clear of the sight line in ADS); the carry rises to match
   },
   // the charge lies on the upturned right palm (the builder's palm vector points at the charge, not away)
-  homing: { grip: { l: 'tube' } }, // flat on the launcher's side panel
+  // the launcher rests on the upturned left hand, under its housing (0.069 m below the axis); carried nearer the eye
+  homing: { grip: { l: 'tube' }, hands: { l: { at: [-0.02, -0.069, -0.2], axis: [0, 0, 1], palm: [-0.25, -1, 0] } }, hip: [0.16, -0.15, -0.36] },
+  knife: { hip: [0.135, -0.105, -0.37] }, // carried up and out, so the fist and wrist are in the picture, not half below it
+  drone: { grip: { r: 'vgrip', l: 'vgrip' } }, // the controller is held by its two side grips, no trigger
   sticky: { hands: { r: { at: [0.125, -0.05, 0.035], palm: [0, -0.878, -0.479] } } },
   shotgun: {
     hands: {
@@ -28,13 +33,12 @@ export const FP_GRIPS = {
     },
     tweak: {
       r: { thumb: { from: [0.25, 0.4, 0.25], to: [0.05, 0.92, -0.25], toward: [0, 0.2, -1], max: [0.25, 0.3], free: [0.7, 0.15, 0.2] } },
-      l: { thumb: { from: [0.75, -0.3, -0.35], to: [0.4, 0.8, -0.35], toward: [0, 0.3, -0.95], max: [0.2, 0.25], free: [0.7, 0.15, 0.2] } },
     },
     hip: [0.11, -0.098, -0.28], adsZ: -0.45,
   },
   disc: {
     hands: { l: { at: [-0.112, -0.004, -0.30], elbow: [-0.34, -0.50, -0.02], palm: [-0.75, -0.66, 0] } },
-    tweak: { l: { max: [0.85, 1.0, 0.7], thumb: { from: [0.25, 0.85, -0.3], to: [0.1, 0.95, -0.45], toward: [0, 0.3, -0.95], max: [0.2, 0.25], free: [0.6, 0.2, 0.2] } } },
+    tweak: { l: { max: [0.85, 1.0, 0.7] } },
     adsZ: -0.30,
   },
   shrink: {
@@ -44,7 +48,6 @@ export const FP_GRIPS = {
     },
     tweak: {
       r: { thumb: { from: [-0.12, 0.25, -0.6], to: [-0.2, 0.85, -0.5], toward: [-0.3, 0.6, -0.75], max: [0.45, 0.6], free: [0.8, 0.4, 0.55] } },
-      l: { thumb: { from: [0.35, 0.6, -0.35], to: [0.15, 0.9, -0.45], toward: [0, 0.3, -0.95], max: [0.25, 0.3], free: [0.7, 0.2, 0.2] } },
     },
     hip: [0.146, -0.095, -0.46], adsZ: -0.45,
   },
@@ -63,7 +66,9 @@ function patchPose(pose, o) {
 export function applyGrips(w, id) {
   const o = FP_GRIPS[id];
   w.tweak = (o && o.tweak) || {};
+  w.holdId = id;
   if (!o) return w;
+  if (o.seat) w.seat = o.seat;
   if (o.hands) {
     w.hands = { ...w.hands };
     for (const s of ['r', 'l']) if (o.hands[s] && w.hands[s]) w.hands[s] = patchPose(w.hands[s], o.hands[s]);

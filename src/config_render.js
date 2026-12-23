@@ -86,14 +86,19 @@ export const RENDER = {
     over: 1.08,               // a window whose mean frame interval is over budget * over steps down
     farK: 1.6,                // ... and two steps at once when it is over * farK
     costUnder: 0.6,           // only a synced cost under budget * costUnder may step the scale up
+    costFresh: 4,             // s a cost reading counts: while it is under budget * costUnder, slow frame
+                              // intervals are not the GPU's doing and do not step the scale down
     window: 0.5,              // s per decision window
     dropWindows: 1, raiseWindows: 4,
-    costDrop: 2,              // synced costs over budget in a row before stepping down
+    costDrop: 2,              // synced costs over budget in a row before stepping down, each with a late frame
+    lateK: 1.5,               // a frame interval over budget * lateK is a late frame (a missed refresh)
     coolDown: 4, maxBackoff: 8, // s before the next step up; doubles when a step up is undone
     hitchMs: 250,             // longer frames (tab switch, hitch) are ignored
     probeEvery: 1.5,          // s between synced cost measurements while playing
   },
-  fps: { cap: 60, saver: 30 }, // frame caps: normal play and the battery saver (settings)
+  // frame caps: normal play and the battery saver (settings); slack: share of the cap's interval a tick may be
+  // short of and still be drawn (src/render_scale.js createFrameGate)
+  fps: { cap: 60, saver: 30, slack: 0.22 },
   mem: {
     budgetMB: 500,            // GPU textures + render targets per map, tablet preset (assumption)
     pageBudgetMB: 1200,       // total page memory the tablet preset is designed for (assumption)

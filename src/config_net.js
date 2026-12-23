@@ -112,6 +112,7 @@ export const NET_LIMITS = {
   dxLevel: 3,      // highest destruction level
   dxList: 8192,    // numbers in a 'dx' full set (id, level pairs)
   dxMarks: 1664,   // numbers in a 'dx' list of building damage marks: DAMAGE.marks.cap x MARK_FIELDS (src/config_damage.js)
+  dxStruct: 336,   // numbers in a 'dx' list of structural records: 48 x STRUCT_FIELDS (src/config_struct.js)
   dxMarkInt: 2147483647, // largest magnitude of one of them (src/damage_marks.js decodeMarks checks every field)
   // team callouts ('vo', src/voice_wire.js), per sender (only the host may send): the host spends the same
   // budget before sending. Honest worst case: the director says one line per VOICE.gap (3.5 s) and a host's bots

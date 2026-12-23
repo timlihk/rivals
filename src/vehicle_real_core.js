@@ -6,7 +6,7 @@ import { prepareModel, emptyParts, CORNERS, PANE_KEYS } from './vehicle_real_geo
 import { bindAfterBuild, damageHandle } from './vehicle_real_damage.js';
 import { REAL_VEHICLE as CFG, REAL_VEHICLE_META as META, ENABLED_REAL_TYPES } from './vehicle_real_config.js';
 import { runSlice } from './slice_job.js';
-import { paintFn, pickVariant, hash01 } from './vehicle_look.js';
+import { paintFn, pickVariant, hash01, WEAR } from './vehicle_look.js';
 import { vehicleMaterials } from './vehicle_paint.js';
 import { decalUv } from './vehicle_decals.js';
 import { mergeAll, vgeo, lin } from './vehicle_mesh.js';
@@ -109,7 +109,7 @@ export function realVehicleParts(spec, rgb, vr, lod, o = {}) {
     for (let i = 0; i < 2; i++) P.trim.push(vgeo(new THREE.BoxGeometry(...CFG.blockSize).rotateY(i * 1.4 + 0.2).translate(x, (i + 0.5) * CFG.blockSize[1], z), lin(CFG.blockColor), [0.95, 0, 0]));
   }
   const glass = lv.window.g.clone(), ga = glass.attributes.aux;
-  for (let i = 0; i < ga.count; i++) if (lv.window.ids[i]) ga.setY(i, Math.min(0.8, ga.getY(i) + vr.dust * 0.7));
+  for (let i = 0; i < ga.count; i++) if (lv.window.ids[i]) ga.setY(i, Math.min(0.8, ga.getY(i) + vr.dust * WEAR.glassFilm));
   if (vr.crazed?.length) for (let i = 0; i < lv.window.ids.length; i++) if (vr.crazed.includes(PANE_KEYS[lv.window.ids[i]])) ga.setX(i, 1);
   if (vr.broken?.length) omitTriangles(glass, i => vr.broken.includes(PANE_KEYS[lv.window.ids[i]]));
   P.glass.push(glass);

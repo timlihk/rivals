@@ -46,7 +46,7 @@ const SORTIE = Object.freeze({
   }),
   gun: Object.freeze({
     ...DRONE_GUN,
-    dmg: 14,              // hp a body hit (21 head, 10.5 limb): 8 body hits for a soldier, 4 for a 50 hp drone
+    dmg: 42,              // hp a body hit (63 head, 31.5 limb): one burst of 3 takes a soldier
     mag: 200,             // rounds a flight (design decision 2026-12-24)
     burst: 3,             // rounds a pull of the trigger fires; held, it goes on in bursts
     burstGap: 0.45,       // s from the last round of a burst to the first of the next

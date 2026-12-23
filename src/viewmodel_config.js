@@ -24,6 +24,67 @@ export const FP_BODY = {
   },
 };
 
+// Elbows (viewmodel_body.js, camera space, metres): where each elbow rests at the hip (r, l) and aiming (adsR, adsL).
+// The forearm runs from there to the wrist as far as the wrist's range allows (FP_WRIST, rad: the palm bending
+// toward / away from the forearm, the hand turning to the little finger / the thumb); past that the elbow gives way.
+export const FP_ELBOW = {
+  base: { r: [0.30, -0.40, 0.04], l: [-0.20, -0.42, -0.22], adsR: [0.28, -0.36, 0.02], adsL: [-0.20, -0.40, -0.18] },
+  // the elbow goes with the wrist: share of the wrist's move away from where it rests at the hip that the elbow
+  // makes too, so a hand brought back to the body, across it or out to throw keeps its forearm's line
+  follow: 0.75,
+  top: -0.2, // the highest the elbow rides (camera space y, m): above this the sleeve fills the side of the view
+  weapons: {
+    revolver: { r: [0.30, -0.42, -0.08], l: [-0.12, -0.44, -0.10], adsR: [0.24, -0.50, -0.16], adsL: [-0.20, -0.50, -0.16] },
+    knife: { r: [0.36, -0.42, -0.02] },
+    disc: { l: [-0.10, -0.46, -0.32] }, shrink: { l: [-0.10, -0.46, -0.32] }, grapple: { l: [-0.10, -0.46, -0.32] },
+    sticky: { r: [0.34, -0.46, -0.06], l: [-0.30, -0.46, -0.06] },
+    drone: { r: [0.34, -0.46, -0.06], l: [-0.30, -0.46, -0.06] },
+  },
+};
+// give: share of the way past that range the forearm still goes toward a far-off elbow.
+export const FP_WRIST = { flex: 0.45, extend: 0.6, ulnar: 0.5, radial: 0.3, give: 0.35 };
+// Hip carry of the long guns (trigger hand on a pistol grip): moved [x, y, z] (m, camera space) from where the
+// builders put it, up and away from the eye, so the trigger hand and its wrist are in the picture instead of
+// below its edge. Aiming is not affected (the ADS pose has its own position).
+export const FP_CARRY = { styles: ['pistol'], shift: [-0.015, 0.026, -0.03] };
+// The throwing hand (viewmodel_frag.js), camera space (m; x right, y up, -z ahead). hold: the wrist while a grenade
+// is held; toss: at the far end of the throw; fwd / palm and tossFwd / tossPalm: the hand's direction (wrist to
+// knuckles) and palm normal in the two; swing: share of the throw's pulse that carries the hand there; rise / fall:
+// how fast the hand goes to the holding pose and leaves it (1/s); show: holding share from which the grenade is
+// drawn; grip: finger curls [index..little][mcp, pip, dip], their lean, and the thumb round the grenade; at / tilt:
+// the grenade's centre in the glove's frame (thumb side, to the knuckles, out of the back) and its tilt (rad).
+export const FP_FRAG = {
+  hold: [-0.13, -0.15, -0.36], toss: [-0.05, -0.03, -0.6],
+  fwd: [0.25, 0.8, -0.55], palm: [0.93, -0.05, 0.36], tossFwd: [0.05, 0.3, -0.95], tossPalm: [0.35, -0.9, -0.25],
+  swing: 0.9, rise: 14, fall: 10, show: 0.35,
+  grip: {
+    fingers: [[0.7, 0.85, 0.45], [0.8, 0.9, 0.5], [0.85, 0.9, 0.5], [0.95, 0.9, 0.5]], lean: [0.06, 0.01, -0.04, -0.1],
+    thumb: { dir: [0.5, 0.62, -0.6], toward: [-0.4, 0.3, -1], curls: [0.3, 0.45] },
+  },
+  at: [0.004, 0.078, -0.046], tilt: 0.25,
+};
+// A thumb laid along what the hand holds (viewmodel_hand_pose.js thumbAlong): out / in: its angle from the fingers
+// (rad) where the sweep starts at most and where it ends; dip: how far below the palm plane at each end; toward:
+// the way its joints close (hand axes); max: [mcp, ip] closing limits; slack: the bend of a joint that met nothing;
+// free: the pose when the sweep meets nothing at all.
+export const FP_THUMB_ALONG = { out: 1.0, in: 0.2, dip: [0.3, 0.55], toward: [-0.3, 0.2, -1], max: [0.55, 0.7], slack: [0.12, 0.3], free: [0.35, 0.15, 0.25] };
+// By grip style: the support hand of a two-hand pistol hold is canted forward with the wrist locked.
+export const FP_WRIST_STYLE = { support: { flex: 0.45, extend: 0.6, ulnar: 0.85, radial: 0.2 } };
+// Seating a support hand (viewmodel_seat.js), per grip style: how far the hand may roll round what it holds and yaw
+// across it (rad); thumb: lay the thumb along the held part (true) or along the barrel ('bore'). step: search step; rest: the wrist's easy [flex, dev];
+// stiff: cost of [roll, yaw] away from the builder's hold; back / seat: where the wrist sits from the grip point
+// while searching (m); rev: see below. A fore-end is taken diagonally across the palm; a hand on a post can come round it from any
+// side; the support hand of a two-hand pistol hold stays on its side of the grip and cants forward.
+const LONG = { roll: [-0.5, 0.5], yaw: [-0.52, 0.52], thumb: true };
+export const FP_SEAT = {
+  styles: {
+    fore: LONG, tube: LONG, vgrip: { roll: [-0.8, 0.8], yaw: [-0.35, 0.35] },
+    support: { roll: [0, 0], yaw: [-0.35, 0.35], rest: [-0.1, 0.6], thumb: 'bore' }, handgun: { roll: [0, 0], yaw: [0, 0], thumb: 'bore' },
+  },
+  step: 0.0873, rest: [-0.25, 0.1], stiff: [0.3, 0.1], back: 0.065, seat: 0.04,
+  rev: 2, // raise when seating, elbows or grip styles change: baked service-weapon fits of another rev are refitted at run time
+};
+
 // Reloads: share of each weapon's reload tilt that is applied (the full tilt rolled guns nearly on their
 // side), and how far the magazine travels (share of magDrop) so the support hand stays in view with it.
 export const FP_RELOAD = {
@@ -91,23 +152,27 @@ export const VM_FILL = { env: 0.6, minExposure: 0.25, shadeSunK: 0.1 };
 // side). back: wrist distance behind the grip point; autoBack [min, max]: instead place the knuckles at the
 // far edge of the gripped part (+ edge); seat: wrist height above the grip point when the palm finds
 // nothing to rest on; lean: finger tilt toward the thumb side (index..little); start / max: joint ranges
-// [mcp, pip, dip]; free: finger curls when nothing is touched; trigger: the firing hand's index finger, laid
-// along the frame. thumb: swings from `from` to `to` until it touches, then flexes toward `toward` by at
-// most max [mcp, ip]; free = [swing 0..1, mcp, ip] when it touches nothing.
-const WRAP_THUMB = { from: [0.15, -0.25, -1], to: [0.1, 0.9, -0.45], toward: [0, 1, -0.1], max: [0.5, 0.6], free: [0.55, 0.3, 0.4] };
+// [mcp, pip, dip]; free: finger curls when nothing is touched; trigger: the firing hand's index finger, on the
+// trigger (closed no further than this, less where the guard is in the way). thumb: swings from `from` to `to` until it touches, then flexes toward `toward` by at
+// most max [mcp, ip] (a joint that meets nothing takes slack instead); free = [swing 0..1, mcp, ip] when it touches
+// nothing, or cannot get clear of a part it starts inside.
+const WRAP_THUMB = { from: [0.15, -0.25, -1], to: [0.1, 0.9, -0.45], toward: [0, 1, -0.1], max: [0.5, 0.6], free: [0.9, 0.2, 0.3] };
+// The trigger hand's thumb on a pistol grip: laid forward along the side of the gun, as far round as it goes
+// without entering the body (tuck: the swing is searched from the `to` end back).
+const TUCK_THUMB = { ...WRAP_THUMB, tuck: true, max: [0.45, 0.75], slack: [0.3, 0.6] };
 const SIDE_THUMB = { from: [0.75, -0.45, -0.45], to: [0.6, 0.65, -0.45], toward: [0, 0.6, -0.8], max: [0.25, 0.35], free: [0.5, 0.15, 0.2] };
 export const FP_HAND = {
   scale: 1.0,
   styles: {
-    pistol: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.045, 0.085, 0.05], thumb: WRAP_THUMB },
-    handgun: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.045, 0.085, 0.05], thumb: { ...WRAP_THUMB, max: [0.2, 0.25] } },
+    pistol: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.32, 0.8, 0.35], thumb: TUCK_THUMB },
+    handgun: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.32, 0.8, 0.35], thumb: { ...WRAP_THUMB, max: [0.2, 0.25] } },
     vgrip: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], thumb: WRAP_THUMB },
     fist: { autoBack: [0.055, 0.082], seat: 0.028, lean: [0.03, 0, -0.03, -0.08], start: [0.7, 0.8, 0.4], thumb: { ...WRAP_THUMB, max: [0.6, 0.8] } },
     fore: { autoBack: [0.045, 0.08], seat: 0.04, lean: [0.05, 0, -0.04, -0.1], start: [0.25, 0.3, 0.2], thumb: SIDE_THUMB },
     // support hand of a two-hand pistol hold: wrapped over the firing hand's fingers, thumb forward along the frame
     support: { autoBack: [0.05, 0.085], seat: 0.04, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], thumb: { from: [0.5, 0.8, 0.45], to: [0.4, 0.8, -0.6], toward: [0, 0.2, -1], max: [0.25, 0.3], free: [0.6, 0.15, 0.2] } },
     tube: { autoBack: [0.045, 0.08], seat: 0.045, lean: [0.05, 0, -0.04, -0.1], start: [0.2, 0.25, 0.15], thumb: SIDE_THUMB },
-    palm: { back: 0.07, seat: 0.023, lean: [0.1, 0.02, -0.06, -0.14], start: [0.1, 0.15, 0.1], max: [0.5, 0.6, 0.4], free: [0.25, 0.3, 0.2], thumb: { from: [0.9, 0.3, 0.1], to: [0.5, 0.6, -0.7], toward: [0, 0.3, -1], max: [0.3, 0.4], free: [0.4, 0.2, 0.2] } },
+    palm: { back: 0.07, seat: 0.023, lean: [0.1, 0.02, -0.06, -0.14], start: [0.3, 0.42, 0.28], max: [0.5, 0.6, 0.4], free: [0.25, 0.3, 0.2], thumb: { from: [0.9, 0.3, 0.1], to: [0.5, 0.6, -0.7], toward: [0, 0.3, -1], max: [0.3, 0.4], free: [0.4, 0.2, 0.2] } },
     open: { back: 0.07, seat: 0.03, fixedSeat: true, lean: [0.12, 0.03, -0.07, -0.16], fixed: [[0.06, 0.1, 0.06], [0.04, 0.08, 0.05], [0.06, 0.1, 0.06], [0.1, 0.14, 0.08]], thumb: { fixed: [0.8, 0.6, -0.1], curls: [0.05, 0.1] } },
     relaxed: { back: 0.07, seat: 0.03, fixedSeat: true, lean: [0.06, 0, -0.04, -0.1], fixed: [[0.35, 0.5, 0.3], [0.45, 0.6, 0.35], [0.5, 0.65, 0.4], [0.55, 0.7, 0.4]], thumb: { fixed: [0.6, 0.72, -0.35], curls: [0.2, 0.3] } },
   },
@@ -118,14 +183,21 @@ export const FP_HAND = {
 // (1 = as painted); leather: colour of the glove (sRGB) and polish: share of its map roughness; weave: repeats of the fine weave over the map; bump: its height (m); sheen: cloth rim light.
 export const FP_ARM = {
   mitre: 0.35, mitreMax: 1.12, anisotropy: 8, texture: { hd: 2048, tablet: 1024, lite: 1024 },
-  tint: 0xffffff, roughness: 1, env: 0.8, normal: 0.8, pattern: 0.7, leather: 0x45413a, polish: 0.8, weave: 90, bump: 0.00012, sheen: 0.5,
+  tint: 0xffffff, roughness: 1, env: 0.8, normal: 1.15, pattern: 0.7, leather: 0x45413a, polish: 0.8, weave: 90, bump: 0.00012, sheen: 0.5,
+  girth: 1.15, // thickness of the sleeved forearm and upper arm against the mesh as made
+  gloveGain: 0.95, gloveOwn: 0.85, // brightness of the glove's own colours, and their share against the one dye
 };
 
 // Local axis of the side-mounted optical sight in the Goliath model.
 export const FP_SIGHT_AXIS = { bazooka: [-0.062, 0.043] };
 
 export const FP_CLOTH = { oilskin: 0x455157 }; // sleeve colour of the Pier outfit
-export const FP_FINGERS = { press: [.25,.48,.27], throwRelease: .68 };
+// loose: the curls [index..little][mcp, pip, dip] of a hand that has let go (the throwing hand, mid throw): a
+// slack cupped hand, never a flat one; throwRelease: how far a full release takes the fingers there.
+export const FP_FINGERS = {
+  press: [.25,.48,.27], throwRelease: .85,
+  loose: [[.3,.5,.3],[.4,.6,.36],[.5,.68,.4],[.6,.72,.44]],
+};
 
 // Attachment centres in the existing cosmetic meshes, plus hanging depth.
 export const FP_SLINGS = {

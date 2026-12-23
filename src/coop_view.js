@@ -8,6 +8,7 @@ import { CoopHud } from './hud_coop.js';
 import { events, sound, speak } from './coop_announce.js';
 import { placeMarker } from './hud_ctf_math.js';
 import { fallenAt } from './coop_host.js';
+import { kindScale } from './coop_waves.js';
 import { shownName } from './name_text.js';
 import { t } from './menu_text.js';
 
@@ -21,7 +22,7 @@ export class CoopView {
 
   begin(D) {
     if (!this.hud && typeof document !== 'undefined') this.hud = new CoopHud(document);
-    this.prev = D.st; this.calls = []; this.lastT = 0; this.tickS = 0; this.marks = [];
+    this.prev = D.st; this.calls = []; this.lastT = 0; this.tickS = 0; this.marks = []; this.bossId = 0;
   }
 
   hide() { if (this.hud) this.hud.show(false); }
@@ -32,6 +33,7 @@ export class CoopView {
     const st = D.st;
     for (const e of events(this.prev, st)) this._call(D, e);
     this.prev = st;
+    this._bossWatch(D);
     if (!this.hud) return;
     const g = this.game, counting = !!g.tdm?.counting;
     this.hud.show(g.state === 'live');
@@ -51,6 +53,13 @@ export class CoopView {
       best: D.best.wave ? t('coop.best', { n: Math.max(D.best.wave, st.wave) }) : t('coop.noBest'),
       boss: boss ? boss.ent.hp / PLAYER.hp : -1, last: st.stand > 0 ? t('coop.last', { s: Math.ceil(st.stand) }) : '',
     };
+  }
+
+  // the leader that was up a frame ago has fallen: the moment of the wave (every page sees it by itself)
+  _bossWatch(D) {
+    const g = this.game, up = this._leader(D.st), was = this.bossId ? g.roster.get(this.bossId) : null;
+    if (was && D.st.phase !== PHASE.over && !was.ent?.alive && (!up || up.id !== this.bossId)) this._call(D, { ev: 'boss' });
+    this.bossId = up ? up.id : 0;
   }
 
   _leader(st) {
@@ -95,7 +104,7 @@ export class CoopView {
         else if (c.ent.alive) D.rest.delete(c.id);
         continue;
       }
-      if (c.ent.alive && st.reds[c.id] === 'leader') points.push({ x: c.ent.body.x, y: c.ent.body.y, z: c.ent.body.z, up: HEAD, label: t('coop.kind.leader'), kind: 'leader' });
+      if (c.ent.alive && st.reds[c.id] === 'leader') points.push({ x: c.ent.body.x, y: c.ent.body.y, z: c.ent.body.z, up: HEAD + (kindScale('leader') > 1 ? COOP.boss.markUp : 0), label: t('coop.kind.leader'), kind: 'leader' });
     }
     this.lastT = st.phase === PHASE.fight && st.left > 0 && st.left <= COOP.markLast ? this.lastT + dt : 0;
     if (this.lastT > COOP.markAfter) for (const c of g.roster.list) {
@@ -127,12 +136,22 @@ export class CoopView {
       g.hud.banner(t('coop.clear', { n: e.n }), best ? t('coop.newBest') : t('coop.clearSub'), '', 3.2);
       sound(g.audio, best ? 'best' : 'clear');
       speak(g.audio, t('coop.sayClear', { n: e.n }));
+    } else if (e.ev === 'backup') {
+      g.hud.banner(t('coop.backup'), t('coop.backupSub', { n: e.n }), '', 2.6);
+      sound(g.audio, 'backup');
+      speak(g.audio, t('coop.backup'));
+    } else if (e.ev === 'boss') {
+      g.hud.banner(t('coop.bossDown'), t('coop.bossDownSub', { n: COOP.kinds.leader.points }), '', 2.6);
+      sound(g.audio, 'boss');
+      speak(g.audio, t('coop.bossDown'));
+      g.hud.career?.note('boss');
     } else if (e.ev === 'down') {
       feed(t('coop.down', { name: this._name(e.id) }));
       sound(g.audio, 'down');
       speak(g.audio, t(e.id === me ? 'coop.sayYou' : 'coop.sayDown'));
     } else {
       feed(e.by ? t('coop.lifted', { by: this._name(e.by), name: this._name(e.id) }) : t('coop.up', { name: this._name(e.id) }));
+      if (e.by && e.by === me) g.hud.career?.note('revive');
       sound(g.audio, 'up');
     }
   }

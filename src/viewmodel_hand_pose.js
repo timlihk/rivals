@@ -148,9 +148,23 @@ export function closeThumb(t, ts, th, occ) {
   };
   const N = 30;
   let k = 0, hit = false;
-  for (; k <= N; k++) {
+  if (th.tuck) {
+    // from the far end back: the furthest swing at which the thumb is clear of the part
+    for (k = N; k >= 0; k--) {
+      const dir = at(k / N), e = flexSide(dir, tw), s = ends(dir, e, [0, 0]);
+      if (!thumbTouch(occ, s.p1, dir, e, L1 + L2 * 0.6, r, 1)) { hit = true; k++; break; }
+    }
+  } else for (; k <= N; k++) {
     const dir = at(k / N), e = flexSide(dir, tw), s = ends(dir, e, [0, 0]);
     if (thumbTouch(occ, s.p1, dir, e, L1 + L2 * 0.6, r, 1)) { hit = true; break; }
+  }
+  if (hit && k === 0 && !th.tuck) {
+    // it starts inside the part (a body wider than the grip): swing on until it is clear and rest it there
+    for (k = 1; k <= N; k++) {
+      const dir = at(k / N), e = flexSide(dir, tw), s = ends(dir, e, [0, 0]);
+      if (!thumbTouch(occ, s.p1, dir, e, L1 + L2 * 0.6, r, 1)) break;
+    }
+    if (k > N) hit = false; else k++;
   }
   if (!hit) {
     const f = th.free || [1, 0.2, 0.3], dir = at(f[0]);
@@ -158,12 +172,17 @@ export function closeThumb(t, ts, th, occ) {
   }
   const dir = at(Math.max(0, k - 1) / N), e = flexSide(dir, tw), curls = [0, 0];
   let s = ends(dir, e, curls);
-  for (; curls[0] < max[0]; curls[0] += 0.03) { s = ends(dir, e, curls); if (thumbTouch(occ, s.p1, s.d1, s.e1, L1, r, 2)) break; }
+  // th.slack: [mcp, ip] a joint takes when it closes to its limit without meeting anything (else it stays there)
+  let met = false;
+  for (; curls[0] < max[0]; curls[0] += 0.03) { s = ends(dir, e, curls); if (thumbTouch(occ, s.p1, s.d1, s.e1, L1, r, 2)) { met = true; break; } }
+  if (!met && th.slack) curls[0] = th.slack[0];
   s = ends(dir, e, curls);
+  met = false;
   for (; curls[1] < max[1]; curls[1] += 0.03) {
     const d2 = flex(s.d1, s.e1, curls[1]), e2 = flex(s.e1, [-s.d1[0], -s.d1[1], -s.d1[2]], curls[1]);
-    if (thumbTouch(occ, s.p2, d2, e2, L2, t.r[2] * 0.8, 2)) break;
+    if (thumbTouch(occ, s.p2, d2, e2, L2, t.r[2] * 0.8, 2)) { met = true; break; }
   }
+  if (!met && th.slack) curls[1] = th.slack[1];
   return { dir, e, curls: [Math.min(curls[0], max[0]), Math.min(curls[1], max[1])], hit: true };
 }
 
@@ -218,8 +237,21 @@ export function fitGrip(hand, ts, style, occ, trigger) {
     return r.curls.map((a, j) => Math.max((style.start || [0, 0, 0])[j], a * (1 - (style.open || 0))));
   });
   const shifted = (x, y, z) => world(x, y, z);
-  const thumb = style.thumb.fixed ? fixedThumb(hand.thumb, ts, style.thumb) : closeThumb(hand.thumb, ts, style.thumb, shifted);
+  const th = style.along ? thumbAlong(style.along, ts, style.thumb, style.alongK) : style.thumb;
+  const thumb = th.fixed ? fixedThumb(hand.thumb, ts, th) : closeThumb(hand.thumb, ts, th, shifted);
   return { back, seat, fingers, lean: lean.slice(), thumb };
+}
+
+// Thumb sweep for a hand whose grip runs along `along` (hand axes, either sense): the thumb starts held out along
+// the part on its own side (no further from the fingers than K.out rad), a little below the palm plane, and swings
+// in toward the index finger until it meets the part: it ends lying along what the hand holds.
+// K: viewmodel_config.js FP_THUMB_ALONG.
+export function thumbAlong(along, ts, base, K) {
+  let x = along[0] * ts, y = along[1];
+  if (x < 0) { x = -x; y = -y; }
+  const a = Math.min(K.out, Math.atan2(x, y));
+  return { ...base, from: [Math.sin(a), Math.cos(a), -K.dip[0]], to: [Math.sin(K.in), Math.cos(K.in), -K.dip[1]],
+    toward: K.toward, max: K.max, slack: K.slack, free: K.free };
 }
 
 // A given finger pose, opened as far as needed to stay clear of the weapon.

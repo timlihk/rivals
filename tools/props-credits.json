@@ -341,5 +341,169 @@
    "James Ray Cock"
   ],
   "bytes": 212672
+ },
+ "sc_handtruck": {
+  "key": "sc_handtruck",
+  "id": "hand_truck",
+  "name": "Hand Truck",
+  "authors": [
+   "Mutanzom3D"
+  ],
+  "bytes": 439444
+ },
+ "sc_crate_b": {
+  "key": "sc_crate_b",
+  "id": "plastic_crate_02",
+  "name": "Plastic Crate 02",
+  "authors": [
+   "Fabi_G"
+  ],
+  "bytes": 111576
+ },
+ "sc_utilbox_a": {
+  "key": "sc_utilbox_a",
+  "id": "utility_box_01",
+  "name": "Utility Box 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 149780
+ },
+ "sc_utilbox_b": {
+  "key": "sc_utilbox_b",
+  "id": "utility_box_02",
+  "name": "Utility Box 02",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 166372
+ },
+ "sc_propane": {
+  "key": "sc_propane",
+  "id": "propane_tank",
+  "name": "Propane Tank",
+  "authors": [
+   "Slinc"
+  ],
+  "bytes": 107416
+ },
+ "sc_chalkboard": {
+  "key": "sc_chalkboard",
+  "id": "standing_chalkboard_01",
+  "name": "Standing Chalkboard 01",
+  "authors": [
+   "ParzivalCG"
+  ],
+  "bytes": 162316
+ },
+ "sc_planter": {
+  "key": "sc_planter",
+  "id": "planter_box_01",
+  "name": "Planter Box 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 184628
+ },
+ "sc_lpg": {
+  "key": "sc_lpg",
+  "id": "small_lpg_tank",
+  "name": "Small Lpg Tank",
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "bytes": 95764
+ },
+ "sc_wateringcan": {
+  "key": "sc_wateringcan",
+  "id": "watering_can_metal_01",
+  "name": "Watering Can Metal 01",
+  "authors": [
+   "Charles Nderitu"
+  ],
+  "bytes": 96252
+ },
+ "sc_generator": {
+  "key": "sc_generator",
+  "id": "portable_generator",
+  "name": "Portable Generator",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "bytes": 499788
+ },
+ "sc_toolchest": {
+  "key": "sc_toolchest",
+  "id": "metal_tool_chest",
+  "name": "Metal Tool Chest",
+  "authors": [
+   "Yann Kervran",
+   "John Hutcheson"
+  ],
+  "bytes": 242212
+ },
+ "sc_ibc": {
+  "key": "sc_ibc",
+  "id": "industrial_pastic_container",
+  "name": "Industrial Plastic Container",
+  "authors": [
+   "Galo Benivegna"
+  ],
+  "bytes": 350640
+ },
+ "sc_jerry": {
+  "key": "sc_jerry",
+  "id": "plastic_jerrycan",
+  "name": "Plastic Jerrycan",
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "bytes": 97616
+ },
+ "sc_woodcrate": {
+  "key": "sc_woodcrate",
+  "id": "wooden_crate_02",
+  "name": "Wooden Crate 02",
+  "authors": [
+   "James Ray Cock",
+   "Jurita Burger"
+  ],
+  "bytes": 159192
+ },
+ "sc_rim": {
+  "key": "sc_rim",
+  "id": "rusted_wheel_rim_01",
+  "name": "Rusted Wheel Rim 01",
+  "authors": [
+   "John Hutcheson"
+  ],
+  "bytes": 116112
+ },
+ "sc_welder": {
+  "key": "sc_welder",
+  "id": "portable_welding_cart",
+  "name": "Portable Welding Cart",
+  "authors": [
+   "Georgii Gorbunov"
+  ],
+  "bytes": 253164
+ },
+ "sc_ladder": {
+  "key": "sc_ladder",
+  "id": "ladder_sectioned_01",
+  "name": "Ladder Sectioned 01",
+  "authors": [
+   "MP"
+  ],
+  "bytes": 181288
+ },
+ "sc_toolcart": {
+  "key": "sc_toolcart",
+  "id": "tool_cart",
+  "name": "Tool Cart",
+  "authors": [
+   "Savva Zakharov"
+  ],
+  "bytes": 285720
  }
 }

@@ -14,6 +14,7 @@ import { LEGS, SOLDIER, TRAVERSE } from './soldier_config.js';
 import { axisQuat, crouchStance, EU, footTargetScratch, FT, plantStepScratch, PL, wrapAngle, quatSlerp, SLERP_T } from './soldier_math.js';
 import { rotateWorld, setWorldQ, worldP, worldQ } from './soldier_rig.js';
 import { emitSoldier } from './soldier_events.js';
+import { catchLift, standWeight } from './soldier_weight.js';
 
 const SIDES = ['l', 'r'];
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -29,12 +30,13 @@ export class Legs {
     this.f = { l: foot(), r: foot() };
     this.restY = rig.bindP.get(rig.side.l.foot).y; // ankle height when standing (root space)
     this.toeY = rig.bindP.get(rig.side.l.toe).y;
+    this.stand = 1; // weight of the standing combat stance (0 while moving)
     // set every frame by soldier.js: { hip, stride, scale, back, crouch, air, vy, drop, shiftX, shiftZ, pitch,
     // roll, speed, ground, kneeL, kneeR }
     this.in = { hip: 0, stride: 0, scale: 1, back: 0, crouch: 0, air: 0, vy: 0, drop: 0, shiftX: 0, shiftZ: 0, pitch: 0, roll: 0, speed: 0, ground: true, buckleL: 0, buckleR: 0 };
   }
 
-  reset() { for (const s of SIDES) { this.f[s].lock = false; this.f[s].off.set(0, 0, 0); this.f[s].sampled = false; this.f[s].yawOffset = 0; this.f[s].pivot = false; } }
+  reset() { this.stand = 1; for (const s of SIDES) { this.f[s].lock = false; this.f[s].off.set(0, 0, 0); this.f[s].sampled = false; this.f[s].yawOffset = 0; this.f[s].pivot = false; } }
 
   solve(dt) {
     const rig = this.rig, I = this.in, root = rig.root, k = rig.scale(), rb = rig.rootBone, L = LEGS;
@@ -52,14 +54,18 @@ export class Legs {
     EU[0] = I.hip; axisQuat(_yq, Y);
     _yw.copy(_rq).multiply(_yq).multiply(_ri); // the hips' yaw as a world rotation
     rotateWorld(rb, _yw);
+    // standing: weight sunk into a staggered stance (support-side foot ahead, knees soft, hips back) instead of
+    // heels together at attention; it gives way to the gait as he moves off, and to the crouch's own stance
+    this.stand = standWeight(this.stand, I.speed, I.ground && !I.travel && !I.stair, dt);
+    const stand = this.stand * (1 - I.air) * (1 - I.crouch);
     // crouched and moving: a little higher, so it is a duck walk and not a shuffle on one knee
-    const drop = SOLDIER.crouchDrop * I.crouch * (1 - L.crouchWalk * Math.min(1, I.speed / L.crouchWalkAt)) + I.drop;
+    const drop = L.stand.drop * stand + SOLDIER.crouchDrop * I.crouch * (1 - L.crouchWalk * Math.min(1, I.speed / L.crouchWalkAt)) + I.drop;
     rb.position.y -= drop;
-    rb.position.z -= 0.07 * I.crouch;
+    rb.position.z -= 0.07 * I.crouch + L.stand.back * stand;
     rb.position.x -= I.shiftX; rb.position.z -= I.shiftZ; // the asset faces +z: its axes are the soldier's, mirrored
     _ax.copy(X).applyQuaternion(_rq);
     _fw.copy(Z).applyQuaternion(_rq);
-    const pitch = -0.32 * I.crouch + I.pitch * L.pelvisLean;
+    const pitch = -0.32 * I.crouch - L.stand.lean * stand + I.pitch * L.pelvisLean;
     if (pitch !== 0) { EU[0] = pitch; rotateWorld(rb, axisQuat(_q, _ax)); }
     if (I.roll !== 0) { EU[0] = I.roll * L.pelvisLean; rotateWorld(rb, axisQuat(_q, _fw)); }
     // 3. feet: warped, planted, then IK
@@ -81,6 +87,7 @@ export class Legs {
         const widen = Math.max(0,L.bootGap-lateral)*sign;
         _t.x += ch*widen; _t.z -= sh*widen;
       }
+      if (stand > 0.01) crouchStance(_t, Math.sign(rig.bindP.get(side.foot).x), lead, I.hip, stand, L.stand);
       if (I.crouch > 0.01 && !I.travel) crouchStance(_t, Math.sign(rig.bindP.get(side.foot).x), lead, I.hip, I.crouch * (1 - air), L.crouchStance);
       if (air > 0.01) {
         // airborne: the stride gives way to a jump pose: lead knee up and forward, the other leg trailing;
@@ -102,11 +109,13 @@ export class Legs {
         _t.lerp(_p, t.tuck);
       }
       root.localToWorld(_t);
-      let contact = I.ground && air < 0.3 && f.lift < L.contact;
+      let contact = I.ground && air < L.landAir && f.lift < L.contact;
       if (I.stair) contact = stairFoot(I.stair, root.position, _t, si, I.vx, I.vz, this.restY*k, contact);
       const was = f.lock;
       PL[0] = L.maxStretch * k; PL[1] = dt; PL[2] = L.release;
       plantStepScratch(f, _t, contact);
+      // a foot catching up with the body (moving off, a planted foot left behind) steps over, it does not skate
+      if (!f.lock && I.ground && air < L.landAir) _t.y += catchLift(f.off.x / k, f.off.z / k) * k;
       if (I.stair && f.lock) {
         _t.y = treadHeight(I.stair, station(I.stair, _t.x, _t.z)) + this.restY*k;
         f.L.y = _t.y;

@@ -8,7 +8,7 @@ import { addFascia } from './vehicle_fascia.js';
 import { headLamp, tailLamp, fogLamp, plate, grilleBars } from './vehicle_lamps.js';
 import { addDetails, addMidDetails } from './vehicle_details.js';
 import { wheelParts } from './props_wheels.js';
-import { paintFn, dentsFor } from './vehicle_look.js';
+import { paintFn, dentsFor, WEAR } from './vehicle_look.js';
 import { transformParts, vgeo, lin } from './vehicle_mesh.js';
 import { addVehicleKit } from './vehicle_batch.js';
 import { withoutMarks } from './damage_skip.js';
@@ -20,7 +20,7 @@ const empty = () => ({ paint: [], trim: [], glass: [], plate: [], tyre: [] });
 // Body, fascias, detail and glass in vehicle space for one level ('near' | 'mid' | 'far' | 'shadow').
 export function bodyParts(spec, rgb, vr, lod) {
   const sh = shapeOf(spec), res = lod === 'shadow' ? 'hull' : lod;
-  const look = { paintFn: paintFn(spec, rgb, vr), broken: vr.broken, crazed: vr.crazed, lit: vr.lit, glassAux: [0, Math.min(0.8, vr.dust * 0.7), 0],
+  const look = { paintFn: paintFn(spec, rgb, vr), broken: vr.broken, crazed: vr.crazed, lit: vr.lit, glassAux: [0, Math.min(0.8, vr.dust * WEAR.glassFilm), 0],
     warp: archWarp(sh, spec.flare, res === 'near' ? dentsFor(spec, vr) : []) };
   const body = buildBody(sh, res, look), P = empty();
   P.paint.push(...body.paint); P.trim.push(...body.trim); P.glass.push(...body.glass);
@@ -86,14 +86,27 @@ export function vehicleParts(spec, rgb, vr, lod) {
   return P;
 }
 
+// o.roofRgb: a second colour on the roof panel (a Hong Kong taxi's silver top): every paint vertex that faces up
+// within ROOF_BAND of the body's highest point.
+const ROOF_BAND = 0.09, ROOF_UP = 0.55;
+function roofPaint(geos, spec, rgb) {
+  const c = lin(rgb), top = Math.max(...spec.top.map((p) => p[1])) - ROOF_BAND;
+  for (const g of geos) {
+    const p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color;
+    if (!p || !n || !col) continue;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > top && n.getY(i) > ROOF_UP) col.setXYZ(i, c[0], c[1], c[2]);
+  }
+}
+
 // Places a car of type `spec` centred at (x, z), front towards +x turned by ry. o.lite: one mid-detail
 // set at every distance (for maps at their triangle limit).
 function placeVehicleBuild(b, M, spec, x, z, ry, rgb, vr, o = {}) {
   const matrix = new THREE.Matrix4().makeTranslation(x, o.y || 0, z).multiply(new THREE.Matrix4().makeRotationY(ry));
-  const key = [spec.kind, rgb.join(','), JSON.stringify(vr)].join('|') + (o.noPlate ? '|np' : '');
+  const key = [spec.kind, rgb.join(','), JSON.stringify(vr)].join('|') + (o.noPlate ? '|np' : '') + (o.roofRgb ? '|rf' + o.roofRgb.join(',') : '');
   addVehicleKit(b, M, { key, matrix, x, z, lite: !!o.lite, spec, vr, build: (lod) => {
     const parts = vehicleParts(spec, rgb, vr, lod);
     if (o.noPlate) parts.plate = [];
+    if (o.roofRgb && lod !== 'shadow') roofPaint(parts.paint, spec, o.roofRgb);
     return parts;
   } });
 }

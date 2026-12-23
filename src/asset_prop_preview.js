@@ -15,10 +15,12 @@ const shapes = {
   rock: ['stone', 0x877f70,.1,.06,.08], trashbag: ['stone', 0x454744,.42,.52,.4],
 };
 const materials = new Map();
-const shapeOf = key => shapes[key.startsWith('weed_') ? 'weed' : key];
+// The scene pass's small things (src/scene_props.js) stand in nobody's way and have no stand-in: a late pack adds them.
+const UNSEEN = ['none', 0];
+const shapeOf = key => (key.startsWith('sc_') ? UNSEEN : shapes[key.startsWith('weed_') ? 'weed' : key]);
 export function previewMaterial(key) {
   const shape = shapeOf(key);
-  if (!shape) return null;
+  if (!shape || shape === UNSEEN) return null;
   if (!materials.has(shape)) materials.set(shape, withAO(new THREE.MeshStandardMaterial({ color: shape[1] }), 'prop-preview'));
   return materials.get(shape);
 }
@@ -37,8 +39,10 @@ export function queueProp(b, file, key, x, y, z, options) {
   const [kind, , w = 1, h = 1, d = 1] = shapeOf(key);
   const scale = options.s || 1;
   const size = options.fit || [w * scale, h * scale, d * scale];
-  const geo = silhouette(kind).scale(...size).rotateY(options.ry || 0).translate(x, y + size[1] / 2, z);
-  record.batch.add(previewMaterial(key), geo);
+  if (kind !== 'none') {
+    const geo = silhouette(kind).scale(...size).rotateY(options.ry || 0).translate(x, y + size[1] / 2, z);
+    record.batch.add(previewMaterial(key), geo);
+  }
   record.placements.push([key, x, y, z, options]);
   return true;
 }

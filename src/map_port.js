@@ -17,6 +17,7 @@ import { SURFACE } from './config_surface.js';
 import './port_sky.js';
 import { currentVariety, tintColour, rustShare, variedContainer } from './port_containers.js';
 import { installDents, portDetail } from './port_detail.js';
+import { portScene } from './port_scene.js';
 
 export const PORT = { minX: -68, maxX: 68, minZ: -46, maxZ: 46 };
 const COLS = ['red', 'blue', 'green', 'ochre', 'grey', 'orange', 'teal', 'white'];
@@ -76,6 +77,7 @@ export function buildPort(b, M, D) {
     ship(b, M, 18, PORT.minZ - 7, 168, -1, COLS);
     landside(b, M);
     if (!liteTier()) portDetail(b, M);
+    portScene(b);
   } finally {
     M.corr = origCorr; M.paint = origPaint;
   }

@@ -24,6 +24,7 @@ import { buildMarkings } from './hk_markings.js';
 import { buildFurniture, buildTaxiVisuals } from './hk_furniture.js';
 import { centralMaterials } from './hk_materials.js';
 import { buildDressing } from './hk_dress.js';
+import { buildHkScene } from './hk_scene.js';
 import { buildGround } from './hk_ground.js';
 import { batchCentralPaint, batchCentralBuilder } from './hk_tint.js';
 import './hk_weather.js';
@@ -114,6 +115,7 @@ export function buildHKCentral(b, base, D) {
     }
   }
   buildTaxiVisuals(b, M);
+  buildHkScene(b, M);
 }
 
 // Spreads Central's material-independent precomputation across short timer slices after boot (browser

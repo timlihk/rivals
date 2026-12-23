@@ -11,6 +11,7 @@ import { gaitBlend, legDirection, wrapAngle } from './soldier_math.js';
 
 const TURN_SPEED = 0.9; // virtual walking speed (m/s) while stepping round on the spot
 const STRIDE_RATE = 12; // 1/s the stride direction follows a change of the velocity's direction
+const START_PHASE = 0.12; // moving off from rest: the lead (left) foot is down just ahead, the other one lifts
 
 export class Locomotion {
   constructor(root, clips) {
@@ -39,6 +40,7 @@ export class Locomotion {
     if (sp > 0.25) {
       const s = Math.sin(yaw), c = Math.cos(yaw);
       const fwd = -vx * s - vz * c, left = -vx * c + vz * s;
+      if (this.speed < 0.15 && !this.turning) this.phase = START_PHASE;
       this.theta = Math.atan2(left, fwd);
       legDirection(this.theta, this.dir, SOLDIER.maxLegYaw, this.legOut);
       this.dir = this.legOut.dir;

@@ -136,6 +136,7 @@ export class Glove {
     _e.multiplyScalar(1 / reach);
     quatFromUnit(fore.quaternion, DOWN, _e);
     fore.scale.y = reach / ARM_RIG.fore;
+    fore.scale.x = fore.scale.z = upper.scale.x = upper.scale.z = FP_ARM.girth;
     writeHalf(wrist.quaternion, fore.quaternion);
     if (!S) return;
     _p.subVectors(S, E);
@@ -154,13 +155,13 @@ export class Glove {
     const B = this.bones, ts = this.ts;
     for (let i = 0; i < 4; i++) {
       const id = AB.digits + i * AB.perDigit, c = fit.fingers[i];
-      const push = i === 0 ? press : 0, grip = 1 - release * FP_FINGERS.throwRelease;
+      const push = i === 0 ? press : 0, grip = 1 - release * FP_FINGERS.throwRelease, slack = FP_FINGERS.loose[i], gone = 1 - grip;
       const q0 = B[id].quaternion;
-      const hl = -fit.lean[i] * ts * 0.5, hc = -(c[0] * grip + push * FP_FINGERS.press[0]) * 0.5;
+      const hl = -fit.lean[i] * ts * 0.5, hc = -(c[0] * grip + slack[0] * gone + push * FP_FINGERS.press[0]) * 0.5;
       const cz = Math.cos(hl), sz = Math.sin(hl), cx = Math.cos(hc), sx = Math.sin(hc);
       q0._x = cz * sx; q0._y = sz * sx; q0._z = sz * cx; q0._w = cz * cx;
-      writeAxisX(B[id + 1].quaternion, -(c[1] * grip + push * FP_FINGERS.press[1]));
-      writeAxisX(B[id + 2].quaternion, -(c[2] * grip + push * FP_FINGERS.press[2]));
+      writeAxisX(B[id + 1].quaternion, -(c[1] * grip + slack[1] * gone + push * FP_FINGERS.press[1]));
+      writeAxisX(B[id + 2].quaternion, -(c[2] * grip + slack[2] * gone + push * FP_FINGERS.press[2]));
       this._helpers(i);
     }
     const th = fit.thumb, id = AB.digits + 4 * AB.perDigit;

@@ -19,8 +19,9 @@ import { VOICE_TEXT } from './text_voice.js';
 import { KILLCAM_TEXT } from './text_killcam.js';
 import { CONTEXT_TEXT } from './text_context.js';
 import { COOP_TEXT } from './text_coop.js';
+import { CAREER_TEXT } from './text_career.js';
 
-export const TEXT_TABLES = Object.freeze({ UI_TEXT, TOUCH_TEXT, LOBBY_TEXT, MATCH_TEXT, AREA_TEXT, CREDITS_TEXT, DRONE_BOMB_TEXT, DRONE_SORTIE_TEXT, ACCESS_TEXT, CTF_TEXT, MATCHEND_I18N, STREAK_TEXT, VOICE_TEXT, KILLCAM_TEXT, CONTEXT_TEXT, COOP_TEXT });
+export const TEXT_TABLES = Object.freeze({ UI_TEXT, TOUCH_TEXT, LOBBY_TEXT, MATCH_TEXT, AREA_TEXT, CREDITS_TEXT, DRONE_BOMB_TEXT, DRONE_SORTIE_TEXT, ACCESS_TEXT, CTF_TEXT, MATCHEND_I18N, STREAK_TEXT, VOICE_TEXT, KILLCAM_TEXT, CONTEXT_TEXT, COOP_TEXT, CAREER_TEXT });
 
 export function registerAllText() {
   for (const table of Object.values(TEXT_TABLES)) registerText(table);

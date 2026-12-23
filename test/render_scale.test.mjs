@@ -56,13 +56,23 @@ test('the scale only goes up with measured headroom, and only after the cool-dow
   assert.deepEqual(run(c, B, 10), [], 'at the ceiling nothing changes');
 });
 
-test('a costly measurement steps down even when the intervals look fine', () => {
+test('a costly measurement steps down when frames are also being missed, without waiting for a slow window', () => {
   const c = createScaleController({ start: 1 });
-  c.measure(30); c.measure(30);
-  assert.ok(c.scale < 1, 'two costly frames in a row');
-  const before = c.scale;
-  c.measure(30); c.measure(30); c.measure(30);
-  assert.ok(c.scale <= before);
+  const someLate = (i) => (i % 40 === 7 ? 33.3 : B); // one late frame in forty: the window means stay inside the budget
+  run(c, someLate, 1.5); c.measure(30);
+  assert.equal(c.scale, 1, 'one costly reading is not enough');
+  run(c, someLate, 1.5); c.measure(30);
+  assert.ok(c.scale < 1, 'two costly readings in a row, with late frames in both periods');
+});
+
+test('a costly reading alone does not lower the resolution while every frame is on time', () => {
+  // The fence probe (no timer query: iPadOS) can read a frame's cost as 17-25 ms while the display gets a frame
+  // every 16.7 ms (measured, headless Chrome with the timer query hidden: the scale fell to the floor in
+  // a match without one late frame). The display is the witness: no late frame, no step.
+  const c = createScaleController({ start: 1 });
+  for (let k = 0; k < 20; k++) { run(c, B, 1.5); c.measure(22); }
+  assert.equal(c.scale, 1);
+  assert.equal(c.changes, 0);
 });
 
 test('noise around the budget costs nothing', () => {
@@ -126,6 +136,33 @@ test('frame gate: 60 Hz display draws every frame at the 60 cap and every second
   assert.equal(g.due(0.01), false, 'reset clears the accumulator');
 });
 
+test('frame gate: a steady whole number of refreshes per drawn frame on other displays', () => {
+  // the pattern of ticks drawn over n ticks, as the gaps (in ticks) between drawn frames
+  const gaps = (cap, hz, n = 600) => { const g = createFrameGate(cap), out = new Set(); let last = -1; for (let i = 0; i < n; i++) if (g.due(1 / hz)) { if (last >= 0) out.add(i - last); last = i; } return [...out]; };
+  assert.deepEqual(gaps(RENDER.fps.cap, 75), [1], '75 Hz: every refresh (the fixed 2 ms slack drew every second one, 37.5 a second)');
+  assert.deepEqual(gaps(RENDER.fps.cap, 144), [2], '144 Hz: every second refresh, 72 a second (was every third, 48)');
+  assert.deepEqual(gaps(RENDER.fps.cap, 120), [2]);
+  assert.deepEqual(gaps(RENDER.fps.cap, 90), [2], '90 Hz stays at an even 45');
+  assert.deepEqual(gaps(RENDER.fps.cap, 100), [2]);
+  assert.deepEqual(gaps(RENDER.fps.cap, 240), [4]);
+  assert.deepEqual(gaps(RENDER.fps.cap, 59.94), [1]);
+  assert.deepEqual(gaps(RENDER.fps.saver, 60), [2]);
+  assert.deepEqual(gaps(RENDER.fps.saver, 120), [4]);
+});
+
+test('frame gate: the short interval after a late frame is still drawn on a 60 Hz display', () => {
+  const g = createFrameGate(RENDER.fps.cap);
+  const drawn = [16.7, 16.7, 22, 11.3, 16.7, 16.6, 27, 6.4, 16.7].map((ms) => g.due(ms / 1000));
+  assert.ok(drawn.every(Boolean), JSON.stringify(drawn));
+  // on a 120 Hz display jitter does not turn into extra frames: still every second tick
+  const h = createFrameGate(RENDER.fps.cap);
+  const fast = [8.3, 8.4, 9.5, 7.2, 8.3, 8.3, 10, 6.7].map((ms) => h.due(ms / 1000));
+  assert.deepEqual(fast, [false, true, false, true, false, true, false, true]);
+  // and a missed tick there (16.7 ms) is drawn at once, with no debt carried into the next
+  const k = createFrameGate(RENDER.fps.cap);
+  assert.deepEqual([8.3, 8.3, 16.7, 8.3, 8.3].map((ms) => k.due(ms / 1000)), [false, true, true, false, true]);
+});
+
 test('reset returns to a given scale and clears the streaks', () => {
   const c = createScaleController({ start: 1 });
   run(c, 33.3, 2);
@@ -134,4 +171,42 @@ test('reset returns to a given scale and clears the streaks', () => {
   assert.deepEqual(run(c, B, 1), []);
   c.reset();
   assert.equal(c.scale, RENDER.scale.start);
+});
+
+test('slow frames with measured GPU headroom do not lower the resolution', () => {
+  // a slow CPU (game logic, a collection, a late compile): the synced cost of a frame stays far under the budget,
+  // so fewer pixels would buy nothing and the picture would only get softer
+  const c = createScaleController({ start: 1 });
+  c.measure(6);
+  let t = 0;
+  const steps = run(c, (i) => { t += 33.3; if (t >= RENDER.scale.probeEvery * 1000) { t = 0; c.measure(6); } return 33.3; }, 20);
+  assert.deepEqual(steps, []);
+  assert.equal(c.scale, 1);
+  assert.equal(c.changes, 0);
+  // one 120 ms hitch in an otherwise smooth run
+  assert.deepEqual(run(c, (i) => { if (i % 90 === 0) c.measure(6); return i % 200 === 50 ? 120 : B; }, 20), []);
+});
+
+test('the headroom reading has to be fresh, and a cost near the budget still steps down', () => {
+  const stale = createScaleController({ start: 1 });
+  stale.measure(6);
+  assert.deepEqual(run(stale, 33.3, RENDER.scale.costFresh * 0.9), [], 'held while the reading is fresh');
+  assert.ok(run(stale, 33.3, 3).length >= 1, 'no newer reading (the probe was lost): the intervals decide again');
+  const busy = createScaleController({ start: 1 });
+  busy.measure(B * 0.8); // the GPU is not clearly idle
+  assert.ok(run(busy, 33.3, 1).length >= 1);
+});
+
+test('during the countdown only frames that are late throughout lower the resolution', () => {
+  // match set-up runs on the CPU in the countdown: long single frames between frames that are on time
+  const strict = (c, ms, secs) => { const out = []; let t = 0, i = 0; while (t < secs * 1000) { const m = ms(i++); const k = c.feed(m, true); if (k) out.push(k); t += m; } return out; };
+  const hitchy = (i) => (i % 10 === 3 ? 120 : B);
+  const a = createScaleController({ start: 1 });
+  assert.deepEqual(strict(a, hitchy, 5), [], 'set-up hitches');
+  a.measure(30, true); strict(a, hitchy, 1.5); a.measure(30, true); strict(a, hitchy, 1.5); a.measure(30, true);
+  assert.equal(a.scale, 1, 'nor do costly readings step it down there');
+  assert.equal(a.cost, 30, 'the reading is kept');
+  assert.ok(run(createScaleController({ start: 1 }), hitchy, 5).length >= 1, 'the same frames in play do');
+  const b = createScaleController({ start: 1 });
+  assert.ok(strict(b, () => 33.3, 3).length >= 2, 'a GPU that misses every refresh is met before the fight starts');
 });

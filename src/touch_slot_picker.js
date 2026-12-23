@@ -11,6 +11,8 @@ import { slotHoldStart, slotHoldTick, slotHoldMove, slotHoldEnd, pickerRects, ho
 const CSS = `
 #slotPick { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 #slotPick.hidden { display: none; }
+/* the first-match guide's plate sits above the cluster, where the row opens: out of the way while it is open */
+body:has(#slotPick:not(.hidden)) #coachCard { visibility: hidden; }
 #slotPick .sp-item { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center;
   border-radius: 50%; border: 2px solid rgba(255,255,255,0.55); background: rgba(8,12,16,0.82); color: #fff;
   font-weight: 700; letter-spacing: 0.04em; line-height: 1.05; padding: 4px; box-sizing: border-box; overflow: hidden; }

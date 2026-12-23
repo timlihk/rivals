@@ -14,7 +14,7 @@ import { FP_ARM, FP_CLOTH } from './viewmodel_config.js';
 const VS_DECL = '#include <common>\nattribute float cloth;\nvarying float vCloth;\nvarying vec2 vArmUv;';
 const VS = '#include <uv_vertex>\nvCloth = cloth; vArmUv = uv;';
 const FS_DECL = `#include <common>
-uniform sampler2D uWeave; uniform float uGearWet, uWeaponFx, uOil; uniform vec3 uOilCol; uniform vec4 uArm, uLeather;
+uniform sampler2D uWeave; uniform float uGearWet, uWeaponFx, uOil; uniform vec3 uOilCol; uniform vec4 uArm, uLeather; uniform vec2 uGlove;
 varying float vCloth; varying vec2 vArmUv;
 float armH; float armBead; float armWet;
 `;
@@ -23,7 +23,11 @@ const FS_MAP = `#include <map_fragment>
 float armLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
 vec3 armCloth = mix(vec3(armLum) * vec3(1.06, 1.0, 0.86), diffuseColor.rgb, uArm.x);
 armCloth = mix(armCloth, uOilCol * (0.72 + armLum * 2.4), uOil);
-vec3 armGlove = uLeather.rgb * (0.35 + armLum * 6.5); // dyed leather: the map only gives panels, seams and wear
+// the glove keeps its own panels (suede, pale leather, ribbed cloth; the lime of the cloth brought to olive), with a
+// share of one dye over all of them
+vec3 armOwn = diffuseColor.rgb;
+armOwn.g -= max(0.0, armOwn.g - max(armOwn.r, armOwn.b)) * 0.7;
+vec3 armGlove = mix(uLeather.rgb * (0.35 + armLum * 6.5), armOwn * uGlove.x, uGlove.y);
 diffuseColor.rgb = mix(armGlove, armCloth, vCloth);
 armH = 0.0; armBead = 0.0; armWet = 0.0;`;
 const FS_DETAIL = `
@@ -77,7 +81,8 @@ export function gloveMaterial(detail = 'hd') {
   m.normalScale.setScalar(A.normal);
   m.userData.oilskin = new THREE.Color(FP_CLOTH.oilskin);
   const dye = new THREE.Color(A.leather), leather = new THREE.Vector4(dye.r, dye.g, dye.b, A.polish);
-  const own = { uWeave: { value: gloveSwatch() }, uOil, uOilCol: { value: m.userData.oilskin }, uLeather: { value: leather }, uArm: { value: new THREE.Vector4(A.pattern, A.weave, A.bump, A.sheen) } };
+  const own = { uWeave: { value: gloveSwatch() }, uOil, uOilCol: { value: m.userData.oilskin }, uLeather: { value: leather }, uArm: { value: new THREE.Vector4(A.pattern, A.weave, A.bump, A.sheen) },
+    uGlove: { value: new THREE.Vector2(A.gloveGain, A.gloveOwn) } };
   m.onBeforeCompile = (shader) => {
     contactShadows(shader);
     Object.assign(shader.uniforms, own, { pierDamp, uGearWet, uWeaponFx });

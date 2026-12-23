@@ -38,6 +38,15 @@ const FILES = {
   town_ladder: ['props/town_ladder.glb'], town_basket: ['props/town_basket.glb'], town_stool: ['props/town_stool.glb'],
   town_cabinet: ['props/town_cabinet.glb'], town_chair: ['props/town_chair.glb'], town_bench: ['props/town_bench.glb'],
   town_drawers: ['props/town_drawers.glb'],
+  // Scene pass (src/scene_props.js; the pack-only 'scene_kit', 'scene_street' and 'scene_works' groups)
+  
+  sc_chalkboard: ['props/sc_chalkboard.glb'], sc_crate_b: ['props/sc_crate_b.glb'], 
+  sc_generator: ['props/sc_generator.glb'], sc_handtruck: ['props/sc_handtruck.glb'], 
+  sc_ibc: ['props/sc_ibc.glb'], sc_jerry: ['props/sc_jerry.glb'], sc_ladder: ['props/sc_ladder.glb'], sc_lpg: ['props/sc_lpg.glb'],
+  sc_planter: ['props/sc_planter.glb'], sc_propane: ['props/sc_propane.glb'], sc_rim: ['props/sc_rim.glb'],
+  sc_toolcart: ['props/sc_toolcart.glb'], sc_toolchest: ['props/sc_toolchest.glb'],
+  sc_utilbox_a: ['props/sc_utilbox_a.glb'], sc_utilbox_b: ['props/sc_utilbox_b.glb'], sc_wateringcan: ['props/sc_wateringcan.glb'],
+  sc_welder: ['props/sc_welder.glb'], sc_woodcrate: ['props/sc_woodcrate.glb'],
 };
 
 const PROPS = new Map(); // key -> { parts: [{ geo, mat }], box: THREE.Box3 }
@@ -187,7 +196,7 @@ export function propTextures() {
 
 export const hasProp = key => PROPS.has(key) || keep.has(FILES[key]?.[0]);
 // Materials of a prop (for quality switches such as hiding clutter on low).
-export const propMaterials = key => PROPS.get(key)?.parts.map(p => p.mat) || (hasProp(key) ? [previewMaterial(key)] : []);
+export const propMaterials = key => PROPS.get(key)?.parts.map(p => p.mat) || (hasProp(key) ? [previewMaterial(key)].filter(Boolean) : []);
 
 // Places a copy of prop `key` into WorldBuilder b. The model is first turned by o.pre ([rx, ry, rz]),
 // then its bounding box is centred on (x, z) with its base at y, scaled to o.fit = [w, h, d] (or by o.s,

@@ -49,19 +49,26 @@ export const PROP_GROUPS = Object.freeze({
   // Old Town's scanned street and room dressing (src/town_models.js): a pack only, see PACK_ONLY_PROPS
   town: ['town_cafe', 'town_plant_a', 'town_plant_b', 'town_claypot', 'town_aircon', 'town_bins', 'town_broom', 'town_bucket',
     'town_ladder', 'town_basket', 'town_stool', 'town_cabinet', 'town_chair', 'town_bench', 'town_drawers'],
+  // Scene pass 2026-12-24 (src/scene_props.js): things left about at human scale. Packs only. `scenekit` is shared
+  // by the four maps, `scenestreet` is Central's and Nam Wai's street, `sceneworks` the Port's and the Bridge's yard.
+  scenekit: ['sc_handtruck', 'sc_crate_b', 'sc_utilbox_a', 'sc_utilbox_b', 'sc_propane', 'sc_jerry', 'cardboard_box', 'trashbag'],
+  scenestreet: ['sc_chalkboard', 'sc_planter', 'sc_lpg', 'sc_wateringcan', 'pot_plant'],
+  sceneworks: ['sc_generator', 'sc_toolchest', 'sc_ibc', 'sc_woodcrate', 'sc_rim', 'sc_welder',
+    'sc_ladder', 'sc_toolcart'],
 });
 // Prop groups that exist only as a pack: the single-file page does not embed them (it is near its size budget)
 // and does not ask for them, so the maps that use them keep their built versions there.
-export const PACK_ONLY_PROPS = Object.freeze(['town']);
+export const PACK_ONLY_PROPS = Object.freeze(['town', 'scenekit', 'scenestreet', 'sceneworks']);
 export const MAP_PROPS = Object.freeze({
-  port: 'yard supplies street', bridge: 'yard street',
+  port: 'yard supplies street scenekit sceneworks', bridge: 'yard street scenekit sceneworks',
   pier: '', town: 'town',
-  // No loaded prop model on 'hkcentral', 'namwai', 'oceanpark' and 'peak': they build their street furniture and
-  // planting procedurally (src/hk_props.js, src/namwai_props.js), so a packs build fetches nothing for them.
+  // No loaded prop model on 'oceanpark' and 'peak': they build their street furniture and planting procedurally,
+  // so a packs build fetches nothing for them. 'hkcentral' and 'namwai' build theirs the same way (src/hk_props.js,
+  // src/namwai_props.js) and add the scene pass's small things from two packs only (src/scene_props.js).
   // 'school' loads its classroom furniture and a few small props (src/school_models.js); every placement keeps
   // its box-built fallback. Each entry stays explicit so every map in MAP_ORDER is answered here and a later
   // map cannot lose its prop pack by omission (test/asset_pack_props.test.mjs).
-  school: 'school', hkcentral: '', namwai: '', oceanpark: '', peak: '',
+  school: 'school', hkcentral: 'scenekit scenestreet', namwai: 'scenekit scenestreet', oceanpark: '', peak: '',
 });
 // packs false: the page has no pack files (the single-file build), so the pack-only groups are left out.
 export function propGroups(map, packs = true) {

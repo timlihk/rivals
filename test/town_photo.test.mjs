@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test("Old Town's scanned models ship as a pack and never inside the single-file page", () => {
-  assert.deepEqual([...PACK_ONLY_PROPS], ['town']);
+  assert.deepEqual([...PACK_ONLY_PROPS], ['town', 'scenekit', 'scenestreet', 'sceneworks']);
   assert.equal(MAP_PROPS.town, 'town');
   const files = PROP_GROUPS.town.map((k) => `props/${k}.glb`);
   assert.equal(files.length, 15);
@@ -30,7 +30,13 @@ test("Old Town's scanned models ship as a pack and never inside the single-file 
 });
 
 test('the other maps keep their prop groups whether or not packs are in use', () => {
-  for (const map of ['school', 'bridge', 'port']) assert.deepEqual(propGroups(map, false), propGroups(map), map);
+  assert.deepEqual(propGroups('school', false), propGroups('school'));
+  // the Bridge and the Port add the scene pass's pack-only groups; the single-file page asks for the others only
+  for (const map of ['bridge', 'port']) {
+    const kept = propGroups(map).filter((g) => !PACK_ONLY_PROPS.includes(g.name.slice('props-'.length)));
+    assert.deepEqual(propGroups(map, false), kept, map);
+    assert.ok(kept.length >= 2, map);
+  }
 });
 
 test('every model key Old Town places names a file of its pack, and is credited', () => {

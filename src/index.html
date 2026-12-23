@@ -263,7 +263,7 @@ body:has(#practiceBar) :is(#tmTop,#tmProtect,#tmShimmer) { display:none; }
 /* HUD blocks that share the screen with the buttons: health right of the stick zone, ammo under the top row */
 /* line heights and margins here are the ones src/config_touch.js reserves the boxes with */
 body.touch #bl { left: var(--tb-health-x, 190px); top: var(--tb-health-y, auto); bottom: auto; width: var(--tb-health-w, 170px); }
-body.touch #bl .lbl { font-size: 10px; line-height: 12px; margin-bottom: 6px; }
+body.touch #bl .lbl { font-size: 10px; line-height: 12px; margin-bottom: 6px; color: rgba(255,255,255,0.82); text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 body.touch #hpnum { font-size: var(--tb-font-health, 40px); line-height: 1.2; }
 body.touch #hpbar { width: 100%; margin-top: 8px; } body.touch #stbar { width: 100%; }
 body.touch #br { left: var(--tb-ammo-x, auto); right: auto; top: var(--tb-ammo-y, 60px); bottom: auto; width: var(--tb-ammo-w, 150px); white-space: nowrap; }
@@ -415,7 +415,7 @@ body:has(#tmRespawn:not(.hidden)) #tmProtect { display:none; }
 }
 /* ---------- start screen (src/menu_home.js) and its side panel (src/menu_sheet.js) ---------- */
 [hidden]{display:none!important}
-#menu{--mtx:#c3cfd8;--mbg:#ffffff0d;--mln:#ffffff26;background:linear-gradient(90deg,#04070af2 0,#04070adb 42%,#04070a33 74%,#04070a00)}
+#menu{--mtx:#c3cfd8;--mbg:#ffffff0d;--mln:#ffffff26;background:linear-gradient(180deg,#04070a99 0,#04070a00 13%),linear-gradient(90deg,#04070acc 0,#04070a94 34%,#04070a18 62%,#04070a00 78%)}
 .menu-frame{position:absolute;inset:0;display:grid;gap:12px 24px;
 padding:calc(18px + var(--ui-top)) calc(16px + var(--ui-right)) calc(18px + var(--ui-bottom)) calc(clamp(16px,4vw,56px) + var(--ui-left));
 grid-template-columns:minmax(0,clamp(400px,38vw,640px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto auto minmax(0,1fr);

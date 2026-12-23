@@ -19,7 +19,9 @@ import { swingSling } from './viewmodel_sling.js';
 import { holderStepY } from './viewmodel_step.js';
 import { stepLookSway, createShoulderFollow, stepShoulderFollow } from './viewmodel_feel.js';
 import { createReloadVis, stepReloadVisual } from './viewmodel_reload.js';
-import { FP_RELOAD, FP_SLIDE, FP_SIGHT_AXIS, FP_BREATH } from './viewmodel_config.js';
+import { FP_RELOAD, FP_SLIDE, FP_SIGHT_AXIS, FP_BREATH, FP_SEAT } from './viewmodel_config.js';
+import { carryHip, seatRest, seatTweak } from './viewmodel_seat.js';
+import { stepFragHand } from './viewmodel_frag.js';
 import { isReducedMotion } from './player_exertion.js';
 import { motionBobMul, motionSwayMul } from './access_motion.js';
 import { uGearWet, gearWetTarget, stepGearWet } from './viewmodel_wet.js';
@@ -58,7 +60,7 @@ function attachArm(w, M, sideKey) {
   const style = (w.grip && w.grip[sideKey]) || (sideKey === 'r' ? 'pistol' : 'fore');
   const arm = buildArm(M, style, sideKey);
   const mirror = sideKey === 'l' ? -1 : 1;
-  const rest = restPose(pose, mirror);
+  const rest = seatRest(restPose(pose, mirror), w, sideKey, style);
   placeArm(arm, rest.pos.x, rest.pos.y, rest.pos.z, rest.q, rest.elbow.x, rest.elbow.y, rest.elbow.z);
   w.group.add(arm);
   const f = w.follow && w.follow[sideKey];
@@ -80,7 +82,7 @@ function fitPlan(w, parts) {
       part.updateMatrix();
       follow = { pos: l.pos.clone().applyMatrix4(part.matrix), q: part.quaternion.clone().multiply(l.q), grip: a.follow.grip || a.style, tweak: a.follow.tweak };
     }
-    plan.push({ s, pos: a.rest.pos, q: a.rest.q, ts: TS[s], style: a.style, tweak: w.tweak && w.tweak[s], trig: s === 'r' && (a.style === 'pistol' || a.style === 'handgun'), follow });
+    plan.push({ s, pos: a.rest.pos, q: a.rest.q, ts: TS[s], style: a.style, tweak: seatTweak(a.rest, w.tweak && w.tweak[s]), trig: s === 'r' && (a.style === 'pistol' || a.style === 'handgun'), follow });
   }
   return plan;
 }
@@ -124,6 +126,7 @@ function rebase(w, fits, prio = GEO_WORKER.prio.later) {
 function mountView(w, M, root, fits, prio) {
   const holder = new THREE.Group();
   holder.add(w.group);
+  w.hip = carryHip(w);
   w.arms = { r: attachArm(w, M, 'r'), l: attachArm(w, M, 'l') };
   shadowFlags(w.group);
   holder.visible = false;
@@ -140,7 +143,10 @@ async function installServiceView(ars, asset, lod) {
   let w = cache.get(asset);
   if (!w) {
     w = serviceView(asset, ars.models[SERVICE_BASE[id]], ars.game.MM);
-    mountView(w, ars.game.MM, ars.root, asset.manifest.handFits?.[lod]);
+    // baked hand fits (assets/weapons_real/<id>.json) hold for the seating they were
+    // made with; any other is fitted here
+    const baked = asset.manifest.handFits;
+    mountView(w, ars.game.MM, ars.root, baked && baked.rev === FP_SEAT.rev && !globalThis.__vmBakeFits ? baked[lod] : undefined);
     w.serviceLod = lod;
     cache.set(asset, w);
   }
@@ -288,6 +294,7 @@ export function animateParts(ars, dt, st) {
   } else {
     bodyFx.elbowY = -Math.min(FP_BREATH.landElbowMax, landTrail * FP_BREATH.landElbowGain);
   }
+  if (fpBody) stepFragHand(fpBody, ars, dt);
   fpBody?.update(m, ars.current, adsSmooth, ars.scopeOn || (ars.current==='drone' && ars.game.specials?.feedActive()), ars.game.mapKey === 'pier', press, release, bodyFx);
   // red-dot reticles at infinity and the energy-glow clock
   ENERGY_TIME.value += dt;

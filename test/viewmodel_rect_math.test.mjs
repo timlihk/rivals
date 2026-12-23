@@ -81,3 +81,43 @@ test('union of rectangles', () => {
   assert.deepEqual(unionRect(null, [1, 2, 3, 4]), [1, 2, 3, 4]);
   assert.equal(unionRect(null, null), null);
 });
+
+test('the scratch-buffer rectangle equals the reference built from hull2d and clipToScreen', async () => {
+  const { boxNdc, growPixelBox } = await import('../src/viewmodel_rect_math.js');
+  const reference = (c, e, near) => {
+    const pts = [], proj = (x, y, d) => pts.push([e[0] * x / d - e[8], e[5] * y / d - e[9]]);
+    for (let i = 0; i < 8; i++) if (-c[i * 3 + 2] >= near) proj(c[i * 3], c[i * 3 + 1], -c[i * 3 + 2]);
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {
+      if (i & bit) continue;
+      const j = i | bit, da = -c[i * 3 + 2], db = -c[j * 3 + 2];
+      if ((da - near) * (db - near) >= 0) continue;
+      const t = (near - da) / (db - da);
+      proj(c[i * 3] + t * (c[j * 3] - c[i * 3]), c[i * 3 + 1] + t * (c[j * 3 + 1] - c[i * 3 + 1]), near);
+    }
+    if (!pts.length) return null;
+    const vis = clipToScreen(hull2d(pts));
+    if (!vis.length) return null;
+    return [Math.min(...vis.map((p) => p[0])), Math.min(...vis.map((p) => p[1])), Math.max(...vis.map((p) => p[0])), Math.max(...vis.map((p) => p[1]))];
+  };
+  const e = perspective(50, 16 / 9, 0.01, 100);
+  e[8] = 0.03; e[9] = -0.02;
+  let seed = 11, some = 0, none = 0;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const out = new Float64Array(4), acc = new Float64Array([Infinity, Infinity, -Infinity, -Infinity]);
+  let want = null;
+  for (let k = 0; k < 3000; k++) {
+    const { out: c } = boxCorners([(rnd() - 0.5) * 2, (rnd() - 0.5) * 2, 0.3 - rnd() * 1.2], rnd() * 6, rnd() * 6, [0.02 + rnd() * 0.4, 0.02 + rnd() * 0.2, 0.02 + rnd() * 0.2]);
+    const ref = reference(c, e, 0.01), ok = boxNdc(c, e, 0.01, out);
+    assert.equal(ok, ref !== null);
+    if (ref) { some++; assert.deepEqual([...out], ref); } else none++;
+    assert.deepEqual(cornersToNdc(c, e, 0.01), ref);
+    const px = ndcToPixels(ref, 1920, 1080, 4);
+    assert.equal(growPixelBox(acc, c, e, 0.01, 1920, 1080, 4), px !== null);
+    want = unionRect(want, px);
+  }
+  assert.ok(some > 500 && none > 100, `both cases seen (${some}, ${none})`);
+  assert.deepEqual([acc[0], acc[1], acc[2] - acc[0], acc[3] - acc[1]], want);
+  // a single point and a line still give what the reference gives
+  const dot = new Array(8).fill([0.1, 0.05, -2]).flat();
+  assert.deepEqual(cornersToNdc(dot, e, 0.01), reference(dot, e, 0.01));
+});

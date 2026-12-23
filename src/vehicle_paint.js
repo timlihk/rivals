@@ -17,6 +17,13 @@ import { decalTexture } from './vehicle_decals.js';
 import { VDX, DX_VS_DECL, DX_VS, DX_FS_DECL, DX_GLASS_FS, DX_TRIM_FS, DX_CHAR_PAINT_FS, DX_CHAR_TRIM_FS } from './vehicle_dx.js';
 
 export const GLOW = { value: 0 };
+// What a panel mirrors below the horizon. The environment map is mostly sky, so a door or a wing mirrored sky and
+// every colour went chalky; a real car's flank mirrors the road and what stands on it, which is far darker, and
+// that dark band under the bright one is what reads as lacquer. x: share of the mirrored light kept for a ray that
+// points at the ground (paint), y: the same for glass, z and w: the reflected ray's height where the ground ends
+// and where the sky begins. Scene pass 2026-12-24; (1, 1, ..) switches it off.
+export const HORIZON = { value: new THREE.Vector4(0.22, 0.3, -0.32, 0.22) };
+const HORIZON_FS = (k) => `float vHz = mix(vHorizon.${k}, 1.0, smoothstep(vHorizon.z, vHorizon.w, inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix).y));`;
 export const DIRT = { value: new THREE.Color(0.2, 0.175, 0.14) }; // dust / dried mud (linear)
 // Lamp glow from the map's lamp level (M.lampOff.emissiveIntensity): nothing by day, faint at night.
 export const glowFor = (lampLevel) => Math.max(0, lampLevel - 0.6) * 0.5;
@@ -66,9 +73,12 @@ const PAINT_FS = [
 function paintHook(shader) {
   shader.uniforms.vDirt = DIRT; shader.uniforms.vdxTex = VDX.paint; // a wrecked car is charred (src/vehicle_dx.js)
   shader.vertexShader = VS_DX(VS_AUX(shader.vertexShader));
-  shader.fragmentShader = FS_DECL(shader.fragmentShader, '\nuniform vec3 vDirt; float vCoat = 1.0;\n' + DX_FS_DECL)
+  shader.fragmentShader = FS_DECL(shader.fragmentShader, '\nuniform vec3 vDirt; uniform vec4 vHorizon; float vCoat = 1.0;\n' + DX_FS_DECL)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + PAINT_FS + '\n' + DX_CHAR_PAINT_FS)
-    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= vCoat;\n#endif');
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= vCoat;\n#endif')
+    .replace('#include <lights_fragment_end>', ['#include <lights_fragment_end>', '{ ' + HORIZON_FS('x'), '  reflectedLight.indirectSpecular *= vHz;',
+      '#ifdef USE_CLEARCOAT', '  clearcoatSpecularIndirect *= vHz;', '#endif', '}'].join('\n'));
+  shader.uniforms.vHorizon = HORIZON;
 }
 function trimHook(shader) {
   shader.uniforms.vGlow = GLOW; shader.uniforms.vDirt = DIRT; shader.uniforms.vdxTex = VDX.trim;
@@ -86,7 +96,8 @@ function trimHook(shader) {
 function glassHook(shader) {
   shader.uniforms.vDirt = DIRT; shader.uniforms.vdxTex = VDX.glass;
   shader.vertexShader = VS_DX(VS_AUX(shader.vertexShader));
-  shader.fragmentShader = FS_DECL(shader.fragmentShader, '\nuniform vec3 vDirt; float vFilm = 0.0, vCraze = 0.0;\n' + DX_FS_DECL)
+  shader.uniforms.vHorizon = HORIZON;
+  shader.fragmentShader = FS_DECL(shader.fragmentShader, '\nuniform vec3 vDirt; uniform vec4 vHorizon; float vFilm = 0.0, vCraze = 0.0;\n' + DX_FS_DECL)
     .replace('#include <emissivemap_fragment>', ['#include <emissivemap_fragment>', 'vCraze = vAux.x;', DX_GLASS_FS,
       '{ vec3 vwn = vhWN(nonPerturbedNormal);',
       '  vFilm = clamp(vAux.y * (0.3 + 1.3 * vhFbm(vWPosAO * 3.7)) + vAux.y * vhStreak(vWPosAO, vwn) * 1.5, 0.0, 1.0);',
@@ -102,7 +113,8 @@ function glassHook(shader) {
       'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;',
       '{ float vCt = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);',
       '  float vFr = pow(1.0 - vCt, 4.0);',
-      '  float vRefl = mix(12.0, 28.0, vFr) * (1.0 - 0.55 * vFilm) * (1.0 - 0.72 * vAux.z);',
+      '  ' + HORIZON_FS('y'),
+      '  float vRefl = mix(12.0, 28.0, vFr) * (1.0 - 0.55 * vFilm) * (1.0 - 0.72 * vAux.z) * vHz;',
       '  outgoingLight = totalDiffuse + totalSpecular * vRefl + totalEmissiveRadiance; }'].join('\n'))
     // grazing reflections stop the pane almost mirror-like: opacity rises with the Fresnel term
     .replace('#include <opaque_fragment>', [

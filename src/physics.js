@@ -310,37 +310,40 @@ export class Physics {
     const xl = Math.min(ox, ex) - EPS, xh = Math.max(ox, ex) + EPS;
     const yl = Math.min(oy, ey) - EPS, yh = Math.max(oy, ey) + EPS;
     const zl = Math.min(oz, ez) - EPS, zh = Math.max(oz, ez) + EPS;
-    // The walking hull may have a more detailed bed or rim for rays. Keep the
-    // parent index for callers that look the hit up in the live solids list.
-    for (let i = 0, part = 0; i < this.solids.length;) {
-      const solidIndex = i, hull = this.solids[i];
-      const c = hull.parts ? hull.parts[part++] : hull;
-      if (!hull.parts || part === hull.parts.length) { i++; part = 0; }
+    // The walking hull may have a more detailed bed or rim for rays: the grid's box list holds those parts in the
+    // solids' order, with the parent index for callers that look the hit up in the live solids list. The bounds
+    // are read from its flat copy (_grid): the solids are objects of many different shapes, and reading a number
+    // field through such a megamorphic site makes V8 allocate a fresh heap number each time (measured: these two
+    // ray loops made up to 265 KB of garbage a frame with eight soldiers on Old Town).
+    const g = this._grid(), boxes = g.boxes, bb = g.bb, owner = g.owner;
+    for (let k = 0, o = 0; k < boxes.length; k++, o += 6) {
+      const minX = bb[o], maxX = bb[o + 1], minY = bb[o + 2], maxY = bb[o + 3], minZ = bb[o + 4], maxZ = bb[o + 5];
+      if (maxX < xl || minX > xh || maxZ < zl || minZ > zh || maxY < yl || minY > yh) continue;
+      const c = boxes[k];
       if (c.bulletPass || c === skip) continue;
-      if (c.maxX < xl || c.minX > xh || c.maxZ < zl || c.minZ > zh || c.maxY < yl || c.minY > yh) continue;
       let tmin = 0, tmax = best, axis = -1, sign = 0;
-      if (dx > -1e-9 && dx < 1e-9) { if (ox < c.minX || ox > c.maxX) continue; }
+      if (dx > -1e-9 && dx < 1e-9) { if (ox < minX || ox > maxX) continue; }
       else {
         const inv = 1 / dx;
-        let t1 = (c.minX - ox) * inv, t2 = (c.maxX - ox) * inv, s = -1;
+        let t1 = (minX - ox) * inv, t2 = (maxX - ox) * inv, s = -1;
         if (t1 > t2) { const t = t1; t1 = t2; t2 = t; s = 1; }
         if (t1 > tmin || (bulletFaces && t1 === 0 && axis < 0)) { tmin = t1; axis = 0; sign = s; }
         if (t2 < tmax) tmax = t2;
         if (tmin > tmax) continue;
       }
-      if (dy > -1e-9 && dy < 1e-9) { if (oy < c.minY || oy > c.maxY) continue; }
+      if (dy > -1e-9 && dy < 1e-9) { if (oy < minY || oy > maxY) continue; }
       else {
         const inv = 1 / dy;
-        let t1 = (c.minY - oy) * inv, t2 = (c.maxY - oy) * inv, s = -1;
+        let t1 = (minY - oy) * inv, t2 = (maxY - oy) * inv, s = -1;
         if (t1 > t2) { const t = t1; t1 = t2; t2 = t; s = 1; }
         if (t1 > tmin || (bulletFaces && t1 === 0 && axis < 0)) { tmin = t1; axis = 1; sign = s; }
         if (t2 < tmax) tmax = t2;
         if (tmin > tmax) continue;
       }
-      if (dz > -1e-9 && dz < 1e-9) { if (oz < c.minZ || oz > c.maxZ) continue; }
+      if (dz > -1e-9 && dz < 1e-9) { if (oz < minZ || oz > maxZ) continue; }
       else {
         const inv = 1 / dz;
-        let t1 = (c.minZ - oz) * inv, t2 = (c.maxZ - oz) * inv, s = -1;
+        let t1 = (minZ - oz) * inv, t2 = (maxZ - oz) * inv, s = -1;
         if (t1 > t2) { const t = t1; t1 = t2; t2 = t; s = 1; }
         if (t1 > tmin || (bulletFaces && t1 === 0 && axis < 0)) { tmin = t1; axis = 2; sign = s; }
         if (t2 < tmax) tmax = t2;
@@ -348,7 +351,7 @@ export class Physics {
       }
       if (axis === -1) continue; // ray starts inside this solid
       if (!wantHit) return true; // visibility queries only need the first blocker
-      best = tmin; bestC = c; bestI = solidIndex; bAxis = axis; bSign = sign;
+      best = tmin; bestC = c; bestI = owner[k]; bAxis = axis; bSign = sign;
     }
     r[RAY.T] = best; this._raySolid = bestC; r[RAY.SOLID] = bestI;
     r[RAY.NX] = bAxis === 0 ? bSign : 0; r[RAY.NY] = bAxis === 1 ? bSign : 0; r[RAY.NZ] = bAxis === 2 ? bSign : 0;
@@ -373,39 +376,40 @@ export class Physics {
     if (cx0 < 0) cx0 = 0; if (cx1 >= g.nx) cx1 = g.nx - 1;
     if (cz0 < 0) cz0 = 0; if (cz1 >= g.nz) cz1 = g.nz - 1;
     if (cx0 > cx1 || cz0 > cz1) return false;
-    const cells = g.cells, boxes = g.boxes, nx = g.nx;
+    const cells = g.cells, boxes = g.boxes, bb = g.bb, nx = g.nx;
     for (let cz = cz0; cz <= cz1; cz++) {
       const row = cz * nx;
       for (let cx = cx0; cx <= cx1; cx++) {
         const cell = cells[row + cx];
         if (!cell) continue;
         for (let k = 0; k < cell.length; k++) {
-          const c = boxes[cell[k]];
-          if (c.bulletPass) continue;
-          if (c.maxX < xl || c.minX > xh || c.maxZ < zl || c.minZ > zh || c.maxY < yl || c.minY > yh) continue;
+          const bi = cell[k], o = bi * 6; // the flat copy of the bounds: see _raySlabs
+          const minX = bb[o], maxX = bb[o + 1], minY = bb[o + 2], maxY = bb[o + 3], minZ = bb[o + 4], maxZ = bb[o + 5];
+          if (maxX < xl || minX > xh || maxZ < zl || minZ > zh || maxY < yl || minY > yh) continue;
+          if (boxes[bi].bulletPass) continue;
           let tmin = 0, tmax = maxDist, axis = -1;
-          if (dx > -1e-9 && dx < 1e-9) { if (ox < c.minX || ox > c.maxX) continue; }
+          if (dx > -1e-9 && dx < 1e-9) { if (ox < minX || ox > maxX) continue; }
           else {
             const inv = 1 / dx;
-            let t1 = (c.minX - ox) * inv, t2 = (c.maxX - ox) * inv;
+            let t1 = (minX - ox) * inv, t2 = (maxX - ox) * inv;
             if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
             if (t1 > tmin) { tmin = t1; axis = 0; }
             if (t2 < tmax) tmax = t2;
             if (tmin > tmax) continue;
           }
-          if (dy > -1e-9 && dy < 1e-9) { if (oy < c.minY || oy > c.maxY) continue; }
+          if (dy > -1e-9 && dy < 1e-9) { if (oy < minY || oy > maxY) continue; }
           else {
             const inv = 1 / dy;
-            let t1 = (c.minY - oy) * inv, t2 = (c.maxY - oy) * inv;
+            let t1 = (minY - oy) * inv, t2 = (maxY - oy) * inv;
             if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
             if (t1 > tmin) { tmin = t1; axis = 1; }
             if (t2 < tmax) tmax = t2;
             if (tmin > tmax) continue;
           }
-          if (dz > -1e-9 && dz < 1e-9) { if (oz < c.minZ || oz > c.maxZ) continue; }
+          if (dz > -1e-9 && dz < 1e-9) { if (oz < minZ || oz > maxZ) continue; }
           else {
             const inv = 1 / dz;
-            let t1 = (c.minZ - oz) * inv, t2 = (c.maxZ - oz) * inv;
+            let t1 = (minZ - oz) * inv, t2 = (maxZ - oz) * inv;
             if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
             if (t1 > tmin) { tmin = t1; axis = 2; }
             if (t2 < tmax) tmax = t2;
@@ -425,23 +429,29 @@ export class Physics {
     const solids = this.solids;
     const g = this._g;
     if (g && g.solids === solids && g.count === solids.length) return g;
-    const boxes = [];
+    const boxes = [], own = [];
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
     for (let i = 0; i < solids.length; i++) {
       const hull = solids[i];
       if (hull.parts) {
         for (let p = 0; p < hull.parts.length; p++) {
-          const c = hull.parts[p]; boxes.push(c);
+          const c = hull.parts[p]; boxes.push(c); own.push(i);
           if (c.minX < minX) minX = c.minX; if (c.maxX > maxX) maxX = c.maxX;
           if (c.minZ < minZ) minZ = c.minZ; if (c.maxZ > maxZ) maxZ = c.maxZ;
         }
       } else {
-        boxes.push(hull);
+        boxes.push(hull); own.push(i);
         if (hull.minX < minX) minX = hull.minX; if (hull.maxX > maxX) maxX = hull.maxX;
         if (hull.minZ < minZ) minZ = hull.minZ; if (hull.maxZ > maxZ) maxZ = hull.maxZ;
       }
     }
-    if (!boxes.length) { this._g = { solids, count: solids.length, boxes, cells: [], nx: 1, nz: 1, inv: 1, x0: 0, z0: 0 }; return this._g; }
+    // bb: [minX, maxX, minY, maxY, minZ, maxZ] of every box, owner: its index in solids (a part's is its hull's)
+    const bb = new Float64Array(boxes.length * 6), owner = Int32Array.from(own);
+    for (let k = 0, o = 0; k < boxes.length; k++, o += 6) {
+      const c = boxes[k];
+      bb[o] = c.minX; bb[o + 1] = c.maxX; bb[o + 2] = c.minY; bb[o + 3] = c.maxY; bb[o + 4] = c.minZ; bb[o + 5] = c.maxZ;
+    }
+    if (!boxes.length) { this._g = { solids, count: solids.length, boxes, bb, owner, cells: [], nx: 1, nz: 1, inv: 1, x0: 0, z0: 0 }; return this._g; }
     const span = Math.max(maxX - minX, maxZ - minZ, 1);
     const cell = Math.max(4, Math.min(64, span / 64));
     const inv = 1 / cell;
@@ -460,7 +470,7 @@ export class Physics {
         }
       }
     }
-    this._g = { solids, count: solids.length, boxes, cells, nx, nz, inv, x0: minX, z0: minZ };
+    this._g = { solids, count: solids.length, boxes, bb, owner, cells, nx, nz, inv, x0: minX, z0: minZ };
     return this._g;
   }
 

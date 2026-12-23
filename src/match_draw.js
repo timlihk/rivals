@@ -69,7 +69,16 @@ export function drawVariants(game, roots, soldiers, draw) {
       if (o.castShadow) set(o, 'frustumCulled', false);
     }
     for (const root of roots) expose(root);
-    for (const { body } of soldiers) expose(body);
+    for (const { body, guns } of soldiers) {
+      expose(body);
+      // The catalogue of world guns (match_prep.js makes the groups visible) is drawn wherever its soldier
+      // stands: culled or switched to the far model, a gun's materials were first drawn in play, when the
+      // first soldier carrying it came near (measured: one 80 ms frame, sniper stock and scope).
+      for (const [group] of guns || []) {
+        expose(group);
+        group.traverse(o => { if (o.isMesh && !o.layers.isEnabled(0)) set(o.layers, 'mask', o.layers.mask | 1); });
+      }
+    }
     const wx = game.weather;
     expose(wx?.veil?.dome);
     expose(wx?.drips?.mesh);

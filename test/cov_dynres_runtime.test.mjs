@@ -202,3 +202,19 @@ test('afterDraw touch path feeds scaleCtl, estimates GPU tier and applies scale 
   assert.equal(game.gpuCosts.length, 1);
   assert.notEqual(game.profile.gpu, 'unknown');
 });
+
+test('afterDraw touch path tells the controller when the frame belongs to a countdown', () => {
+  const seen = [];
+  const { game } = makeGame({
+    profile: { cls: 'tablet', gpu: 'unknown' },
+    gpuProbe: { end() {}, take() { return 30; } },
+    scaleCtl: { feed(ms, strict) { seen.push(['feed', strict]); return null; }, measure(ms, strict) { seen.push(['measure', strict]); return null; } },
+  });
+  game.state = 'countdown';
+  afterDraw(game, 0, 0.05, true);
+  game.state = 'live'; game.tdm = { counting: true };
+  afterDraw(game, 0, 0.05, true);
+  game.tdm = { counting: false };
+  afterDraw(game, 0, 0.05, true);
+  assert.deepEqual(seen, [['feed', true], ['measure', true], ['feed', true], ['measure', true], ['feed', false], ['measure', false]]);
+});

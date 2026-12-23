@@ -17,6 +17,7 @@ export function bindCells(mesh, objects, geometries, include) {
   const index = new THREE.BufferAttribute(source.slice(), 1).setUsage(THREE.DynamicDrawUsage);
   geo.setIndex(index);
   geo.clearGroups();
+  geo.userData.cellSource = source; // the whole index in build order: structural cuts read it (src/struct_cut.js)
   geo.setDrawRange(0, 0);
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), active = [], last = [];
   function select(camera) {
