@@ -68,3 +68,7 @@ Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributor
 
 This is an independent fan-made project. Weapon and place names belong to their owners, who are not affiliated
 with it.
+
+## License
+
+The code is MIT licensed (see `LICENSE`). Third-party models, textures, sounds and map data keep their own licences, listed in `CREDITS.md`; the MIT licence does not cover them.
