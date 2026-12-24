@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TEAMS } from './soldier_config.js';
 import { atlasUV, kitAttribute } from './soldier_atlas.js';
+import { lookGeometry } from './soldier_look.js';
 
 const SEG = 24;
 const teamGeos = new Map(); // source geometry uuid + team -> geometry with bands and tint
@@ -142,6 +143,7 @@ function bandGeometry(body) {
   g.setAttribute('kit', kitAttribute('band', g.attributes.position));
   g.setAttribute('part', new THREE.Uint8BufferAttribute(new Uint8Array((out.pos.length / 3) * 4), 4, true));
   g.setAttribute('team', new THREE.Float32BufferAttribute(new Float32Array((out.pos.length / 3) * 4), 4));
+  g.setAttribute('look', new THREE.Uint8BufferAttribute(new Uint8Array((out.pos.length / 3) * 4), 4, true));
   g.setIndex(out.idx);
   return g;
 }
@@ -226,13 +228,17 @@ export function teamControl(scene) {
   // a point tagHeight above the head joint in the bind pose, expressed in the head bone's own frame
   anchor.position.copy(jointPos(sk, hi)).add(new THREE.Vector3(0, TEAMS.tagHeight, 0)).applyMatrix4(sk.boneInverses[hi]);
   sk.bones[hi].add(anchor);
+  let worn = plain, kind = 0, face = 0;
+  const dress = () => { body.geometry = lookGeometry(worn, kind, face); };
   return {
     anchor,
     set(team) {
-      const name = typeof team === 'number' ? TEAM_IDS[team] : team;
-      if (!TEAMS[name]) { body.geometry = plain; return null; }
-      body.geometry = teamGeometry({ geometry: plain, skeleton: sk, bindMatrix: body.bindMatrix }, name);
-      return name;
+      const name = typeof team === 'number' ? TEAM_IDS[team] : team, on = !!TEAMS[name];
+      worn = on ? teamGeometry({ geometry: plain, skeleton: sk, bindMatrix: body.bindMatrix }, name) : plain;
+      dress();
+      return on ? name : null;
     },
+    // kind: index in KIT.kinds, face: 0 .. FACE_COUNT - 1 (src/soldier_look.js)
+    look(k, f) { if (k !== kind || f !== face) { kind = k; face = f; dress(); } },
   };
 }

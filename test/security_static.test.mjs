@@ -51,7 +51,7 @@ test('Node serves only intended files and retains capacity after a refused admis
   const page = await request('/');
   assert.equal(page.body, 'fixture');
   // no-cache, not no-store: the strong ETag revalidates the 24 MB page instead of downloading it again
-  assert.equal(page.headers['cache-control'], 'no-cache');
+  assert.equal(page.headers['cache-control'], 'no-cache, no-transform'); // no-transform: the proxy must not inject its beacon
   assert.match(page.headers.etag, /^"[0-9a-f]{64}"$/);
   const revalidated = await request('/', 'GET', { 'if-none-match': page.headers.etag });
   assert.equal(revalidated.status, 304);

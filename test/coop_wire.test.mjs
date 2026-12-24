@@ -30,7 +30,7 @@ test('the biggest state still fits the format', () => {
 
 test('anything else is refused', () => {
   const good = encode(state()), bad = (i, v) => { const d = [...good]; d[i] = v; return d; };
-  for (const d of [null, {}, [], good.slice(1), [...good, 0], bad(0, 2), bad(1, 3), bad(1, -1), bad(2, 1000), bad(2, 1.5), bad(3, 9), bad(4, 999), bad(7, 1e9), bad(7, NaN), bad(11, 3), bad(12, 101), bad(31, 9), bad(38, 1), bad(39, '0')]) assert.equal(cleanCoop(d), null, JSON.stringify(d));
+  for (const d of [null, {}, [], good.slice(1), [...good, 0], bad(0, 1), bad(1, 4), bad(1, -1), bad(2, 1000), bad(2, 1.5), bad(3, 9), bad(4, 999), bad(7, 1e9), bad(7, NaN), bad(11, 3), bad(12, 101), bad(31, 9), bad(38, 2), bad(39, '0'), bad(40, 3), bad(41, 1001), bad(42, 9), bad(43, 30001), bad(45, 0.5)]) assert.equal(cleanCoop(d), null, JSON.stringify(d));
   assert.equal(good.length, COOP_WIRE.len);
 });
 

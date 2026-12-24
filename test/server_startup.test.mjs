@@ -187,7 +187,7 @@ describe('server startup', { concurrency: false }, () => {
           assert.deepEqual(first.map((r) => r.headers['content-encoding']), ['br', 'gzip', undefined]);
           for (const res of first) {
             assert.match(res.headers.etag, /^"[0-9a-f]{64}"$/);
-            assert.equal(res.headers['cache-control'], 'no-cache');
+            assert.equal(res.headers['cache-control'], 'no-cache, no-transform');
             assert.equal(res.headers['content-length'], String(res.body.length));
             const ae = res.headers['content-encoding'] || 'identity';
             const cached = await request(p, 'GET', '/', { 'accept-encoding': ae, 'if-none-match': res.headers.etag });

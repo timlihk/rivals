@@ -13,7 +13,7 @@ white-space:nowrap;animation:voFade var(--vo-hold) linear forwards;overflow:hidd
 border-right:3px solid #8cc8ff;opacity:.8;vertical-align:-1px}
 @keyframes voFade{0%,88%{opacity:1}100%{opacity:0}}
 @media (max-width:700px){#voCap{top:18%;font-size:13px}}
-#pause:not(.hidden)~#voCap,#help:not(.hidden)~#voCap{visibility:hidden}`; // a line must not cover Resume / Quit
+#pause:not(.hidden)~#voCap,#help:not(.hidden)~#voCap,#end:not(.hidden)~#voCap{visibility:hidden}`; // a line must not cover Resume / Quit, nor the results
 
 export class Captions {
   constructor(doc = typeof document === 'undefined' ? null : document, cfg = VOICE_CAPTION) {

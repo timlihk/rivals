@@ -101,10 +101,10 @@ export function place(geo, x, y, z, ry = 0, rx = 0, rz = 0) {
 
 // Large detail batches can opt into spatial grouping. Each piece belongs to
 // exactly one group, whose merged bounds drive normal camera and shadow culling.
-function nearbyPieces(pieces, cell) {
+function nearbyPieces(pieces, cell, minTris = 10000) {
   let triangles = 0;
   for (const g of pieces) triangles += (g.index?.count || g.attributes.position.count) / 3;
-  if (triangles < 10000) return [pieces];
+  if (triangles < minTris) return [pieces];
   const bins = new Map();
   for (const g of pieces) {
     if (!g.boundingBox) g.computeBoundingBox();
@@ -159,9 +159,7 @@ export class WorldBuilder {
   }
   build() {
     for (const [mat, pieces] of this.batches) {
-      const groups = this.batchCell && !mat.userData.dxTwin && pieces.length > 32
-        ? nearbyPieces(pieces, this.batchCell) : [pieces];
-      for (const geos of groups) this._mergePieces(mat, geos);
+      for (const geos of this._groups(mat, pieces)) this._mergePieces(mat, geos);
     }
     this.batches.clear();
     return this.group;
@@ -173,9 +171,7 @@ export class WorldBuilder {
     let sliceStart = performance.now();
     for (let i = 0; i < entries.length; i++) {
       const [mat, pieces] = entries[i];
-      const groups = this.batchCell && !mat.userData.dxTwin && pieces.length > 32
-        ? nearbyPieces(pieces, this.batchCell) : [pieces];
-      for (const geos of groups) this._mergePieces(mat, geos);
+      for (const geos of this._groups(mat, pieces)) this._mergePieces(mat, geos);
       onProgress?.((i + 1) / total);
       if (i + 1 < entries.length && performance.now() - sliceStart >= sliceMs) {
         await yieldFrame();
@@ -186,6 +182,13 @@ export class WorldBuilder {
     // Vehicles and other systems hook build() to finish the world (vehicle records, damage states). The
     // batches are merged already, so this runs those hooks without merging anything again.
     return this.build();
+  }
+  // The pieces of one material as the groups that become one mesh each: all of them, or by square of the map for
+  // a material that asks for it (userData.cell m: small scattered models, src/scene_props.js) and for the large
+  // detail batches of a builder with batchCell.
+  _groups(mat, pieces) {
+    if (mat.userData.cell > 0) return nearbyPieces(pieces, mat.userData.cell, 0);
+    return this.batchCell && !mat.userData.dxTwin && pieces.length > 32 ? nearbyPieces(pieces, this.batchCell) : [pieces];
   }
   _mergePieces(mat, geos) {
     // keep indices when every piece has them (models, boxes, lathes), else de-index the batch

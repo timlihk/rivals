@@ -9,7 +9,7 @@ import { findWalls, findBlocks, planHole, wallBoxes, blockLayout, sides, holeRec
 const box = (minX, minY, minZ, maxX, maxY, maxZ, o = {}) => ({ minX, minY, minZ, maxX, maxY, maxZ, bulletPass: false, surface: 'concrete', ...o });
 const BOUNDS = { minX: -30, maxX: 30, minZ: -30, maxZ: 30 };
 // ground; a 10 m plaster wall thin in x; a wall against a solid mass; a metal wall; a boundary wall; a parapet;
-// a free-standing block; a block carrying a crate
+// a free-standing block; a block carrying a crate; a row of three low barriers; a low one against a tall mass
 const world = () => [
   box(-40, -1, -40, 40, 0, 40),
   box(-0.15, 0, -5, 0.15, 3, 5, { impactFinish: 'plaster' }),          // 1 breachable
@@ -19,6 +19,8 @@ const world = () => [
   box(-8, 0, -12, -2, 1.1, -11.7, { impactFinish: 'brick' }),           // 6 parapet
   box(18, 0, 12, 22, 2.6, 15),                                          // 7 block
   box(18, 0, 20, 22, 2.6, 23), box(19, 2.6, 21, 20, 3.4, 22),           // 8 block with 9 a crate on it
+  box(-20, 0, -20, -18.4, 0.8, -19.2), box(-18.4, 0, -20, -16.8, 0.8, -19.2), box(-16.8, 0, -20, -15.2, 0.8, -19.2), // 10-12 barriers
+  box(-20, 0, 0, -18, 1, 1), box(-18, 0, 0, -14, 3, 4, { surface: 'metal' }), // 13 a low block against 14 a container
 ];
 
 test('findWalls keeps thin masonry with open ground on both sides', () => {
@@ -67,8 +69,16 @@ test('wallBoxes: the colliders of a wall with holes fill exactly what is left an
 
 test('findBlocks takes free-standing blocks with nothing on them', () => {
   const s = world(), ph = new Physics(s), blocks = findBlocks(s, ph, null, BOUNDS);
-  assert.deepEqual(blocks.map((b) => b.id), [7]);
+  // (9 stands on a block, not on a floor; 13 leans on something tall)
+  assert.deepEqual(blocks.map((b) => b.id), [7, 10, 11, 12]);
   assert.equal(blocks[0].margin, 2, 'nothing within 2 m: the widest margin');
+  assert.ok(blocks.slice(1).every((b) => b.margin === S.block.lowMargin[0]), 'a barrier in a row takes none of its neighbours\' surface');
+  // a low block breaks down like a tall one: its colliders stay inside it and end as rubble to step over
+  for (const b of blocks.slice(1)) for (const stage of [1, 2]) {
+    const lay = blockLayout(b, stage), c = b.c;
+    for (const q of lay.boxes) assert.ok(q.minX >= c.minX - 1e-9 && q.maxX <= c.maxX + 1e-9 && q.minZ >= c.minZ - 1e-9 && q.maxZ <= c.maxZ + 1e-9 && q.maxX > q.minX && q.maxZ > q.minZ && q.maxY <= c.maxY + 1e-9);
+    if (stage === 2) assert.ok(lay.top <= 0.42 + 1e-9);
+  }
 });
 
 test('blockLayout: stubs stay inside the block, stage 2 is low with ways in, and it never changes', () => {

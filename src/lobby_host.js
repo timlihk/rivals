@@ -240,7 +240,9 @@ export class TeamHostPart {
         this._teamGate = gate;
         this._teamGatePeers = peers;
         if (peers.length) {
-          this.net.send({ t: 'prep', id: prepId, mode: practice ? 'tdm' : L.mode, map: L.map, wx: w.wx, ws: w.ws, n: poolCount, ...wireRules(L.rules) }, peers);
+          // sp: the specials switch, which the 'start' carries in its rules. A guest prepares from this message and
+          // again from the 'start'; with the same answer to "specials?" the second one finds everything done.
+          this.net.send({ t: 'prep', id: prepId, mode: practice ? 'tdm' : L.mode, map: L.map, wx: w.wx, ws: w.ws, n: poolCount, sp: L.rules?.specials ? 1 : 0, ...wireRules(L.rules) }, peers);
           this.net.flush();
         }
         try {

@@ -35,13 +35,14 @@ test('a match always gives stars for playing; a loss with nothing else gives exa
   assert.deepEqual(g, { parts: [{ id: 'play', n: S.play }], total: S.play });
 });
 
-test('stars: every line is capped, the goal adds its bonus, a co-op run has no win line', () => {
+test('stars: every line is capped, the goal adds its bonus, a co-op run has a win line only for a won mission', () => {
   const g = starsFor(run({ won: true, kills: 500, heads: 500, assists: 500, medals: Object.fromEntries(MEDAL_IDS.map((id) => [id, 2])), goal: { id: 'kills', done: true } }));
   const by = Object.fromEntries(g.parts.map((p) => [p.id, p.n]));
   assert.equal(by.kills, S.killCap); assert.equal(by.heads, S.headCap); assert.equal(by.assists, S.assistCap); assert.equal(by.medals, S.medalCap);
   assert.equal(by.win, S.win); assert.equal(by.goal, S.goal);
   assert.ok(g.total <= S.matchCap);
-  const c = starsFor(run({ mode: 'coop', won: true, cleared: 4, revives: 1, bosses: 1 }));
+  const c = starsFor(run({ mode: 'coop', won: false, cleared: 4, revives: 1, bosses: 1 }));
+  assert.deepEqual(starsFor(run({ mode: 'coop', won: true, cleared: 10 })).parts.map((p) => p.id), ['play', 'win', 'waves']);
   assert.deepEqual(c.parts.map((p) => p.id), ['play', 'waves', 'revives', 'bosses']);
   assert.equal(c.total, S.play + 4 * S.wave + S.revive + S.boss);
   assert.equal(starsFor(run({ mode: 'tdm', cleared: 9, revives: 9, bosses: 9 })).total, S.play, 'wave lines only in co-op');

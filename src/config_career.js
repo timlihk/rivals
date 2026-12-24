@@ -8,7 +8,7 @@ export const CAREER = Object.freeze({
   // ---- stars for one match (whole numbers; `cap` is the most that line can give) ----
   stars: Object.freeze({
     play: 10,                  // for finishing a match, whatever the result
-    win: 10,                   // for winning it (a co-op run has no winner: see `wave`)
+    win: 10,                   // for winning it (Survive together: for the whole mission, see also `wave`)
     kill: 2, killCap: 40,      // per enemy beaten
     head: 1, headCap: 10,      // per head shot
     assist: 1, assistCap: 10,  // per assist
@@ -39,14 +39,14 @@ export const CAREER = Object.freeze({
     heads: Object.freeze({ duel: 2, tdm: 3, hold: 3, ctf: 3, coop: 4 }),
     streak: 3,                 // enemies in a row without falling
     accuracy: 30, accuracyShots: 10, // % of shots that hit, counted from this many shots
-    waveMin: 3, waveMax: 30,   // co-op "reach wave N": N = the best wave so far + 1, inside these
+    waveMin: 3, waveMax: 10,   // co-op "reach wave N": N = the best wave so far + 1, inside these (the mission has 10: COOP.last)
     bossFrom: 4,               // co-op "beat the leader" is offered once wave 4 has been reached
     showS: 9,                  // s the goal stays on screen at the start of a match
     noteS: 3,                  // s it comes back when its count moves
     doneS: 5,                  // s it stays when it is reached
   }),
   // ---- sticker thresholds ----
-  sticker: Object.freeze({ waves: Object.freeze([3, 5, 8, 12]), heads: 5, assists: 3, matches: 25, medalKinds: 8, starsBig: 1000 }),
+  sticker: Object.freeze({ waves: Object.freeze([3, 5, 8]) /* the fourth, 'wave12', became 'mission' when a run got an end */, heads: 5, assists: 3, matches: 25, medalKinds: 8, starsBig: 1000 }),
 });
 
 // every map and mode a sticker counts (ids as the game uses them)

@@ -226,8 +226,10 @@ async function sendRepresentation(req, res, infoBody) {
       }
       const headers = { 'content-type': page ? 'text/html; charset=utf-8' : 'application/json',
         // no-cache, as the edge worker does: the strong ETag above lets a returning player revalidate the
-        // page instead of downloading the whole 24 MB again; no-store would forbid even that.
-        'cache-control': page ? 'no-cache' : 'no-store', vary: 'Accept-Encoding', etag: rep.etag, 'content-length': rep.size };
+        // page instead of downloading the whole 24 MB again; no-store would forbid even that. no-transform: a
+        // proxy in front must not rewrite the page (some append an analytics script, which
+        // the policy above refuses with a console error on every visit).
+        'cache-control': page ? 'no-cache, no-transform' : 'no-store', vary: 'Accept-Encoding', etag: rep.etag, 'content-length': rep.size };
       if (name !== 'identity') headers['content-encoding'] = name;
       const tags = (req.headers['if-none-match'] || '').split(',').map(t => t.trim().replace(/^W\//, ''));
       const unchanged = tags.includes(rep.etag) || tags.includes('*');

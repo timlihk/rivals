@@ -33,3 +33,32 @@ test('four players meet more enemies than one', () => {
   const size = (humans) => playCoop('town', { seed: 5, humans, god: true, seconds: 400, onTick: ({ g, D }) => { if (D.st.wave > 3) g.tdm.over = { win: 0 }; } }).waves.slice(0, 3).reduce((a, w) => a + w.size, 0);
   assert.ok(size(4) > size(1));
 });
+
+test('a mission can be played to its end: the last wave, the win, then the run is over', () => {
+  for (const key of ['pier', 'town']) {
+    const r = playCoop(key, { seed: 41, skill: 'hard', god: true, seconds: 2400 });
+    assert.ok(r.over, `${key}: not over after ${r.seconds} s, wave ${r.wave}, ${r.left} left`);
+    assert.equal(r.wave, COOP.last);
+    assert.deepEqual(r.log.filter((e) => e.ev === 'won').map((e) => e.n), [COOP.last]);
+    assert.equal(r.log.at(-1).ev, 'over');
+    assert.deepEqual(r.waves.map((w) => w.n), Array.from({ length: COOP.last }, (_, i) => i + 1));
+    assert.ok(r.log.filter((e) => e.ev === 'wave' && e.beacon).length >= 1, 'a beacon found its place');
+    assert.ok(r.log.filter((e) => e.ev === 'backup' && e.n === COOP.last).length <= COOP.finale.backupAt.length);
+  }
+});
+
+test('a charged beacon ends its wave at once', () => {
+  let hit = 0;
+  const r = playCoop('pier', { seed: 9, god: true, seconds: 600, onTick: ({ g, D }) => {
+    const b = D.st.beacon;
+    if (b && !b.done && g.player.alive) { g.player.body.x = b.x; g.player.body.y = b.y; g.player.body.z = b.z; g.player.body.vx = g.player.body.vz = 0; hit = 1; } // the player stands in the ring
+    if (b && !b.done) for (const c of g.roster.list) if (c.team === 1) c.ent.protectedUntil = g.time + 1; // and nobody shoots the wave away first
+    if (D.st.wave > COOP.beacon.waves[0]) g.tdm.over = { win: 0 };
+  } });
+  assert.equal(hit, 1);
+  const ev = r.log.find((e) => e.ev === 'beacon'), w = r.waves.find((x) => x.n === COOP.beacon.waves[0]);
+  assert.ok(ev, JSON.stringify(r.log));
+  assert.ok(w.secs >= COOP.beacon.need / COOP.beacon.rate - 1 && w.secs <= COOP.beacon.need + 3, `the beacon wave took ${w.secs} s`);
+  assert.equal(r.maxAlive > 0 && r.log.filter((e) => e.ev === 'beacon').length, 1);
+  assert.ok(r.log.some((e) => e.ev === 'clear' && e.n === COOP.beacon.waves[0]));
+});

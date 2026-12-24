@@ -91,7 +91,7 @@ async function page(request, env, url) {
   if (!(headers.get('vary') || '').split(',').some(v => ['accept-encoding', '*'].includes(v.trim().toLowerCase()))) {
     headers.append('vary', 'Accept-Encoding');
   }
-  headers.set('cache-control', 'no-cache');
+  headers.set('cache-control', 'no-cache'); // no no-transform here: it stops the edge compressing the page
   if (res.status === 200) headers.set('content-type', 'text/html; charset=utf-8');
   return new Response(res.body, { status: res.status, headers });
 }

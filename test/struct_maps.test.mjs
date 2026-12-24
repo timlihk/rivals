@@ -8,6 +8,7 @@ import { Structures } from '../src/struct.js';
 import { NavPatcher } from '../src/destruct_nav.js';
 import { findWalls, findBlocks } from '../src/struct_plan.js';
 import { STRUCT as S } from '../src/config_struct.js';
+import { buildFootprint } from '../src/hud_minimap_draw.js';
 
 const { MAP_ORDER, build } = await loadMaps();
 const walk = (path) => (path ? path.slice(1).reduce((d, q, i) => d + Math.hypot(q.x - path[i].x, q.z - path[i].z), 0) : Infinity);
@@ -72,5 +73,39 @@ for (const key of ['town', 'school', 'peak']) {
     assert.ok(ph.solids.length === asBuilt.length && ph.solids.every((s, i) => s === asBuilt[i]));
     assert.equal(w.nav.count, nodes);
     assert.equal(st.holes, 0);
+  });
+}
+
+// The minimap's plan is drawn from the colliders (src/hud_minimap.js onSolids after a change): a walk-through
+// breach opens the wall's line where the plan's grid can show it, a block in rubble leaves the plan.
+for (const key of ['town', 'school']) {
+  test(`${key}: the minimap plan follows a breach and a collapse`, () => {
+    const { w, st } = setup(key), ph = w.physics;
+    const drawn = (x, z) => buildFootprint(ph.solids, w.map.bounds, st.gaps()).rects.some((r) => x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d);
+    let walls = 0, opened = 0, tried = 0; const why = [];
+    for (const wall of st.walls) {
+      if (wall.H < 2.3 || walls >= 4) continue;
+      tried++;
+      const c = wall.c, u = wall.L / 2, y = c.minY + 1.1;
+      if (!st.openAt(wall, u, y)) continue;
+      const at = (d) => (wall.ax === 0 ? [(c.minX + c.maxX) / 2, wall.lo + u + d] : [wall.lo + u + d, (c.minZ + c.maxZ) / 2]);
+      if (!drawn(...at(0))) { why.push('not drawn'); continue; }
+      const [px, pz] = wall.ax === 0 ? [c.maxX + 0.15, wall.lo + u] : [wall.lo + u, c.maxZ + 0.15];
+      st.burst({ x: px, y, z: pz }, { weapon: 'bazooka' }); st.flush();
+      if (!wall.holes.length || wall.holes[0].rect[2] > 0) { why.push(wall.holes.length ? 'window' : 'shut: ' + st.stats.why); continue; }
+      walls++;
+      assert.ok(wall.boxes.some((b) => b.overhead) || wall.H * 100 - wall.holes[0].rect[3] < 5, 'what is left over the breach is marked overhead');
+      assert.ok(!drawn(...at(0)), `${key} wall ${wall.id}: the plan is open at the breach`);
+      opened++;
+    }
+    assert.ok(walls >= 2 && opened === walls, `${key}: ${opened} of ${walls} breaches show on the plan (${tried} tried: ${why.join(', ')})`);
+    const b = st.blocks.find((q) => q.H > 1.4 && Math.min(q.c.maxX - q.c.minX, q.c.maxZ - q.c.minZ) > 2);
+    assert.ok(b, 'a tall block');
+    const c = b.c, mid = [(c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2];
+    assert.ok(drawn(...mid), 'the block is on the plan');
+    const hit = { x: c.minX - 0.2, y: c.minY + 1, z: mid[1] };
+    st.burst(hit, { weapon: 'bazooka' }); st.flush(); st.burst(hit, { weapon: 'bazooka' }); st.flush();
+    assert.equal(b.stage, 2);
+    assert.ok(!drawn(...mid), 'rubble is not on the plan');
   });
 }

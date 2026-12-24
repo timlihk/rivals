@@ -27,7 +27,7 @@ test('team callout captions stay under the pause card and the help screen', asyn
   const doc = fakeDoc(), cap = new Captions(doc, { holdSecs: 3, maxLines: 2 });
   cap.show('ACE', 'Enemy ahead', true, 0);
   const css = doc.made.find((e) => e.tag === 'style').textContent.replace(/\s+/g, '');
-  for (const id of ['pause', 'help']) assert.ok(css.includes(`#${id}:not(.hidden)~#voCap`), `captions are hidden while #${id} is open`);
+  for (const id of ['pause', 'help', 'end']) assert.ok(css.includes(`#${id}:not(.hidden)~#voCap`), `captions are hidden while #${id} is open`);
   assert.match(css, /#pause:not\(\.hidden\)~#voCap[^{]*\{[^}]*visibility:hidden/);
 });
 

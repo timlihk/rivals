@@ -162,7 +162,7 @@ export function installShadowCull(scene) {
     },
     invalidate() { dirty = true; propCull.invalidate(); },
     // small static world props past maxDist m are not drawn (0 shows them all); see render_propcull.js
-    props(camera, maxDist, worldRoot) { propCull.update(camera, maxDist, worldRoot); },
+    props(camera, maxDist, worldRoot, sceneDist = 0) { propCull.update(camera, maxDist, worldRoot, sceneDist); },
     get chunks() { return recs.reduce((n, r) => n + r.chunks.length, 0); },
   };
 }

@@ -13,6 +13,7 @@ import { requireModelMaterials } from './soldier_materials.js';
 import { BODY, HANDLING, HIT_REACT, MODEL_YAW, SOLDIER, SOLDIER_LOD } from './soldier_config.js';
 import { cloneGuns, gunLod, ensureWorldGun } from './soldier_guns.js';
 import { teamControl, TEAM_IDS } from './soldier_team.js';
+import { FACE_COUNT, faceOf, kindIndex } from './soldier_look.js';
 import { TRAVERSE } from './soldier_config.js';
 import { foldTorso, leanSpine, traverseWeights } from './soldier_traverse.js';
 import { Rig } from './soldier_rig.js';
@@ -33,6 +34,7 @@ const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const _cp = new THREE.Vector3(), _sp = new THREE.Vector3();
 const _mod = { leanP: 0, leanR: 0, twist: 0, breath: 0, low: 0 };
 const _swing = { twist: 0, bob: 0, gun: 0 };
+let built = 0; // soldiers made so far: each starts as a different man until a match gives him an id
 
 // Distance from the last (perspective) camera that drew the body, for LOD. Shadow cameras are skipped.
 // onBeforeRender does not run for a frustum-culled mesh, so a frame with drawn still 0 is off-screen.
@@ -73,6 +75,7 @@ export function buildSoldier(M, opts = {}) {
   const parts = [];
   const st = { gun: 'ar', yaw: 0, aimPitch: 0, crouch: 0, air: 0, ready: false, rig: null, loco: null, corpse: null,
     camDist: 0.1, seen: 0, drawn: 0, react: new HitReact(), flashT: 0, body: null, baseMat: null, slide: 0, team: opts.team ?? -1, teamCtl: null,
+    kind: 0, face: (built++ * 7) % FACE_COUNT,
     peekBase: new THREE.Vector3(), wasPeeking: false, legs: null, motion: new BodyMotion(), handling: new Handling() };
 
   const api = {
@@ -213,6 +216,16 @@ export function buildSoldier(M, opts = {}) {
       api.team = st.teamCtl ? st.teamCtl.set(team) : (typeof team === 'number' ? TEAM_IDS[team] || null : team || null);
       return api.team;
     },
+    // kind: an enemy kind of KIT.kinds (kit colours) or null for the ordinary soldier. Safe before the asset is ready.
+    setKind(kind) {
+      const k = kindIndex(kind);
+      if (k !== st.kind) { st.kind = k; if (st.teamCtl) st.teamCtl.look(st.kind, st.face); }
+    },
+    // the man himself (skin tone, how faded his cloth is), from a combatant id: the same on every page
+    setFace(id) {
+      st.face = faceOf(id);
+      if (st.teamCtl) st.teamCtl.look(st.kind, st.face);
+    },
   };
 
   withSoldierAsset(({ scene, clips }) => {
@@ -221,7 +234,7 @@ export function buildSoldier(M, opts = {}) {
     holder.add(scene);
     root.add(holder);
     st.teamCtl = teamControl(scene);
-    if (st.teamCtl) { api.tagAnchor = st.teamCtl.anchor; api.team = st.teamCtl.set(st.team); }
+    if (st.teamCtl) { api.tagAnchor = st.teamCtl.anchor; st.teamCtl.look(st.kind, st.face); api.team = st.teamCtl.set(st.team); }
     scene.traverse((o) => { if (o.isSkinnedMesh) { trackDistance(o, st, root); st.body = o; st.baseMat = baseMaterial(o.material); o.customDepthMaterial ||= skinnedDepthMaterial(); } });
     const rig = new Rig(scene, root);
     for (const p of rig.hits) parts.push(p);

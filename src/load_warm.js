@@ -88,14 +88,16 @@ export function compileChunks(scene, mats = 8) {
 // program links a few milliseconds at a time on timers (as the loading screen's awaits let the timers run),
 // then resolves when KHR_parallel_shader_compile reports every program ready. Resolves true when every
 // chunk was issued and linked before deadlineMs, false otherwise (the caller's warmFrame compiles again).
-export function prewarmChunks(renderer, scene, camera, target, { sliceMs = 8, mats = 8, deadlineMs = 5000 } = {}) {
+// onProgress(0..1): half for the chunks issued, half for the chunks whose programs have linked.
+export function prewarmChunks(renderer, scene, camera, target, { sliceMs = 8, mats = 8, deadlineMs = 5000, onProgress = null } = {}) {
   if (!renderer || !scene || !camera) return Promise.resolve(false);
   if (typeof renderer.compileAsync !== 'function') return compileAsyncCapped(renderer, scene, camera, target, deadlineMs);
   let chunks;
   try { chunks = compileChunks(scene, mats); } catch { return compileAsyncCapped(renderer, scene, camera, target, deadlineMs); }
   const prev = renderer.getRenderTarget();
   const waiters = [];
-  let at = 0, timer = null, cap = null, settled = false;
+  let at = 0, linked = 0, timer = null, cap = null, settled = false;
+  const tell = () => { if (onProgress && !settled) { try { onProgress((at + linked) / (2 * chunks.length)); } catch { /* listener guard */ } } };
   return new Promise((resolve) => {
     const stopAt = performance.now() + deadlineMs;
     const finish = (ok) => {
@@ -116,8 +118,8 @@ export function prewarmChunks(renderer, scene, camera, target, { sliceMs = 8, ma
           const w = renderer.compileAsync(chunks[at++], camera, scene);
           if (w && typeof w.then === 'function') {
             waiters.push(w);
-            w.catch(() => { /* reported by Promise.allSettled below, or ignored after the cap */ });
-          }
+            w.then(() => { linked++; tell(); }, () => { /* reported by Promise.allSettled below, or ignored after the cap */ });
+          } else linked++;
         } while (at < chunks.length && performance.now() - t0 < sliceMs);
         renderer.setRenderTarget(prev);
         return true;
@@ -127,6 +129,7 @@ export function prewarmChunks(renderer, scene, camera, target, { sliceMs = 8, ma
       timer = null;
       if (performance.now() >= stopAt) { finish(false); return; }
       if (!issue()) return;
+      tell();
       if (at < chunks.length) timer = setTimeout(step, 0);
       else {
         try { renderer.getContext()?.flush?.(); } catch { /* mock */ }

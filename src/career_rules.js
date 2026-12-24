@@ -35,6 +35,7 @@ export const STICKERS = Object.freeze([
   { id: 'comeback', has: (c, r) => any(r, 'COMEBACK') },
   { id: 'saviour', has: (c, r) => any(r, 'SAVIOUR') },
   ...K.waves.map((n) => ({ id: 'wave' + n, has: (c) => c.bestWave >= n })),
+  { id: 'mission', has: (c, r) => r.mode === 'coop' && r.won },
   { id: 'lifesaver', has: (c) => c.totals.revives >= 1 },
   { id: 'boss', has: (c) => c.totals.bosses >= 1 },
   { id: 'allModes', has: (c) => CAREER_MODES.every((m) => c.modes[m]) },
@@ -76,7 +77,7 @@ export function starsFor(raw) {
   const r = cleanRun(raw), line = (id, n) => ({ id, n: Math.max(0, Math.round(n)) });
   const all = [
     line('play', S.play),
-    line('win', r.won && r.mode !== 'coop' ? S.win : 0),
+    line('win', r.won ? S.win : 0), // Survive together: the mission was won (src/matchend_part.js)
     line('kills', Math.min(S.killCap, r.kills * S.kill)),
     line('heads', Math.min(S.headCap, r.heads * S.head)),
     line('assists', Math.min(S.assistCap, r.assists * S.assist)),
@@ -108,7 +109,7 @@ export function applyMatch(career0, raw) {
     goals: int(c0.totals.goals + (r.goal.done ? 1 : 0)),
   };
   const base = {
-    ...c0, stars: int(c0.stars + gained.total, CAREER.starsMax), matches: int(c0.matches + 1), wins: int(c0.wins + (r.won && r.mode !== 'coop' ? 1 : 0)),
+    ...c0, stars: int(c0.stars + gained.total, CAREER.starsMax), matches: int(c0.matches + 1), wins: int(c0.wins + (r.won ? 1 : 0)),
     bestWave: r.mode === 'coop' ? Math.max(c0.bestWave, r.wave) : c0.bestWave, totals,
     maps: r.map ? { ...c0.maps, [r.map]: 1 } : c0.maps, modes: { ...c0.modes, [r.mode]: 1 },
     medals: { ...c0.medals, ...Object.fromEntries(Object.keys(r.medals).map((id) => [id, 1])) },

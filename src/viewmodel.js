@@ -11,7 +11,7 @@ import { gunMeshes } from './viewmodel_grip_fit.js';
 import { fitPlanSteps } from './vm_fit_plan.js';
 import { startFitJob, fitJobSteps } from './vm_fit_job.js';
 import { GEO_WORKER } from './config_prep.js';
-import { applyGrips } from './viewmodel_grips.js';
+import { applyGrips, SERVICE_TWEAK } from './viewmodel_grips.js';
 import { blendFit, emptyFit } from './viewmodel_hand_pose.js';
 import { animateSpecial } from './viewmodel_special.js';
 import { FpBody } from './viewmodel_body.js';
@@ -19,8 +19,9 @@ import { swingSling } from './viewmodel_sling.js';
 import { holderStepY } from './viewmodel_step.js';
 import { stepLookSway, createShoulderFollow, stepShoulderFollow } from './viewmodel_feel.js';
 import { createReloadVis, stepReloadVisual } from './viewmodel_reload.js';
-import { FP_RELOAD, FP_SLIDE, FP_SIGHT_AXIS, FP_BREATH, FP_SEAT } from './viewmodel_config.js';
-import { carryHip, seatRest, seatTweak } from './viewmodel_seat.js';
+import { FP_LOAD, FP_RELOAD, FP_RELOAD_POSE, FP_SLIDE, FP_SPRINT, FP_SIGHT_AXIS, FP_BREATH, FP_SEAT } from './viewmodel_config.js';
+import { keepLoader, magPath, mountLoader, stepLoader } from './viewmodel_load.js';
+import { carried, carryHands, carryHip, carryRot, seatRest, seatTweak } from './viewmodel_seat.js';
 import { stepFragHand } from './viewmodel_frag.js';
 import { isReducedMotion } from './player_exertion.js';
 import { motionBobMul, motionSwayMul } from './access_motion.js';
@@ -41,7 +42,7 @@ export { startWarm } from './viewmodel_warm.js';
 const _eye = new THREE.Vector3();
 
 const smooth = (t) => t * t * (3 - 2 * t);
-const RELOAD_POSE = [-0.08, 0.035, -0.08, 0.5, 0.18]; // dx, dy, dz, roll, pitch at the middle of a reload
+const _mp = [0, 0, 0];
 const seg = (a, b, x) => smooth(clamp((x - a) / (b - a), 0, 1));
 const _hp = new THREE.Vector3(), _ep = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
@@ -75,7 +76,7 @@ function fitPlan(w, parts) {
   for (const s of ['r', 'l']) {
     const a = w.arms && w.arms[s];
     if (!a) continue;
-    const f = w.follow && w.follow[s], part = a.follow && f ? parts[f.part] : null;
+    const f = w.follow && w.follow[s], part = a.follow && f ? parts[f.part] || w.parts[f.part] : null;
     let follow = null;
     if (part) {
       const l = a.follow.local;
@@ -104,6 +105,7 @@ function applyFits(w, got) {
 // Re-read the moving parts' rest poses and seat the hands (fits: from fitSteps, made here at once, or LATER;
 // prio: the background order of a LATER fit, GEO_WORKER.prio).
 function rebase(w, fits, prio = GEO_WORKER.prio.later) {
+  keepLoader(w);
   w.baseMag = w.parts.mag ? w.parts.mag.position.clone() : null;
   w.baseMagRot = w.parts.mag ? w.parts.mag.rotation.x : 0;
   w.baseBolt = w.parts.bolt ? w.parts.bolt.position.clone() : null;
@@ -126,7 +128,12 @@ function rebase(w, fits, prio = GEO_WORKER.prio.later) {
 function mountView(w, M, root, fits, prio) {
   const holder = new THREE.Group();
   holder.add(w.group);
+  w.longGun = carried(w);
+  if (w.serviceId && SERVICE_TWEAK[w.serviceId]) w.tweak = SERVICE_TWEAK[w.serviceId];
+  w.hands = carryHands(w);
   w.hip = carryHip(w);
+  w.hipRot = carryRot(w);
+  mountLoader(w, M);
   w.arms = { r: attachArm(w, M, 'r'), l: attachArm(w, M, 'l') };
   shadowFlags(w.group);
   holder.visible = false;
@@ -229,10 +236,10 @@ export function animateParts(ars, dt, st) {
     const vis = map[ars.current] || (map[ars.current] = createReloadVis());
     stepReloadVisual(vis, st, dt);
     magK = vis.handK;
-    const md = m.magDrop || [0, -0.3, 0.05];
-    const off = vis.off * FP_RELOAD.magHold; // the fresh mag is brought up in the hand just under the magwell, in view
-    m.parts.mag.position.set(m.baseMag.x + md[0] * off, m.baseMag.y + md[1] * off, m.baseMag.z + md[2] * off);
-    m.parts.mag.rotation.x = m.baseMagRot - 0.5 * off;
+    // the magazine goes with the hand: clear of the well, then down to the belt and out of the picture
+    const at = magPath(m.magDrop || [0, -0.3, 0.05], vis.off, _mp);
+    m.parts.mag.position.set(m.baseMag.x + at[0], m.baseMag.y + at[1], m.baseMag.z + at[2]);
+    m.parts.mag.rotation.x = m.baseMagRot - 0.5 * Math.min(1, vis.off / FP_RELOAD.clearAt) * FP_RELOAD.clear;
     m.parts.mag.visible = vis.visible;
   }
   if (m.parts.carrier) {
@@ -267,7 +274,10 @@ export function animateParts(ars, dt, st) {
   if (m.serviceId) animateServiceCharge(m, st);
   animateSpecial(ars, dt, st, m);
   const A = m.arms;
-  if (A.l) { if (m.parts.pump) shiftArm(A.l, m.pumpTravel * pumpOff); else followArm(A.l, magK); }
+  // a gun loaded shell by shell: the support hand leaves the fore-end for the loading port while the gun is held there
+  const loadK = m.loader ? smooth(clamp(ars.loadHold || 0, 0, 1)) : 0;
+  if (m.loader) stepLoader(m, st.reloading && st.reloadDur > 0 ? st.reloadT / st.reloadDur : 0, st.reloading);
+  if (A.l) { if (m.parts.pump && loadK <= 0.001) shiftArm(A.l, m.pumpTravel * pumpOff); else followArm(A.l, m.loader ? loadK : magK); }
   if (A.r) followArm(A.r, boltK);
   // The actual accepted shot starts the index curl, including the energy weapons.
   const age = ars.game.time - Math.max(ars.lastShot?.[ars.current] ?? -Infinity, m.devicePressAt ?? -Infinity);
@@ -327,7 +337,10 @@ export function poseHolder(ars, dt, input, player) {
   if (m.hipRot) { rx = m.hipRot[0] * (1 - a); ry = m.hipRot[1] * (1 - a); rz = m.hipRot[2] * (1 - a); }
   // sprint: muzzle down and across the body, pulled in so the gun stays clear of the camera
   const s = player.sprintT * (1 - a);
-  if (!d.melee) { px -= 0.02 * s; py -= 0.02 * s; pz += 0.02 * s; ry += 0.36 * s; rx -= 0.16 * s; rz += 0.32 * s; }
+  if (!d.melee) {
+    const S = m.longGun ? FP_SPRINT : FP_SPRINT.other;
+    px += S.pos[0] * s; py += S.pos[1] * s; pz += S.pos[2] * s; rx += S.rot[0] * s; ry += S.rot[1] * s; rz += S.rot[2] * s;
+  }
   else { py -= 0.05 * s; rx -= 0.3 * s; }
   // slide: the gun drops a little, cants and rides back toward the body (less when aiming)
   const sl = (player.slide || 0) * (1 - a * FP_SLIDE.adsKeep);
@@ -376,8 +389,9 @@ export function poseHolder(ars, dt, input, player) {
   if (st.reloading || ars.loadHold > 0.002) {
     const f = st.reloading ? st.reloadT / st.reloadDur : 0;
     const dip = d.shellReload ? (0.75 + 0.25 * Math.sin(f * Math.PI)) * ars.loadHold : Math.sin(Math.min(1, f) * Math.PI);
-    const rp = m.reloadPose || RELOAD_POSE;
-    ry += (m.reloadYaw || 0) * dip;
+    const own = m.loader ? FP_LOAD.gun : m.reloadPose ? null : FP_RELOAD_POSE;
+    const rp = own ? own.pose : m.reloadPose;
+    ry += (own ? own.yaw : m.reloadYaw || 0) * dip;
     px += rp[0] * dip; py += rp[1] * dip; pz += rp[2] * dip; rz += rp[3] * dip * FP_RELOAD.tilt; rx += rp[4] * dip * FP_RELOAD.tilt; py += FP_RELOAD.lift * dip; pz += FP_RELOAD.pull * dip; rx += FP_RELOAD.pitch * dip;
     if (d.shellReload) py += Math.sin(f * Math.PI) * 0.01 * ars.loadHold;
   }

@@ -1,5 +1,6 @@
 // Duel mode: rounds (spawns, mirrored for the guest online), round end, match end and the round timer.
 // Mixed into Game (main.js), so game.nextRound() / endRound() / matchEnd() keep working.
+import { roundHold } from './round_hold.js';
 import { DIFFICULTY, RULES, WEAPONS, randInt } from './config.js';
 import { spawnCentre, spawnYaw } from './spawn_facing.js';
 import { t, hasText } from './menu_text.js';
@@ -169,7 +170,7 @@ export class DuelPart {
   _roundClock(sdt) {
     if (this.mode === 'tdm') return; // team play: mode_tdm.js
     const p = this.player;
-    this.roundTime -= sdt;
+    if (!roundHold(this, sdt)) this.roundTime -= sdt; // a drone in the air: the clock waits (src/round_hold.js)
     this._meTickAlive?.(sdt);
     if (this.state === 'live' && this.roundTime <= 0 && !(this.mp && this.mp.role !== 'host')) {
       // online the guest's health arrives as the shown whole number (net_states.js displayHp): compare the host's

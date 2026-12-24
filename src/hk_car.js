@@ -61,7 +61,7 @@ export function centralCar(b, M, x, z, ry, rgb, o = {}) {
   }
   const h = hash01(x, z, 4.2), kind = o.taxi ? 'sedan' : KERB_TYPES[Math.floor(hash01(z, x, 1.7) * KERB_TYPES.length)];
   const vr = { ...CLEAN, dirt: 0.1 + 0.12 * h, dust: 0.03, spray: 0.25, age: 0.06, lit: 0, plate: Math.floor(h * 8) };
-  placeVehicleSmart(b, M, CAR_TYPES[kind], x, z, ry, body, vr, { lite: sceneLevel() === 0, ...(o.taxi ? { roofRgb: TAXI_ROOF } : {}) }); // below High: the middle version only
+  placeVehicleSmart(b, M, CAR_TYPES[kind], x, z, ry, body, vr, { lite: sceneLevel() < 2, ...(o.taxi ? { roofRgb: TAXI_ROOF } : {}) }); // below High: the middle version only
   if (o.taxi && o.sign) {
     const S = TAXI_SIGN, at = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs], [sx, sz] = at(S.x, 0);
     D.P(place(boxGeo(S.d + 0.06, 0.03, S.w + 0.06, 0.008), sx, S.y + 0.015, sz, ry), 0.05, 0.05, 0.055);

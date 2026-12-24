@@ -2,6 +2,7 @@
 //   findWalls(solids, physics, nav, bounds)    breachable walls: thin static masonry with open ground both sides
 //   findBlocks(solids, physics, nav, bounds)   small free-standing solid buildings that collapse in stages
 //   planHole(wall, pos, large, floor)          the collision opening a burst makes: [u0, u1, v0, v1] or null
+//   holeClear(wall, rect, y, physics)          nothing else stands in that opening, on either side
 //   wallBoxes(wall, holes)                     the colliders of a wall with holes in it
 //   blockLayout(block, stage, epoch)           the wall stubs and rubble fill of a collapsed block at a stage
 //   encode / decode records                    the `b` list of a 'dx' message
@@ -78,6 +79,17 @@ export function sides(w, u, y, physics, nav, bounds) {
   return Math.abs(floors[0] - floors[1]) <= 0.45 ? Math.max(floors[0], floors[1]) : undefined;
 }
 
+// Is the opening `rect` ([u0, u1, v0, v1] in cm) free on both sides at height y, right across its width? A stair
+// flank, a post or a second skin standing in part of it would leave a hole one cannot get through.
+export function holeClear(w, rect, y, physics) {
+  const u0 = rect[0] / 100, u1 = rect[1] / 100, in_ = Math.min(0.25, (u1 - u0) / 4);
+  for (const side of [-1, 1]) for (const u of [u0 + in_, (u0 + u1) / 2, u1 - in_]) for (const out of [0.3, S.wall.probe]) {
+    const [x, z] = wallPoint(w, u, side, out);
+    if (!physics.boxFree(x, y - 0.15, z, 0.22, 0.3)) return false;
+  }
+  return true;
+}
+
 // The collision opening of a burst at pos on wall w. large: the walk-through size. floor: the world height of
 // the floor both sides share there (a number), or undefined for open air only. holes: the wall's existing
 // openings. Integers in cm: [u0, u1, v0, v1], or null when the wall is too small there.
@@ -117,7 +129,8 @@ export function findBlocks(solids, physics, nav, bounds) {
   solids.forEach((c, id) => {
     if (!fixed(c) || out.length >= B.maxPerMap) return;
     const dx = c.maxX - c.minX, dz = c.maxZ - c.minZ, H = c.maxY - c.minY;
-    if (Math.min(dx, dz) < B.side[0] || Math.max(dx, dz) > B.side[1] || H < B.height[0] || H > B.height[1]) return;
+    if (Math.min(dx, dz) <= Math.max(B.side[0], S.wall.thin[1]) || Math.max(dx, dz) > B.side[1] || H < B.height[0] || H > B.height[1]) return;
+    const low = H <= B.low;
     if (!inside(bounds, c.minX, c.minZ, 0) || !inside(bounds, c.maxX, c.maxZ, 0)) return;
     const cls = wallClass(c, 0);
     if (!cls || !B.classes.includes(cls)) return;
@@ -128,24 +141,27 @@ export function findBlocks(solids, physics, nav, bounds) {
       const ox = Math.min(o.maxX, c.maxX) - Math.max(o.minX, c.minX), oz = Math.min(o.maxZ, c.maxZ) - Math.max(o.minZ, c.minZ);
       // (a collider that only touches its side makes it part of a larger building: left alone)
       if (ox <= -0.06 || oz <= -0.06) continue;
-      if (o.maxY <= c.minY + 0.12) { if (o.maxY >= c.minY - 0.12 && ox > dx - 0.1 && oz > dz - 0.1) under = true; continue; }
-      if (o.minY < c.maxY + 0.08) return;
+      // (what carries a low block is a floor, far larger than it: not a box it was put on)
+      if (o.maxY <= c.minY + 0.12) { if (o.maxY >= c.minY - 0.12 && ox > dx - 0.1 && oz > dz - 0.1 && (!low || (o.maxX - o.minX) * (o.maxZ - o.minZ) >= B.floor)) under = true; continue; }
+      // (a low block may stand against others as low: a row of barriers, each on its own)
+      if (o.minY < c.maxY + 0.08 && !(low && fixed(o) && o.maxY <= c.minY + B.low + 0.1 && o.minY >= c.minY - 0.12 && (ox < 0.06 || oz < 0.06))) return;
     }
     if (!under) return;
     const cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
     let free = 0;
     for (const [x, z] of [[c.minX - 0.7, cz], [c.maxX + 0.7, cz], [cx, c.minZ - 0.7], [cx, c.maxZ + 0.7]]) if (nav ? floorNear(nav, x, c.minY, z) !== null : physics.boxFree(x, c.minY + 0.1, z, 0.3, 1.6)) free++;
-    if (free < B.sides) return;
+    if (free < (low ? B.lowSides : B.sides)) return;
     // nobody walks on its roof (a way up to somewhere, a vantage point players rely on)
     if (nav && floorNear(nav, cx, c.maxY, cz, 0.3) !== null && roofLinked(nav, c)) return;
     // the dressing round it goes with it: the widest margin no other collider reaches into
-    let margin = B.margin[0];
-    for (const m of B.margin) {
-      const hit = solids.some((o) => o !== c && o.maxY > c.minY + 0.15 && o.minY < c.maxY + m && o.maxX > c.minX - m && o.minX < c.maxX + m && o.maxZ > c.minZ - m && o.minZ < c.maxZ + m);
-      if (hit) break;
-      margin = m;
-    }
-    out.push({ id, c, cls, H, margin });
+    const clear = (m, y0, y1) => !solids.some((o) => o !== c && o.maxY > y0 && o.minY < y1 && o.maxX > c.minX - m && o.minX < c.maxX + m && o.maxZ > c.minZ - m && o.minZ < c.maxZ + m);
+    const list = low ? B.lowMargin : B.margin;
+    let margin = list[0];
+    for (const m of list) { if (!clear(m, c.minY + 0.15, c.maxY + m)) break; margin = m; }
+    // a roof that overhangs: at the top the cut reaches further out, as far as no other collider stands there
+    let roof = margin;
+    if (!low) for (const m of B.roof) { if (m > roof && clear(m, c.maxY - B.eaves, c.maxY + 1)) roof = m; else if (m > roof) break; }
+    out.push({ id, c, cls, H, margin, roof });
   });
   return out;
 }
@@ -168,16 +184,18 @@ function roofLinked(nav, c) {
 // edge ({ box, h }: box the footprint out to the dressing margin, face the part on the block itself, h its
 // height above the base, 0 when gone), the rubble fill's height, and the colliders. The same on every client.
 export function blockLayout(b, stage, epoch = 0) {
-  const B = S.block, c = b.c, k = stage - 1, H = b.H, m = b.margin, t = B.shell;
+  const B = S.block, c = b.c, k = stage - 1, H = b.H, m = b.margin, t = Math.min(B.shell, Math.min(c.maxX - c.minX, c.maxZ - c.minZ) * 0.3);
   const rnd = makeRnd(mixSeed(b.id, stage, epoch) * 7919 + 13);
   const cols = [];
   const strip = (axis, at, sign, a0, a1, ends) => { // a strip of columns along one side (ends: its end columns take the corners' dressing)
     const n = Math.max(1, Math.round((a1 - a0) / B.column));
+    // rubble has a way in on every side wide enough for the AI's grid: two columns side by side are gone
+    const open = stage === 2 ? Math.floor(rnd() * n) : -1;
     for (let i = 0; i < n; i++) {
       const p0 = a0 + (a1 - a0) * i / n, p1 = a0 + (a1 - a0) * (i + 1) / n;
       const share = B.stub[k][0] + rnd() * (B.stub[k][1] - B.stub[k][0]);
       let h = Math.min(B.stubMax[k], Math.round(share * H * 20) / 20);
-      if (stage === 2 && rnd() < B.gapShare) h = 0;
+      if (stage === 2 && (rnd() < B.gapShare || i === open || i === (open + 1) % n)) h = 0;
       const inner = at - sign * t, outer = at + sign * m, lo = Math.min(inner, outer), hi = Math.max(inner, outer);
       const fLo = Math.min(inner, at), fHi = Math.max(inner, at);
       const end = (p, edge) => (!ends ? p : Math.abs(p - edge[0]) < 1e-6 ? p - m : Math.abs(p - edge[1]) < 1e-6 ? p + m : p);

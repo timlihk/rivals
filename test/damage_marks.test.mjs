@@ -88,12 +88,13 @@ test('face frames are right-handed and walls keep v up', () => {
   assert.deepEqual(faceRect(box(0, 0, 0, 2, 3, 4), 0), [-4, 0, 0, 3]);
 });
 
-test('sustained fire on one cell grows its chip through three bounded levels; timber and steel do not chip', () => {
+test('sustained fire on one cell grows its chip through its bounded levels; timber and steel do not chip', () => {
   const wall = box(-0.3, 0, -5, 0.3, 6, 5, { impactFinish: 'plaster' }), cc = new ChipCounter();
   const p = { x: 0.3, y: 1.5, z: 0.1 };
   const got = [];
   for (let i = 0; i < 40; i++) { const r = cc.hit(wall, 0, { ...p, y: p.y + (i % 3) * 0.05 }, 30, i); if (r) got.push(r); }
-  assert.equal(got.length, 3, 'three level ups');
+  assert.equal(got.length, DAMAGE.chips.levels.length, 'one mark per level');
+  assert.ok(got.every((m, i) => i === 0 || m.r > got[i - 1].r), 'each larger than the last');
   assert.deepEqual(got.map((m) => m.r), DAMAGE.chips.radius);
   assert.ok(got.every((m) => m.x === got[0].x && m.y === got[0].y && m.z === got[0].z), 'one place: the first hit of the cell');
   assert.ok(got.every((m) => m.k === MARK_KIND.chip && m.c === C.render));

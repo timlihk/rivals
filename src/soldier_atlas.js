@@ -5,6 +5,9 @@
 // atlas carries vertex-coloured extras (team bands). Material identity and bind height travel with the vertices through skinning. Runs once per page on the shared asset.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bakeFace } from './soldier_face.js';
+import { EYE } from './soldier_look_config.js';
+import { lookAttribute } from './soldier_look.js';
 
 export const ATLAS_W = 2048, ATLAS_H = 1536;
 // material name -> [x, y, w, h] in atlas pixels, roughness, colour multiplier (sRGB)
@@ -16,6 +19,8 @@ export const ATLAS = {
   sm002_helmet: { rect: [512, 1024, 512, 512], rough: 0.86, hard: 0.16, col: 0.80 },
   sm002_combat_knife: { rect: [1024, 1024, 128, 128], rough: 0.45, col: 1.0 },
   white: { rect: [1280, 1024, 64, 64], rough: 0.9, col: 1.0 },
+  // the eyeballs' own patch, painted by soldier_face.js (their island of the head sheet, EYE.zoom times larger)
+  eye: { rect: [1344, 1024, 2 * EYE.radius * EYE.zoom, 2 * EYE.radius * EYE.zoom], rough: EYE.rough, col: 1.0 },
 };
 const ROUGH_DIV = 4; // roughness atlas is ATLAS / 4
 const GEAR_DARK = [0.07, 0.17]; // luminance (0..1): fully hard gear below the first, cloth above the second
@@ -144,7 +149,8 @@ export function atlasSize(k = 1) {
 export function buildAtlasCanvases(mats, k = 1) {
   const [W, H, RW, RH] = atlasSize(k);
   const col = canvas(W, H), nor = canvas(W, H), rough = canvas(RW, RH);
-  const cc = col.getContext('2d'), nc = nor.getContext('2d'), rc = rough.getContext('2d');
+  const R = { willReadFrequently: true };
+  const cc = col.getContext('2d', R), nc = nor.getContext('2d', R), rc = rough.getContext('2d', R);
   cc.imageSmoothingQuality = nc.imageSmoothingQuality = 'high';
   nc.fillStyle = 'rgb(128,128,255)'; nc.fillRect(0, 0, W, H);
   const d = k / ROUGH_DIV;
@@ -162,6 +168,7 @@ export function buildAtlasCanvases(mats, k = 1) {
   hardGear(cc, rc, rough, k);
   bakeClothRoughness(rc, k);
   bakeHeadMaterial(cc, rc, k);
+  bakeFace(cc, nc, rc, ATLAS.sm002_head.rect, ATLAS.eye.rect, k, ROUGH_DIV);
   return { map: col, normalMap: nor, roughnessMap: rough };
 }
 
@@ -245,6 +252,23 @@ export function partAttribute(g, bones) {
   return new THREE.Uint8BufferAttribute(out, 4, true);
 }
 
+// The eyeballs: vertices carried by an eye bone. Their island of the head sheet maps onto the eye patch.
+export function eyeVertices(g, bones) {
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, out = new Uint8Array(sw.count);
+  const eye = bones.map((b) => EYE.bones.test(b.name));
+  for (let i = 0; i < sw.count; i++) {
+    let w = 0;
+    for (let n = 0; n < 4; n++) if (eye[si.getComponent(i, n)]) w += sw.getComponent(i, n);
+    out[i] = w > EYE.weight ? 1 : 0;
+  }
+  return out;
+}
+// head-sheet UV of an eye vertex -> UV inside the eye patch (0..1)
+export function eyeUV(u, v) {
+  const d = 2 * EYE.radius, c = (x) => Math.min(1, Math.max(0, x));
+  return [c(0.5 + (u * 512 - EYE.centre[0]) / d), c(0.5 + (v * 512 - EYE.centre[1]) / d)];
+}
+
 // Merges the avatar's skinned primitives in place. Returns the merged SkinnedMesh; its geometry's
 // userData.ranges maps material name -> [first index, index count].
 export function mergeSoldier(scene, k = 1) {
@@ -259,7 +283,14 @@ export function mergeSoldier(scene, k = 1) {
     const g = m.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
     const t = g.attributes.uv;
-    for (let i = 0; i < t.count; i++) { atlasUV(m.material.name, t.getX(i), t.getY(i), uv); t.setXY(i, uv.x, uv.y); }
+    const sheetUV = t.clone(); // the sheet's own UVs, before the atlas remap (islands are told apart in them)
+    const eyes = m.material.name === 'sm002_head' ? eyeVertices(g, m.skeleton.bones) : null;
+    for (let i = 0; i < t.count; i++) {
+      if (eyes && eyes[i]) atlasUV('eye', ...eyeUV(t.getX(i), t.getY(i)), uv);
+      else atlasUV(m.material.name, t.getX(i), t.getY(i), uv);
+      t.setXY(i, uv.x, uv.y);
+    }
+    g.setAttribute('look', lookAttribute(g, m.material.name, sheetUV));
     // The atlas alone cannot distinguish a dark patch of cloth from a boot or a buckle.
     g.setAttribute('kit', kitAttribute(m.material.name, g.attributes.position));
     // team paint (soldier_team.js / soldier_team_shader.js): rgb team colour, a paint weight; zero = none

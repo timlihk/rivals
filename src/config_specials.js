@@ -64,7 +64,7 @@ export const DRONE = {
   vertAccel: 12,        // m/s^2 from the up / down input
   drag: 2.2,            // 1/s horizontal drag
   vertDrag: 4,          // 1/s vertical drag
-  hoverGain: 6,         // 1/s extra vertical damping with no up / down input (holds the height for a child)
+  hoverGain: 6,         // 1/s extra vertical damping with no up / down input (holds the height for a new player)
   maxTilt: 0.35,        // rad: the drone banks this far at full input; the acceleration follows the tilt
   tiltRate: 8,          // 1/s how fast the tilt follows the input
   spoolTime: 0.4,       // s after take-off during which the thrust ramps up

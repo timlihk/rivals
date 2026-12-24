@@ -64,15 +64,16 @@ export function soldierMirrors(scene,shared,eye) {
       for(let i=0;i<pool.length;i++) pool[i].visible=i<nearby.length;
       for(let i=0;i<nearby.length;i++){
         const {body,rig}=nearby[i];
-        if(!geometry.has(body.geometry)) geometry.set(body.geometry,reflectionGeometry(body.geometry));
+        const worn=body.geometry.userData.lookBase||body.geometry; // kit and face variants share one proxy
+        if(!geometry.has(worn)) geometry.set(worn,reflectionGeometry(worn));
         let mesh=pool[i];
         if(!mesh){
-          mesh=new THREE.SkinnedMesh(geometry.get(body.geometry),mat);
+          mesh=new THREE.SkinnedMesh(geometry.get(worn),mat);
           mesh.name='Reflected soldier';mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;
           pool.push(mesh);scene.add(mesh);
         }
         rig.rootBone.updateWorldMatrix(true,true);body.updateWorldMatrix(true,false);
-        mesh.geometry=geometry.get(body.geometry);mesh.skeleton=body.skeleton;
+        mesh.geometry=geometry.get(worn);mesh.skeleton=body.skeleton;
         mesh.bindMatrix.copy(body.bindMatrix);mesh.matrix.copy(body.matrixWorld);mesh.matrixWorldNeedsUpdate=true;
       }
     },

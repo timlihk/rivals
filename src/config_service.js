@@ -93,7 +93,6 @@ export const SERVICE_ANIM = { chargeTravel: 0.041, chargeStart: 0.72, chargeEnd:
 
 export const SERVICE_FRAMING = {
   hipDepth: -0.065, compactDepth: -0.095, hipYaw: 0.12,
-  reloadPose: [-0.015, 0.03, -0.17, 0.72, -0.17], reloadYaw: 0.55,
   prism: { rail: 0.032, axis: 0.083, front: -0.165, rear: 0.008, rings: [-0.095, -0.04] },
   // Optical centres measured on the imported artwork. The ghost-ring assembly is canted in gun space.
   ghost: { rear: [-0.0028, 0.03325, -0.005], front: [-0.0073, 0.038, -0.5524], roll: -0.17, depth: -0.175 },

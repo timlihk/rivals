@@ -36,7 +36,7 @@ test('every kind of wave comes up in the opening waves and again in every cycle'
   const first = Array.from({ length: COOP.opening.length }, (_, i) => waveKind(i + 1));
   assert.deepEqual([...new Set(first)].sort(), [...WAVE_KINDS].sort());
   const cycle = Array.from({ length: COOP.cycle.length }, (_, i) => waveKind(20 + i));
-  assert.deepEqual([...new Set(cycle)].sort(), [...WAVE_KINDS].sort());
+  assert.deepEqual([...new Set(cycle)].sort(), WAVE_KINDS.filter((k) => k !== 'final').sort(), 'the last wave of the mission comes once');
   for (let n = 1; n < 60; n++) assert.notEqual(waveKind(n, false), 'drones'); // special weapons off
 });
 

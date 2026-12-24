@@ -4,6 +4,7 @@ export const UI_TEXT = {
   en: {
     language: 'Language', bootFailed: 'Could not start: {msg}', changeGo: 'Change ›', helpAria: 'Help: Controls', closeX: 'Close ✕',
     mapPrefetch: 'Prefetching map assets…', mapPrefetchPct: 'Prefetching map assets… {pct}%',
+    qualityApplying: 'Applying graphics {pct}%',
     pageTitle: 'RIVALS — 1v1 Duel', loadingAria: 'Loading', loadPreparing: 'Preparing', loadStarting: 'Starting match',
     hudYou: 'YOU', hudSoldier: 'SOLDIER', hudReloading: 'RELOADING', hudHealth: 'HEALTH', hudFrag: 'FRAG', hudFragFuse: 'FRAG  {s} s',
     fsButton: 'Full screen', refresh: 'Refresh', paused: 'Paused', resume: 'Resume', restartMatch: 'Restart match', quitMenu: 'Quit to menu',
@@ -16,6 +17,7 @@ export const UI_TEXT = {
   zh: {
     language: '语言', bootFailed: '无法启动：{msg}', changeGo: '更换 ›', helpAria: '帮助：操作说明', closeX: '关闭 ✕',
     mapPrefetch: '正在预载地图资源…', mapPrefetchPct: '正在预载地图资源… {pct}%',
+    qualityApplying: '正在应用画质 {pct}%',
     pageTitle: 'RIVALS — 1v1 对决', loadingAria: '载入中', loadPreparing: '准备中', loadStarting: '比赛即将开始',
     hudYou: '你', hudSoldier: '士兵', hudReloading: '换弹中', hudHealth: '生命', hudFrag: '手雷', hudFragFuse: '手雷  {s} 秒',
     fsButton: '全屏', refresh: '刷新', paused: '已暂停', resume: '继续', restartMatch: '重新开始', quitMenu: '退出到主菜单',

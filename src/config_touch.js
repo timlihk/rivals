@@ -14,7 +14,7 @@ export const TOUCH = {
   fireGapExtra: 28,
 
   // px at refShort, then [min, max] after scaling. Buttons are round, so one number each.
-  // FIRE is the control a child uses most: it stays at least fireRatio x the diameter of every other button
+  // FIRE is the control a player uses most: it stays at least fireRatio x the diameter of every other button
   // at every size, AIM is the next largest and nothing else comes near it (test/touch_layout.test.mjs).
   size: {
     fire: [112, 84, 132],

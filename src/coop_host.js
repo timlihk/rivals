@@ -8,6 +8,7 @@
 //   armEnemy(c)                      its weapon (after its spawn, which picks a kit)
 //   lostEnemy(game, c, blues)        true when it got stuck far from everybody
 //   flyPilot(game, c, blues)         a drone pilot's launch
+//   beaconSpot(game, blues)          { x, y, z } open ground near the team for a wave's beacon, or null
 //   clearCoopBots(game)              every pooled soldier is an ordinary one again
 import { COOP } from './config_coop.js';
 import { BOT_STYLES } from './config_bot_team.js';
@@ -89,6 +90,18 @@ export function enemySpot(game, blues, rnd = Math.random) {
   if (best) return best;
   const p = teamSpawnSet(game.map, 1).points[0];
   return [p[0], p[1], p[2], list[0] ? facing(p, list[0]) : 0];
+}
+
+// near the team but not under its feet, on the main walkable ground, at the team's own height
+export function beaconSpot(game, blues, rnd = Math.random) {
+  const B = COOP.beacon, nav = game.nav, up = living(blues), humans = up.filter((m) => m.human), list = humans.length ? humans : up;
+  if (!B || !nav || !nav.randomNear || !list.length) return null;
+  const m = list[Math.floor(rnd() * list.length)];
+  for (let i = 0; i < 6; i++) {
+    const n = nav.randomNear(m.x, m.y, m.z, B.near[0], B.near[1], 8);
+    if (n && (!nav.main || nav.main[n.id]) && Math.abs(n.h - m.y) <= B.dy) return { x: n.x, y: n.h, z: n.z };
+  }
+  return null;
 }
 
 export function dressEnemy(game, c, item, wave) {

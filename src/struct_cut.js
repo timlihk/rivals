@@ -2,6 +2,8 @@
 // block). The world is merged batches and, per map, several copies of them for other passes (shadow casters,
 // mirror and AO-normal proxies: src/render_static_batches.js, src/render_normal_cells.js, src/map_opt.js), so a
 // cut works on vertex positions, which every index of a buffer shares:
+// (a prism marked `sub` is a small part of a larger shape whose first prism carries the whole shape's box: only
+// that box is searched for)
 //   scan     every static mesh under the world group is searched for triangles inside the region's box that a
 //            removal prism touches, plus the triangles that share a vertex with them (a quad's other half);
 //   apply    the positions of those triangles' vertices are saved and set to zero (the triangles draw nothing
@@ -62,6 +64,11 @@ function recordOf(g, names, stride, i, P) {
   return r;
 }
 
+// the changed stretch of a saved entry's positions goes to the GPU again
+function upload(s) {
+  if (s.ids.length) { s.pos.addUpdateRange(s.lo, s.hi - s.lo + 3); s.pos.needsUpdate = true; }
+}
+
 function patchMesh(real, names, stride, polys) {
   const src = real.geometry, tris = fanCount(polys), arrays = names.map((n) => new Float32Array(tris * 3 * src.attributes[n].itemSize));
   let v = 0;
@@ -107,7 +114,7 @@ export class CutWorld {
     let scanned = 0;
     // a mesh is searched when its bounds meet what the prisms can reach inside the box
     const lim = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity };
-    for (const p of prisms) for (const k of ['X', 'Y', 'Z']) { lim['min' + k] = Math.min(lim['min' + k], Math.max(box['min' + k], p.box['min' + k])); lim['max' + k] = Math.max(lim['max' + k], Math.min(box['max' + k], p.box['max' + k])); }
+    for (const p of prisms) if (!p.sub) for (const k of ['X', 'Y', 'Z']) { lim['min' + k] = Math.min(lim['min' + k], Math.max(box['min' + k], p.box['min' + k])); lim['max' + k] = Math.max(lim['max' + k], Math.min(box['max' + k], p.box['max' + k])); }
     for (const t of list) {
       const g = t.geo;
       if (!g.boundingBox) { g.computeBoundingBox(); yield; }
@@ -127,7 +134,7 @@ export class CutWorld {
         if (ay < box.minY || ay > box.maxY || by < box.minY || by > box.maxY || cy < box.minY || cy > box.maxY) continue;
         if (ax === bx && ax === cx && ay === by && ay === cy && az === bz && az === cz) continue; // already removed
         const tb = { minX: Math.min(ax, bx, cx), maxX: Math.max(ax, bx, cx), minY: Math.min(ay, by, cy), maxY: Math.max(ay, by, cy), minZ: Math.min(az, bz, cz), maxZ: Math.max(az, bz, cz) };
-        if (!prisms.some((p) => boxesMeet(tb, p.box))) continue;
+        if (!prisms.some((p) => !p.sub && boxesMeet(tb, p.box))) continue;
         hit.push(i);
         if (I) { mark ||= new Uint8Array(t.pos.count); mark[a] = mark[b] = mark[c] = 1; }
       }
@@ -169,7 +176,7 @@ export class CutWorld {
         const all = hit.map(tri), gone = [];
         let rest = all;
         for (const p of prisms) {
-          const r = carve(rest, p.planes);
+          const r = carve(rest, p.planes, p.box);
           if (p.fresh) for (const q of r.inside) gone.push(q);
           rest = r.outside;
         }
@@ -197,7 +204,7 @@ export class CutWorld {
     yield;
     // apply (one slice: the picture changes in one frame): the old state's buffers go back for good, then the new set is removed
     if (old) {
-      for (const s of old.saved) if (s.ids.length) { s.pos.addUpdateRange(s.lo, s.hi - s.lo + 3); s.pos.needsUpdate = true; }
+      for (const s of old.saved) upload(s);
       for (const mesh of old.patches) { mesh.parent?.remove(mesh); mesh.geometry.dispose(); }
       for (const h of old.inst) h.m.instanceMatrix.needsUpdate = true;
       this.regions.delete(key);
@@ -212,8 +219,9 @@ export class CutWorld {
         P[v] = P[v + 1] = P[v + 2] = 0;
         if (v < lo) lo = v; if (v > hi) hi = v;
       }
-      if (ids.length) { plan.t.pos.addUpdateRange(lo, hi - lo + 3); plan.t.pos.needsUpdate = true; }
-      reg.saved.push({ pos: plan.t.pos, ids, keep, lo, hi });
+      const saved = { pos: plan.t.pos, ids, keep, lo, hi };
+      upload(saved);
+      reg.saved.push(saved);
       if (plan.keep && plan.keep.length) {
         const mesh = patchMesh(plan.t.real, plan.names, plan.stride, plan.keep);
         root.add(mesh);
@@ -246,7 +254,7 @@ export class CutWorld {
     const reg = this.regions.get(key);
     if (!reg) return;
     this._arrays(reg, true);
-    for (const s of reg.saved) if (s.ids.length) { s.pos.addUpdateRange(s.lo, s.hi - s.lo + 3); s.pos.needsUpdate = true; }
+    for (const s of reg.saved) upload(s);
     for (const mesh of reg.patches) { mesh.parent?.remove(mesh); mesh.geometry.dispose(); }
     for (const h of reg.inst) h.m.instanceMatrix.needsUpdate = true;
     this.regions.delete(key);
@@ -266,4 +274,16 @@ export function facingArea(polys, ax, tol = 0.9) {
     if (l > 0 && Math.abs(n[ax]) >= tol * l) sum += l / 2;
   }
   return sum;
+}
+
+// the same, split by the side of the plane `mid` (along ax) each polygon lies on: [low side, high side]; a sheet
+// drawn on the plane itself (within eps) counts for both
+export function facingSides(polys, ax, mid, eps = 0.02) {
+  const lo = [], hi = [];
+  for (const p of polys) {
+    const d = p.reduce((s, v) => s + v[ax], 0) / p.length - mid;
+    if (d < eps) lo.push(p);
+    if (d > -eps) hi.push(p);
+  }
+  return [facingArea(lo, ax), facingArea(hi, ax)];
 }

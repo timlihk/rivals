@@ -1,5 +1,5 @@
 // A solo match on a tablet pauses when the app is sent to the background (src/lobby_net.js _onVisibility), as it
-// does on a desktop, so a child coming back finds the pause card instead of a fight already running. Touch turns
+// does on a desktop, so a player coming back finds the pause card instead of a fight already running. Touch turns
 // pointer lock off (noLock) for its own reasons; that must not also switch this pause off. ?nolock automation on a
 // desktop keeps running as before.
 import test from 'node:test';

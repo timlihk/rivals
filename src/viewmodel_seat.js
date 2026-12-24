@@ -46,8 +46,20 @@ export function seatTweak(rest, tweak) {
 }
 
 // The hip carry a view model is mounted with: the builder's, moved by FP_CARRY for a trigger hand on a pistol grip.
+export const carried = (w) => !!(w.hip && w.hands && w.hands.r && FP_CARRY.styles.includes((w.grip && w.grip.r) || 'pistol'));
 export function carryHip(w) {
-  const style = (w.grip && w.grip.r) || 'pistol';
-  if (!w.hip || !w.hands || !w.hands.r || !FP_CARRY.styles.includes(style)) return w.hip;
+  if (!carried(w)) return w.hip;
   return w.hip.map((v, i) => v + FP_CARRY.shift[i]);
+}
+// ... and its rotation [pitch, yaw, roll] (rad).
+export function carryRot(w) {
+  if (!carried(w)) return w.hipRot;
+  return (w.hipRot || [0, 0, 0]).map((v, i) => v + FP_CARRY.rot[i]);
+}
+// The hand poses of a built-in long gun with its trigger hand moved down the grip (FP_CARRY.drop); others as they are.
+export function carryHands(w) {
+  if (!carried(w) || w.serviceId || FP_CARRY.none.includes(w.holdId)) return w.hands;
+  const r = w.hands.r.slice(), l = Math.hypot(r[6], r[7], r[8]) || 1;
+  for (let i = 0; i < 3; i++) r[i] += r[6 + i] / l * FP_CARRY.drop;
+  return { ...w.hands, r };
 }

@@ -317,6 +317,15 @@ export class Minimap {
     this._acc = 1 / MINIMAP.redrawHz;
   }
 
+  // the map's colliders changed in place (a breached wall, a collapsed block: src/struct.js): the plan is drawn
+  // again, what is tracked stays
+  onSolids() {
+    const g = this.game;
+    if (!g.physics || !g.physics.solids || !this.staticLayer) return;
+    this.staticLayer = bakeStaticLayer(buildFootprint(g.physics.solids, g.map && g.map.bounds, g.destruct?.struct?.gaps?.()), this.doc);
+    this._acc = 1 / MINIMAP.redrawHz;
+  }
+
   sync(inFrame = false) {
     const g = this.game, doc = this.doc, win = this._win;
     const on = g.settings.minimap !== false;

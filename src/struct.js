@@ -10,16 +10,31 @@
 // only. What follows a record on every client: the wall's or block's colliders are replaced (movement,
 // bullets, cover, AI sight), the AI's nav grid is patched, glass and collider-less props in the removed part
 // break, the drawn world is cut (src/struct_cut.js) and dressed (src/struct_view.js).
-// Visual only: the flying pieces, loose debris and dust; rain cover, baked indirect light and the minimap keep
-// the intact map.
+// Visual only: the flying pieces, loose debris and dust; rain cover and baked indirect light keep the intact
+// map. The minimap's plan is drawn again from the colliders after a change.
 import { STRUCT as S, STRUCT_KIND } from './config_struct.js';
-import { findWalls, findBlocks, planHole, wallBoxes, blockLayout, sides, holeRec, stageRec, decodeRecs, burstReq, decodeBurst } from './struct_plan.js';
-import { holeOutline, prismPlanes, boxPlanes, mixSeed } from './struct_math.js';
-import { CutWorld, facingArea } from './struct_cut.js';
+import { findWalls, findBlocks, planHole, holeClear, wallBoxes, blockLayout, sides, holeRec, stageRec, decodeRecs, burstReq, decodeBurst } from './struct_plan.js';
+import { holeShape, inRing, prismPlanes, boxPlanes, mixSeed } from './struct_math.js';
+import { CutWorld, facingArea, facingSides } from './struct_cut.js';
 
 const SLICE_MS = 2.5;      // cutting work per frame
 const PENDING_MAX = 12;
 const boxDist = (b, p) => Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY), Math.max(b.minZ - p.z, 0, p.z - b.maxZ));
+// Where a wall's two faces are drawn along its thin axis ax: on each side of `mid`, the plane that carries the
+// most area of the removed surface facing along ax; lim [lo, hi]: the collider's faces, used where nothing is drawn.
+export function facePlanes(removed, ax, mid, lim) {
+  const area = [new Map(), new Map()];
+  for (const r of removed) for (const p of r.all || r.polys) for (let k = 1; k + 1 < p.length; k++) {
+    const a = p[0], b = p[k], c = p[k + 1];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(n[0], n[1], n[2]);
+    if (!(l > 0) || Math.abs(n[ax]) < 0.9 * l) continue;
+    const d = Math.round(a[ax] * 200), m = area[a[ax] < mid ? 0 : 1];
+    m.set(d, (m.get(d) || 0) + l);
+  }
+  const best = (m, fallback) => { let d = null, top = 0; for (const [k, v] of m) if (v > top) { top = v; d = k; } return d === null ? fallback : d / 200; };
+  return [best(area[0], lim[0]), best(area[1], lim[1])];
+}
 // the share of rect a that rect b covers
 const covered = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[2], b[2])) / ((a[1] - a[0]) * (a[3] - a[2]));
 const SAME_HOLE = 0.6;     // a new opening this much inside an existing one adds nothing
@@ -59,6 +74,7 @@ export class Structures {
     if (this.view) this.view.reset();
     this._clear();
     this._masks();
+    this.mapDue = S.minimap.after;
   }
   setWarmVisible(on) { if (this.view) this.view.setWarmVisible(on); }
   // the host leaves a wall or block alone: why (the last one is kept for tools and tests)
@@ -119,6 +135,9 @@ export class Structures {
       floor = sides(w, Math.max(0.3, Math.min(w.L - 0.3, pu + du)), y, g.physics, g.nav || null, g.map && g.map.bounds);
       if (floor === null) continue;
       at = w.ax === 0 ? { x: pos.x, y: pos.y, z: pos.z + du } : { x: pos.x + du, y: pos.y, z: pos.z };
+      // ... and across the whole opening (a stair flank or a post in half of it: the next place along)
+      const tryRect = planHole(w, at, large, floor);
+      if (tryRect && !holeClear(w, tryRect, y, g.physics)) { floor = null; continue; }
       break;
     }
     if (floor === null) { this._refuse('shut'); return; }
@@ -179,6 +198,7 @@ export class Structures {
     for (const c of old) { const k = s.indexOf(c); if (k >= 0) { s.splice(k, 1); at = Math.min(at, k); } g.fx?.holes?.off(c); }
     s.splice(Math.min(at, s.length), 0, ...boxes);
     this.dirty = true;
+    this.mapDue = S.minimap.after;
     this._touch();
     if (this.dx.nav) this.dx.nav.patch(area, S.navMargin);
   }
@@ -193,6 +213,7 @@ export class Structures {
     w.holes = w.holes.concat([hole]);
     this.holes++; this.stats.holes++;
     const boxes = wallBoxes(w, w.holes.map((h) => h.rect));
+    for (const b of boxes) if (b.minY - w.c.minY >= S.minimap.under) b.overhead = true; // what is left over an opening one walks through
     this._swap(w.boxes || [w.c], boxes, w.c);
     w.boxes = boxes;
     this._breakIn(this._holeBox(w, hole), silent);
@@ -236,16 +257,23 @@ export class Structures {
   }
 
   // ------------------------------------------------------------------ the drawn world
-  _outline(w, h) { return h.outline || (h.outline = holeOutline(h.rect.map((v) => v / 100), w.L, w.H, h.seed, S.jag, h.flat)); }
+  // the drawn shape of hole h of wall w: { ring, parts } (src/struct_math.js holeShape), the same on every client
+  _shape(w, h) { return h.shape || (h.shape = holeShape(h.rect.map((v) => v / 100), w.L, w.H, h.seed, S.jag, h.flat, S.teeth[w.cls] || S.teeth.masonry)); }
+  // one removal prism per convex part of each hole; the first of a hole (its core) carries the whole hole's box,
+  // which is what the cutter's search goes by (`sub` prisms are only carved)
   _wallPrisms(w, holes, fresh) {
-    const c = w.c, w0 = (w.ax === 0 ? c.minX : c.minZ) - S.slab, w1 = (w.ax === 0 ? c.maxX : c.maxZ) + S.slab;
-    return holes.map((h) => {
-      const o = this._outline(w, h), us = o.map((p) => p[0]), vs = o.map((p) => p[1]);
-      const box = { minY: c.minY + Math.min(...vs), maxY: c.minY + Math.max(...vs) };
+    const c = w.c, w0 = (w.ax === 0 ? c.minX : c.minZ) - S.slab, w1 = (w.ax === 0 ? c.maxX : c.maxZ) + S.slab, out = [];
+    const boxOf = (o) => {
+      const us = o.map((p) => p[0]), vs = o.map((p) => p[1]), box = { minY: c.minY + Math.min(...vs), maxY: c.minY + Math.max(...vs) };
       if (w.ax === 0) { box.minX = w0; box.maxX = w1; box.minZ = w.lo + Math.min(...us); box.maxZ = w.lo + Math.max(...us); }
       else { box.minZ = w0; box.maxZ = w1; box.minX = w.lo + Math.min(...us); box.maxX = w.lo + Math.max(...us); }
-      return { planes: prismPlanes(o, w.ax, [w.lo, c.minY], w0, w1), box, fresh: h === fresh };
-    });
+      return box;
+    };
+    for (const h of holes) {
+      const sh = this._shape(w, h);
+      sh.parts.forEach((o, k) => out.push({ planes: prismPlanes(o, w.ax, [w.lo, c.minY], w0, w1), box: boxOf(k ? o : sh.ring), fresh: h === fresh, sub: k > 0 }));
+    }
+    return out;
   }
   // what a wall's cut may touch: drawn surfaces in its slab, however far they run along it
   _wallRegion(w) {
@@ -257,38 +285,43 @@ export class Structures {
     const c = b.c, m = b.margin, y0 = c.minY, top = c.maxY + m + 0.5, out = [];
     const add = (f, lo, hi) => { if (hi - lo > 1e-3) { const box = { ...f, minY: lo, maxY: hi }; out.push({ planes: boxPlanes(box), box, fresh: true }); } };
     add({ minX: c.minX - m, maxX: c.maxX + m, minZ: c.minZ - m, maxZ: c.maxZ + m }, y0 + lay.top, top);
+    const r = b.roof || m;
+    if (r > m) add({ minX: c.minX - r, maxX: c.maxX + r, minZ: c.minZ - r, maxZ: c.maxZ + r }, Math.max(y0 + lay.top, c.maxY - S.block.eaves), top);
     for (const col of lay.cols) add(col.box, y0 + Math.max(col.h, 0.02), y0 + lay.top);
     add(lay.inner, y0 + 0.02, y0 + lay.top);
     return out;
   }
-  _blockRegion(b) { const c = b.c, m = b.margin; return { minX: c.minX - m, maxX: c.maxX + m, minY: c.minY - 0.03, maxY: c.maxY + m + 0.5, minZ: c.minZ - m, maxZ: c.maxZ + m }; }
+  _blockRegion(b) { const c = b.c, m = Math.max(b.margin, b.roof || 0); return { minX: c.minX - m, maxX: c.maxX + m, minY: c.minY - 0.03, maxY: c.maxY + m + 0.5, minZ: c.minZ - m, maxZ: c.maxZ + m }; }
 
   *_holeJob(j) {
     const { w, hole } = j, holes = j.done ? w.holes : w.holes.concat([hole]);
     const area = (hole.rect[1] - hole.rect[0]) * (hole.rect[3] - hole.rect[2]) / 1e4, ax = w.ax;
     const drawn = (out) => out.removed.reduce((s, r) => s + facingArea(r.polys, ax), 0);
-    const accept = j.decide ? (out) => drawn(out) >= S.cover * 2 * area : null;
+    // each face on its own: with only the sum, one face cut wider than the opening (the ragged outline) passed for
+    // both, and the other stayed drawn whole over a hole one could walk and shoot through
+    const core = ax === 0 ? (w.c.minX + w.c.maxX) / 2 : (w.c.minZ + w.c.maxZ) / 2;
+    const faces = (out) => out.removed.reduce((s, r) => { const f = facingSides(r.polys, ax, core); return [s[0] + f[0], s[1] + f[1]]; }, [0, 0]);
+    const accept = j.decide ? (out) => drawn(out) >= S.cover * 2 * area && Math.min(...faces(out)) >= S.cover * area : null;
     const out = yield* this.cut.cut('w' + w.id, this._wallRegion(w), this._wallPrisms(w, holes, hole), accept);
-    if (out.rejected) { this._refuse(`wall ${w.id}: drawn ${drawn(out).toFixed(2)} of ${(2 * area).toFixed(2)} m2`); return; }
+    if (out.rejected) { this._refuse(`wall ${w.id}: drawn ${faces(out).map((v) => v.toFixed(2)).join(' + ')} of ${(2 * area).toFixed(2)} m2`); return; }
     if (!j.done) { this._commitHole(w, hole); this._send(holeRec(w.id, hole.rect, hole.seed, hole.flat)); }
     if (!this.view) return;
-    // where the wall's faces are drawn: the lining spans them
-    const c = w.c;
-    let d0 = w.ax === 0 ? c.minX : c.minZ, d1 = w.ax === 0 ? c.maxX : c.maxZ;
-    for (const r of out.removed) for (const p of r.polys) for (const v of p) { const q = v[ax]; if (q < d0) d0 = q; if (q > d1) d1 = q; }
-    w.depth = w.depth ? [Math.min(w.depth[0], d0), Math.max(w.depth[1], d1)] : [d0, d1];
-    this.view.holeRims('w' + w.id, w, w.holes.map((h) => ({ outline: this._outline(w, h), flat: h.flat, seed: h.seed, v0: h.rect[2] / 100 })), w.depth);
+    // where the wall's two faces are drawn (the planes most of its surface lies in: bands and skirtings stand proud)
+    const c = w.c, mid0 = ((w.ax === 0 ? c.minX : c.minZ) + (w.ax === 0 ? c.maxX : c.maxZ)) / 2;
+    const [d0, d1] = facePlanes(out.removed, ax, mid0, w.ax === 0 ? [c.minX, c.maxX] : [c.minZ, c.maxZ]);
+    w.depth = [d0, d1];
+    this.view.holeRims('w' + w.id, w, w.holes.map((h) => ({ outline: this._shape(w, h).ring, flat: h.flat, seed: h.seed, v0: h.rect[2] / 100 })), w.depth);
     this._masks();
     for (const d of this.game.fx?.decals || []) if (d.visible && this.removedAt(d.position.x, d.position.y, d.position.z)) d.visible = false; // no scorch mark hangs in the hole
     if (j.silent) return;
-    const r = hole.rect, u = (r[0] + r[1]) / 200, v = (r[2] + r[3]) / 200, mid = (d0 + d1) / 2;
+    const r = hole.rect, u = (r[0] + r[1]) / 200, v = (r[2] + r[3]) / 200, mid = (d0 + d1) / 2, hu = (r[1] - r[0]) / 200, hv = (r[3] - r[2]) / 200;
     const at = w.ax === 0 ? { x: mid, y: c.minY + v, z: w.lo + u } : { x: w.lo + u, y: c.minY + v, z: mid };
     const from = j.from || at, side = (w.ax === 0 ? from.x - mid : from.z - mid) >= 0 ? -1 : 1;
     const n = w.ax === 0 ? { x: side, y: 0, z: 0 } : { x: 0, y: 0, z: side };
     const floor = c.minY + r[2] / 100;
-    this.view.throwPieces(out.removed, j.from || { x: at.x - n.x, y: at.y, z: at.z - n.z }, this.view._tier(S.fragments), floor, hole.seed);
-    this.view.burst(at, n, w.cls, Math.sqrt(area / 2), hole.seed, floor);
-    this._sound(S.sound.hole, at);
+    this.view.throwPieces(out.removed, j.from || { x: at.x - n.x, y: at.y, z: at.z - n.z }, this.view._tier(S.fragments), floor, hole.seed, S.fall.sheet);
+    this.view.burst(at, n, w.cls, Math.sqrt(area / 2), hole.seed, floor, { span: w.ax === 0 ? [(d1 - d0) / 2, hv, hu] : [hu, hv, (d1 - d0) / 2], top: c.minY + r[3] / 100 });
+    this._sound(S.sound.hole[w.cls] || S.sound.hole.masonry, at);
   }
   *_stageJob(j) {
     const { b, stage } = j, lay = blockLayout(b, stage, 0), c = b.c, key = 'b' + b.id;
@@ -300,6 +333,7 @@ export class Structures {
     if (!j.done) { this._commitStage(b, stage); this._send(stageRec(b.id, stage, 0)); }
     if (!this.view) return;
     this.view.blockRuin(key, b, lay, mixSeed(b.id, stage));
+    this.view.chunks.loosen({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, minY: c.minY + lay.fill + 0.1 }, c.minY);
     this._masks();
     if (j.silent) return;
     const at = { x: (c.minX + c.maxX) / 2, y: c.minY + Math.min(b.H, lay.top + 0.8), z: (c.minZ + c.maxZ) / 2 };
@@ -308,13 +342,13 @@ export class Structures {
     const fresh = out.removed.map((r) => ({ mesh: r.mesh, polys: r.polys.filter((p) => p.reduce((s, v) => s + v[1], 0) / p.length < prevTop) }));
     this.view.throwPieces(fresh, stage === 1 ? j.from : null, this.view._tier(S.chunks), c.minY, mixSeed(b.id, stage, 7));
     const size = Math.sqrt((c.maxX - c.minX) * (c.maxZ - c.minZ)) / 2;
-    this.view.burst(at, null, b.cls, Math.min(2.6, 1.2 + size * 0.45), mixSeed(b.id, stage, 3), c.minY);
-    this.view.burst({ x: at.x, y: c.minY + 0.5, z: at.z }, null, b.cls, Math.min(2.2, 1 + size * 0.3), mixSeed(b.id, stage, 5), c.minY);
+    const span = [(c.maxX - c.minX) / 2, Math.max(0.3, (Math.min(b.H, prevTop - c.minY) - lay.fill) / 2), (c.maxZ - c.minZ) / 2];
+    this.view.burst({ x: at.x, y: c.minY + lay.fill + span[1], z: at.z }, null, b.cls, Math.min(2.4, 1.2 + size * 0.45), mixSeed(b.id, stage, 3), c.minY, { span, top: c.minY + lay.top });
     this._sound(S.sound.collapse, at);
     const p = this.game.player, d = p && p.body ? Math.hypot(p.body.x - at.x, p.body.z - at.z) : 99;
     if (p && d < 18) p.shake = Math.min(0.9, (p.shake || 0) + 0.35 * (1 - d / 18));
   }
-  _sound(kind, at) { const a = this.game.audio; if (a && typeof a.destruct === 'function') a.destruct(kind, 1, at, this.game); }
+  _sound(kind, at) { const a = this.game.audio; if (a && typeof a.destruct === 'function') a.destruct(kind, 2, at, this.game); }
 
   // building damage marks are not drawn inside a hole or on a fallen wall (src/damage_view.js cutout)
   _masks() {
@@ -323,6 +357,16 @@ export class Structures {
     view.cutout = (x, y, z) => this.removedAt(x, y, z);
     view.masks = new Map(); view.slots = []; view.dirty = true;
   }
+  // the breaches one walks through, as rectangles on the ground (the minimap opens the wall's line there)
+  gaps() {
+    const out = [];
+    for (const w of this.walls) for (const h of w.holes) {
+      const [u0, u1, v0, v1] = h.rect.map((v) => v / 100), c = w.c;
+      if (v0 > 0.05 || v1 - v0 < S.minimap.under) continue;
+      out.push(w.ax === 0 ? { minX: c.minX, maxX: c.maxX, minZ: w.lo + u0, maxZ: w.lo + u1 } : { minX: w.lo + u0, maxX: w.lo + u1, minZ: c.minZ, maxZ: c.maxZ });
+    }
+    return out;
+  }
   // is world point (x, y, z) in a removed part of a wall or block?
   removedAt(x, y, z) {
     for (const w of this.walls) {
@@ -330,12 +374,7 @@ export class Structures {
       const c = w.c, d = w.ax === 0 ? x : z;
       if (d < (w.ax === 0 ? c.minX : c.minZ) - S.slab || d > (w.ax === 0 ? c.maxX : c.maxZ) + S.slab) continue;
       const u = (w.ax === 0 ? z : x) - w.lo, v = y - c.minY;
-      for (const h of w.holes) {
-        const o = this._outline(w, h);
-        let inside = true;
-        for (let i = 0; i < o.length && inside; i++) { const a = o[i], b = o[(i + 1) % o.length]; if ((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0]) < 0) inside = false; }
-        if (inside) return true;
-      }
+      for (const h of w.holes) if (inRing(this._shape(w, h).ring, u, v)) return true;
     }
     for (const b of this.blocks) {
       if (!b.stage) continue;
@@ -348,6 +387,8 @@ export class Structures {
   // ------------------------------------------------------------------ per frame
   update(dt, budget = SLICE_MS) {
     if (this.view) this.view.update(dt);
+    // the minimap's plan follows the colliders, once a run of changes is over
+    if (this.mapDue > 0 && !this.job && !this.jobs.length && (this.mapDue -= dt) <= 0) { this.mapDue = 0; this.game.hud?.minimap?.onSolids?.(); }
     if (!this.job && !this.jobs.length && this.pending.length) { const q = this.pending.shift(); this._strike(q.pos, q.weapon); }
     const t0 = performance.now();
     let guard = 0;

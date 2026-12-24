@@ -3,10 +3,11 @@
 // licences in CREDITS.md). Shared by Central, the Port, the Bridge and Nam Wai.
 // Rules every caller keeps: nothing here has a collider, so nothing stands taller than a knee where a player
 // can walk through it unless it is against a wall, a kerb edge or a thing that already has a collider; nothing is
-// placed below High (`sceneLevel() === 0`: iPad, Low and Medium).
+// placed on Low and Medium (`sceneLevel() === 0`); the tablet preset gets the pieces of level 1, without shadows.
 // A model is drawn only when its pack is there: the single-file page and a failed pack keep the map as it was.
 import { placeProp, hasProp, propMaterials } from './assets_props.js';
 import { PROP_GROUPS } from './asset_pack_groups.js';
+import { RENDER } from './config_render.js';
 
 export const SCENE_PROP = Object.freeze({
   box: { w: 0.39, h: 0.34, d: 0.52 },        // cardboard_box as modelled (m)
@@ -20,9 +21,20 @@ export const SCENE_PROP = Object.freeze({
 // ones cast no shadow of their own; the ambient shade grounds them.
 const NO_SHADOW = new Set(['sc_crate_b', 'sc_jerry', 'sc_rim', 'sc_propane', 'sc_lpg', 'sc_wateringcan', 'sc_ibc', 'sc_toolchest']);
 const SCENE_KEYS = ['scenekit', 'scenestreet', 'sceneworks'].flatMap((g) => PROP_GROUPS[g]).filter((k) => k.startsWith('sc_'));
+// Merged over the whole map (one mesh a material), every one of those triangles was drawn in every pass from
+// everywhere: the Port's clutter cost 2 to 4 ms on High. Merged by square of RENDER.scene.cell m instead, a pile is
+// its own small mesh: out of view it is culled, far away it is not drawn (src/render_propcull.js), and the sun's
+// shadow pass takes only the piles in its box. ?scenecell=0 keeps the whole-map meshes for a measurement.
+const CELLS = !/[?&]scenecell=0(&|$)/.test(globalThis.location?.search || '');
 function flag(key) {
   if (!key.startsWith('sc_')) return;
-  for (const m of propMaterials(key)) { m.userData.noMirror = true; if (NO_SHADOW.has(key)) m.userData.noShadow = true; }
+  const lite = sceneLevel() < 2; // the tablet: no shadow pass for any of it
+  for (const m of propMaterials(key)) {
+    m.userData.noMirror = true;
+    m.userData.noShadow = lite || NO_SHADOW.has(key);
+    m.userData.sceneProp = true;
+    if (CELLS) m.userData.cell = RENDER.scene.cell;
+  }
 }
 // Called when a prop file has loaded (src/asset_loading.js), before its late placements are built: a model that
 // arrives after the map was built gets the same flags as one placed at build time.
@@ -30,10 +42,11 @@ export function flagSceneProps() { for (const key of SCENE_KEYS) flag(key); }
 
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-// 0: nothing (iPad, Low, Medium); 2: everything (High, Ultra). Medium was level 1 at first; it is 0 because every
-// pass of the frame draws the models again (see NO_SHADOW above): on the Port, High, they add about 80 draw calls.
+// 0: nothing (Low, Medium); 1: the tablet preset, every piece whose row does not ask for level 2, none casting a
+// shadow; 2: everything (High, Ultra). Medium was level 1 at first; it is 0 because every pass of the frame draws
+// the models again (see NO_SHADOW above): on the Port, High, they add about 80 draw calls.
 export function sceneLevel(q = globalThis.__game?.qualityLevel) {
-  return q === 'high' || q === 'ultra' ? 2 : 0;
+  return q === 'high' || q === 'ultra' ? 2 : q === 'tablet' ? 1 : 0;
 }
 export const sceneHas = (key) => hasProp(key);
 

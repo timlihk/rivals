@@ -1,49 +1,36 @@
 // What structural destruction looks like beyond the cut itself (src/struct_cut.js):
-//   holeRim     the broken masonry lining a hole through a wall (the wall is drawn as a hollow box);
-//   blockRuin   the inner faces and tops of a collapsed block's wall stubs, and its rubble fill;
-//   throwPieces the removed part of the real wall or building as a few rigid pieces that are blown out or fall,
-//               tumble and sink away (they keep the wall's own material);
-//   burst       loose chunks (the shared debris pool, src/fx.js addDebris) and hanging dust (the particle pool).
-// One break material for every broken face (vertex colours per damage class, a grain from the world position),
-// compiled with the other destruction materials in match preparation (src/fx.js warm). Counts come from
-// STRUCT's per-tier tables. Nothing here collides.
+//   holeRims    the broken section lining every hole of a wall (coat, core, bars or splinters: src/struct_geo.js)
+//               and the lumps lying at its foot;
+//   blockRuin   the broken tops and inner faces of a collapsed block's wall stubs, and its rubble heap;
+//   throwPieces the removed part of the real wall or building as a few rigid sheets that are blown out or fall
+//               (they keep the wall's own material);
+//   burst       chunks that fly, bounce and stay as rubble (src/struct_chunks.js), a blast of dust through the
+//               opening, a skirt of dust along the ground, grit and dust that keep trickling from the break.
+// One break material for every broken face (src/struct_mat.js), compiled with the other destruction materials
+// in match preparation (src/fx.js warm). Counts come from STRUCT's per-tier tables. Nothing here collides.
 import * as THREE from 'three';
 import { STRUCT as S } from './config_struct.js';
-import { withAO } from './materials.js';
 import { tierCap } from './config_fx_tablet.js';
 import { TILE } from './fx_atlas.js';
 import { makeRnd, fanCount } from './struct_math.js';
-import { lookOf, chunkColour } from './struct_plan.js';
+import { lookOf } from './struct_plan.js';
+import { breakMaterial } from './struct_mat.js';
+import { soup, lining, lumpOf, chunkOf, rock, KIND, madeOf } from './struct_geo.js';
+import { StructChunks } from './struct_chunks.js';
 
-const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
-const PUFF = { pos: _p, vel: _v, color: null, life: 0, size0: 0, size1: 0, alpha: 1, additive: false, gravity: 0, drag: 0.9, tile: TILE.billow, rot: 0, rotVel: 0, fadeIn: 0.12, wind: 0.6 };
-const PIECES_MAX = 40;
+const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
+const PUFF = { pos: _p, vel: _v, color: null, life: 0, size0: 0, size1: 0, alpha: 1, additive: false, gravity: 0, drag: 0.9, tile: TILE.billow, rot: 0, rotVel: 0, fadeIn: 0.12, wind: 0.6, floor: undefined };
+const PIECES_MAX = 40, TRICKLES_MAX = 8;
 
-export function breakMaterial() {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.96, metalness: 0, flatShading: true });
-  mat.name = 'struct break';
-  mat.envMapIntensity = 0; // broken masonry mirrors nothing
-  withAO(mat, 'structbreak', (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', [
-      '#include <color_fragment>',
-      'vec3 sq = vWPosAO * 9.0;',
-      'float sg = fract(sin(dot(floor(sq), vec3(12.99, 78.23, 37.72))) * 43758.55);',
-      'float sf = fract(sin(dot(floor(sq * 3.7), vec3(26.65, 91.17, 53.31))) * 24634.63);',
-      'diffuseColor.rgb *= 0.72 + 0.36 * sg + 0.16 * sf;',
-    ].join('\n'));
-  });
-  return mat;
-}
+export { breakMaterial };
 
-// flat-shaded triangles with a colour each: tris = [[p0, p1, p2, [r, g, b]], ...]; toward: a point the faces look at
-function facets(tris, mat) {
-  const n = tris.length, pos = new Float32Array(n * 9), col = new Float32Array(n * 9);
-  tris.forEach((t, i) => {
-    for (let k = 0; k < 3; k++) { pos.set(t[k], i * 9 + k * 3); col.set(t[3], i * 9 + k * 3); }
-  });
+// a triangle soup (src/struct_geo.js) as a mesh
+function meshOf(G, mat) {
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.pos), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(G.col), 3));
+  geo.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(G.kind), 1));
+  geo.setIndex(G.idx);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, mat);
@@ -53,28 +40,11 @@ function facets(tris, mat) {
   Object.assign(mesh.userData, { structOwn: true, noPropCull: true, _sliced: true });
   return mesh;
 }
-// a triangle wound so that it faces the point `to`
-function facing(a, b, c, to, col) {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-  return (nx * (to[0] - a[0]) + ny * (to[1] - a[1]) + nz * (to[2] - a[2]) >= 0) ? [a, b, c, col] : [a, c, b, col];
-}
-
-// a broken lump: a squashed box of side `size`, turned at random, as triangles facing outwards
-function lump(tris, at, size, rnd, col) {
-  const yaw = rnd() * Math.PI, tilt = (rnd() - 0.5) * 0.9, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
-  const h = [size * (0.5 + rnd() * 0.5), size * (0.18 + rnd() * 0.3), size * (0.35 + rnd() * 0.5)];
-  const P = [];
-  for (let k = 0; k < 8; k++) {
-    const x = (k & 1 ? 1 : -1) * h[0] * (0.8 + rnd() * 0.2), y = (k & 2 ? 1 : -1) * h[1], z = (k & 4 ? 1 : -1) * h[2] * (0.8 + rnd() * 0.2);
-    const y2 = y * ct - z * st, z2 = y * st + z * ct;
-    P.push([at[0] + x * cy + z2 * sy, at[1] + y2, at[2] - x * sy + z2 * cy]);
-  }
-  const far = (i) => [at[0] + (P[i][0] - at[0]) * 50, at[1] + (P[i][1] - at[1]) * 50, at[2] + (P[i][2] - at[2]) * 50];
-  for (const [a, b, c, d] of [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]) {
-    const to = far(a).map((v, k) => (v + far(c)[k]) / 2), shade = col.map((v) => v * (0.8 + rnd() * 0.3));
-    tris.push(facing(P[a], P[b], P[c], to, shade), facing(P[a], P[c], P[d], to, shade));
-  }
+// a flat four-cornered face of one colour and kind (its own vertices: a hard edge all round)
+function quad(G, p, q, r, s, col, kind) {
+  const at = G.kind.length;
+  for (const v of [p, q, r, s]) { G.pos.push(v[0], v[1], v[2]); G.col.push(col[0], col[1], col[2]); G.kind.push(kind); }
+  G.idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
 }
 
 export class StructView {
@@ -84,17 +54,23 @@ export class StructView {
     this.group = new THREE.Group();
     this.group.name = 'struct';
     (parent || game.scene).add(this.group);
-    this.byKey = new Map();  // region key -> meshes (rims, ruins)
-    this.pieces = [];        // rigid pieces in flight
-    this.warm = facets([[[0, -1e4, 0], [0.01, -1e4, 0], [0, -1e4, 0.01], [0.3, 0.3, 0.3]]], this.mat);
+    this.byKey = new Map();  // region key -> mesh (linings, ruins)
+    this.pieces = [];        // rigid sheets in flight
+    this.trickles = [];      // breaks still shedding dust: { pts, left, next, col, floor, rnd }
+    this.chunks = new StructChunks(game, this.group, (table) => tierCap(table, 'ultra', table.tablet));
+    const W = soup();
+    quad(W, [0, -1e4, 0], [0.01, -1e4, 0], [0.01, -1e4, 0.01], [0, -1e4, 0.01], [0.3, 0.3, 0.3], 0);
+    this.warm = meshOf(W, this.mat);
     this.warm.visible = false; this.warm.frustumCulled = false; this.warm.castShadow = false;
     this.group.add(this.warm);
     this.stats = { pieces: 0, loose: 0, puffs: 0 };
   }
-  setWarmVisible(on) { this.warm.visible = !!on; }
+  setWarmVisible(on) { this.warm.visible = !!on; this.chunks.setWarmVisible(!!on); }
   _tier(table) { return tierCap(table, this.game.qualityLevel || 'high', table.tablet); }
-  _colour(cls, rnd, dark = 1) {
-    const [a, b] = lookOf(cls), t = rnd(), k = (0.8 + rnd() * 0.35) * dark;
+  // a broken colour of class cls: its core (a rendered wall's is brick), or `of` 'coat' / 'brick'
+  _colour(cls, rnd, dark = 1, of = null) {
+    const [a, b] = of === 'coat' ? (S.coat[cls] || S.coat.concrete) : of === 'brick' || cls === 'render' ? S.look.brick : lookOf(cls);
+    const t = rnd(), k = (0.8 + rnd() * 0.35) * dark;
     return [(a[0] + (b[0] - a[0]) * t) * k, (a[1] + (b[1] - a[1]) * t) * k, (a[2] + (b[2] - a[2]) * t) * k];
   }
   _set(key, mesh) {
@@ -110,112 +86,95 @@ export class StructView {
   reset() {
     for (const key of [...this.byKey.keys()]) this.clear(key);
     for (const p of this.pieces) this._drop(p);
-    this.pieces = [];
+    this.pieces = []; this.trickles = [];
+    this.chunks.reset();
   }
 
-  // The lining of every hole of one wall. holes: [{ outline ([u, v] ring), flat, seed }]; depth [w0, w1]: where
-  // the wall's two faces are drawn along its thin axis.
+  // The section of every hole of one wall. holes: [{ outline ([u, v] ring), flat, seed, v0 }]; depth [w0, w1]:
+  // where the wall's two faces are drawn along its thin axis.
   holeRims(key, w, holes, depth) {
-    const tris = [], c = w.c, at = (u, v, d) => (w.ax === 0 ? [d, c.minY + v, w.lo + u] : [w.lo + u, c.minY + v, d]);
-    const [w0, w1] = depth, wm = (w0 + w1) / 2, e = 1e-3;
+    const G = soup(), c = w.c, at = (u, v, d) => (w.ax === 0 ? [d, c.minY + v, w.lo + u] : [w.lo + u, c.minY + v, d]);
+    const [w0, w1] = depth;
     for (const h of holes) {
-      const rnd = makeRnd(h.seed * 40503 + 7), ring = h.outline.map(([u, v]) => [Math.max(0, Math.min(w.L, u)), Math.max(0, Math.min(w.H, v))]);
-      const cu = ring.reduce((s, p) => s + p[0], 0) / ring.length, cv = ring.reduce((s, p) => s + p[1], 0) / ring.length, mid = at(cu, cv, wm);
-      for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], b = ring[(i + 1) % ring.length];
-        // an edge along the wall's own edge or along a floor threshold has no lining
-        const onEdge = (k, lim) => Math.abs(a[k] - lim) < e && Math.abs(b[k] - lim) < e;
-        if (onEdge(0, 0) || onEdge(0, w.L) || onEdge(1, w.H) || onEdge(1, 0) || (h.flat && Math.abs(a[1] - b[1]) < e && a[1] <= h.v0 + e)) continue;
-        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.01) continue;
-        const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], out = [m[0] - cu, m[1] - cv], ol = Math.hypot(out[0], out[1]) || 1;
-        const push = (p, k) => [p[0] + out[0] / ol * k, p[1] + out[1] / ol * k];
-        // two bands front to back with a ragged middle line pushed into the wall
-        const ma = push(a, 0.01 + rnd() * 0.05), mb = push(b, 0.01 + rnd() * 0.05), mm = push(m, rnd() * 0.07);
-        const A0 = at(a[0], a[1], w0), B0 = at(b[0], b[1], w0), A1 = at(a[0], a[1], w1), B1 = at(b[0], b[1], w1);
-        const AM = at(ma[0], ma[1], wm + (rnd() - 0.5) * (w1 - w0) * 0.3), BM = at(mb[0], mb[1], wm + (rnd() - 0.5) * (w1 - w0) * 0.3), MM = at(mm[0], mm[1], wm);
-        const M0 = at(m[0], m[1], w0), M1 = at(m[0], m[1], w1);
-        for (const [p, q, r] of [[A0, M0, AM], [M0, MM, AM], [M0, B0, MM], [B0, BM, MM], [AM, MM, A1], [MM, M1, A1], [MM, BM, M1], [BM, B1, M1]]) tris.push(facing(p, q, r, mid, this._colour(w.cls, rnd)));
-      }
+      const rnd = makeRnd(h.seed * 40503 + 7);
+      lining(G, h.outline, { at, L: w.L, H: w.H, v0: h.v0, flat: h.flat, w0, w1, cls: w.cls, rnd, colour: (dark, of) => this._colour(w.cls, rnd, dark, of) });
     }
-    // what fell out lies at the foot of a hole that reaches the floor, on both sides
+    // what fell out lies at the foot of a hole that reaches the floor, on both sides, thickest by the wall
     for (const h of holes) {
       if (!h.flat && h.v0 > 0.02) continue;
       const rnd = makeRnd(h.seed * 9973 + 11), us = h.outline.map((p) => p[0]), u0 = Math.max(0, Math.min(...us)), u1 = Math.min(w.L, Math.max(...us));
-      // the wall's footing shows across the threshold: broken, dusty, a little proud of the floor
+      const colour = (dark, of) => this._colour(w.cls, rnd, dark, of), HL = S.holeLumps;
+      // the wall's footing shows across the threshold: its core, broken off a little proud of the floor
       if (h.flat) {
-        const k = 4, y = h.v0 + 0.012;
+        const k = 6, y = h.v0 + 0.012, core = madeOf(w.cls)[0];
         for (let i = 0; i < k; i++) {
-          const a = u0 + (u1 - u0) * i / k, b2 = u0 + (u1 - u0) * (i + 1) / k, m = (w0 + w1) / 2 + (rnd() - 0.5) * (w1 - w0) * 0.4;
-          const A0 = at(a, y, w0 - 0.03), B0 = at(b2, y, w0 - 0.03), A1 = at(a, y, w1 + 0.03), B1 = at(b2, y, w1 + 0.03), M = at((a + b2) / 2, y + 0.02 + rnd() * 0.04, m);
-          for (const [p, q] of [[A0, B0], [B0, B1], [B1, A1], [A1, A0]]) tris.push(facing(p, q, M, [M[0], 1e3, M[2]], this._colour(w.cls, rnd, 0.7 + rnd() * 0.3)));
+          const a = u0 + (u1 - u0) * i / k, b = u0 + (u1 - u0) * (i + 1) / k, up = 0.01 + rnd() * 0.04;
+          quad(G, at(a, y + up, w0 - 0.01), at(b, y + up * (0.5 + rnd()), w0 - 0.01), at(b, y + up * (0.5 + rnd()), w1 + 0.01), at(a, y + up, w1 + 0.01), colour(0.6 + rnd() * 0.3), core);
         }
       }
-      const n = Math.min(S.holeLumps.max, Math.round((u1 - u0) * S.holeLumps.perM));
+      const n = Math.min(HL.max, Math.round((u1 - u0) * HL.perM));
       for (let i = 0; i < n; i++) {
-        const size = S.holeLumps.size[0] + (S.holeLumps.size[1] - S.holeLumps.size[0]) * rnd() * rnd(), far = rnd() * rnd() * S.holeLumps.spill;
-        const d = rnd() < 0.5 ? w0 - far : w1 + far, p = at(u0 - 0.2 + (u1 - u0 + 0.4) * rnd(), h.v0 + size * 0.16, d);
-        lump(tris, p, size, rnd, this._colour(w.cls, rnd, 0.75 + rnd() * 0.45));
+        const size = HL.size[0] + (HL.size[1] - HL.size[0]) * rnd() * rnd(), far = rnd() * rnd() * HL.spill;
+        const d = rnd() < 0.5 ? w0 - far : w1 + far;
+        lumpOf(G, w.cls, at(u0 - 0.25 + (u1 - u0 + 0.5) * rnd(), h.v0, d), size, rnd, colour);
       }
     }
-    this._set(key, tris.length ? facets(tris, this.mat) : null);
+    this._set(key, G.idx.length ? meshOf(G, this.mat) : null);
   }
 
-  // The broken faces of a collapsed block: stub tops, inner faces and ends, and the rubble fill.
+  // The broken faces of a collapsed block: stub tops, inner faces and ends, and the rubble heap.
   blockRuin(key, b, layout, seed) {
-    const c = b.c, y0 = c.minY, tris = [], rnd = makeRnd(seed * 31 + 5), up = [(c.minX + c.maxX) / 2, y0 + 50, (c.minZ + c.maxZ) / 2];
-    const quad = (p, q, r, s, to, dark = 1) => { const col = this._colour(b.cls, rnd, dark); tris.push(facing(p, q, r, to, col), facing(p, r, s, to, col)); };
+    const c = b.c, y0 = c.minY, G = soup(), rnd = makeRnd(seed * 31 + 5), core = madeOf(b.cls)[0], LU = S.lumps;
+    const colour = (dark, of) => this._colour(b.cls, rnd, dark, of);
     for (const col of layout.cols) {
       if (col.h <= 0.02) continue;
-      const f = col.face, y1 = y0 + col.h, yb = y0;
-      // a ragged top: two facets per stub with a raised middle
-      const mx = (f.minX + f.maxX) / 2, mz = (f.minZ + f.maxZ) / 2, peak = [mx, y1 + rnd() * 0.07, mz];
-      const P = [[f.minX, y1, f.minZ], [f.maxX, y1, f.minZ], [f.maxX, y1, f.maxZ], [f.minX, y1, f.maxZ]];
-      for (let k = 0; k < 4; k++) tris.push(facing(P[k], P[(k + 1) % 4], peak, up, this._colour(b.cls, rnd)));
-      // the inner face and the two ends (the outer face is the real wall, cut off at the stub's height)
-      const ym = (y1 + yb) / 2;
-      if (col.n[0]) {
-        const inner = col.n[0] > 0 ? f.minX : f.maxX;
-        quad([inner, yb, f.minZ], [inner, y1, f.minZ], [inner, y1, f.maxZ], [inner, yb, f.maxZ], [inner - col.n[0] * 9, ym, mz], 0.85);
-        quad([f.minX, yb, f.minZ], [f.maxX, yb, f.minZ], [f.maxX, y1, f.minZ], [f.minX, y1, f.minZ], [mx, ym, f.minZ - 9], 0.9);
-        quad([f.minX, yb, f.maxZ], [f.maxX, yb, f.maxZ], [f.maxX, y1, f.maxZ], [f.minX, y1, f.maxZ], [mx, ym, f.maxZ + 9], 0.9);
-      } else {
-        const inner = col.n[1] > 0 ? f.minZ : f.maxZ;
-        quad([f.minX, yb, inner], [f.minX, y1, inner], [f.maxX, y1, inner], [f.maxX, yb, inner], [mx, ym, inner - col.n[1] * 9], 0.85);
-        quad([f.minX, yb, f.minZ], [f.minX, yb, f.maxZ], [f.minX, y1, f.maxZ], [f.minX, y1, f.minZ], [f.minX - 9, ym, mz], 0.9);
-        quad([f.maxX, yb, f.minZ], [f.maxX, yb, f.maxZ], [f.maxX, y1, f.maxZ], [f.maxX, y1, f.minZ], [f.maxX + 9, ym, mz], 0.9);
+      const f = col.face, y1 = y0 + col.h, x = col.n[0] !== 0;
+      // the broken top: level with the wall outside, lower and uneven towards the inside
+      const along = x ? [f.minZ, f.maxZ] : [f.minX, f.maxX], out = x ? (col.n[0] > 0 ? f.maxX : f.minX) : (col.n[1] > 0 ? f.maxZ : f.minZ), inn = x ? (col.n[0] > 0 ? f.minX : f.maxX) : (col.n[1] > 0 ? f.minZ : f.maxZ);
+      const P = (a, d, y) => (x ? [d, y, a] : [a, y, d]), k = 3, drop = [];
+      for (let i = 0; i <= k; i++) drop.push(0.02 + rnd() * 0.12);
+      for (let i = 0; i < k; i++) {
+        const a0 = along[0] + (along[1] - along[0]) * i / k, a1 = along[0] + (along[1] - along[0]) * (i + 1) / k;
+        quad(G, P(a0, out, y1), P(a1, out, y1), P(a1, inn, y1 - drop[i + 1]), P(a0, inn, y1 - drop[i]), colour(0.8 + rnd() * 0.3), core);
+        // the inner face under it (the outer face is the real wall, cut off at the stub's height)
+        quad(G, P(a0, inn, y1 - drop[i]), P(a1, inn, y1 - drop[i + 1]), P(a1, inn, y0), P(a0, inn, y0), colour(0.7 + rnd() * 0.2), core);
+      }
+      for (const [a, d] of [[along[0], drop[0]], [along[1], drop[k]]]) quad(G, P(a, out, y1), P(a, inn, y1 - d), P(a, inn, y0), P(a, out, y0), colour(0.75), core);
+      // loose stones along the top break its straight line
+      for (let i = 0; i < LU.crown; i++) {
+        const size = 0.07 + rnd() * 0.13, a = along[0] + (along[1] - along[0]) * rnd(), d = out + (inn - out) * (0.25 + rnd() * 0.6);
+        rock(G, P(a, d, y1 + size * 0.15), [size, size * (0.5 + rnd() * 0.5), size * (0.6 + rnd() * 0.4)], rnd, colour(0.75 + rnd() * 0.4));
       }
     }
-    // the rubble fill: a rough heightfield over the footprint, sloping to the ground at the edge when low
+    // the rubble heap: a rough smooth mound over the footprint, sloping to the ground at the edge when low
     const cell = S.rubbleCell, nx = Math.max(2, Math.round((c.maxX - c.minX) / cell)), nz = Math.max(2, Math.round((c.maxZ - c.minZ) / cell));
-    const low = layout.fill < 0.6, H = [];
+    const low = layout.fill < 0.6, H = [], base = G.kind.length;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-      const edge = Math.min(i, nx - i, j, nz - j) * cell;
-      const k = low ? Math.min(1, 0.12 + edge / 0.7) : 1;
-      H.push(y0 + layout.fill * k + (rnd() - 0.5) * 2 * S.rubbleNoise * (low ? k : 1) + (rnd() < 0.12 ? rnd() * 0.22 : 0));
+      const edge = Math.min(i, nx - i, j, nz - j) * cell, k = low ? Math.min(1, 0.12 + edge / 0.7) : 1;
+      const y = y0 + layout.fill * k + (rnd() - 0.5) * 2 * S.rubbleNoise * (low ? k : 1) + (rnd() < 0.12 ? rnd() * 0.22 : 0), col = colour(0.5 + rnd() * 0.3);
+      H.push(y);
+      G.pos.push(c.minX + (c.maxX - c.minX) * i / nx, y, c.minZ + (c.maxZ - c.minZ) * j / nz); G.col.push(col[0], col[1], col[2]); G.kind.push(KIND.lump);
     }
-    const pt = (i, j) => [c.minX + (c.maxX - c.minX) * i / nx, H[j * (nx + 1) + i], c.minZ + (c.maxZ - c.minZ) * j / nz];
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const a = pt(i, j), d = pt(i + 1, j), e = pt(i + 1, j + 1), g = pt(i, j + 1);
-      const flip = rnd() < 0.5;
-      tris.push(facing(a, flip ? d : e, g, up, this._colour(b.cls, rnd, 0.75 + rnd() * 0.3)));
-      tris.push(facing(flip ? d : a, flip ? e : d, flip ? g : e, up, this._colour(b.cls, rnd, 0.75 + rnd() * 0.3)));
+      const a = base + j * (nx + 1) + i, d = a + 1, e = a + nx + 2, g = a + nx + 1;
+      if ((i + j) & 1) G.idx.push(a, g, d, d, g, e); else G.idx.push(a, g, e, a, e, d);
     }
-    // broken lumps and slabs lying on the heap and spilled round it (drawn only: the fill's collider is the heap)
-    const spill = Math.min(b.margin, S.lumps.spill), n = Math.min(S.lumps.max, Math.round((c.maxX - c.minX) * (c.maxZ - c.minZ) * S.lumps.perM2));
+    // broken lumps, bricks and slabs lying on the heap and spilled round it (drawn only: the heap is the collider)
+    const spill = Math.min(b.margin, LU.spill), n = Math.min(LU.max, Math.round((c.maxX - c.minX) * (c.maxZ - c.minZ) * LU.perM2));
     for (let i = 0; i < n; i++) {
-      const out = low && rnd() < S.lumps.outside;
+      const out = low && rnd() < LU.outside;
       const x = c.minX + (c.maxX - c.minX) * rnd() + (out ? (rnd() - 0.5) * 2 * spill : 0), z = c.minZ + (c.maxZ - c.minZ) * rnd() + (out ? (rnd() - 0.5) * 2 * spill : 0);
       const inside = x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
       const gi = Math.min(nx, Math.max(0, Math.round((x - c.minX) / (c.maxX - c.minX) * nx))), gj = Math.min(nz, Math.max(0, Math.round((z - c.minZ) / (c.maxZ - c.minZ) * nz)));
-      const size = S.lumps.size[0] + (S.lumps.size[1] - S.lumps.size[0]) * rnd() * rnd();
-      lump(tris, [x, (inside ? H[gj * (nx + 1) + gi] : y0) + size * 0.2, z], size, rnd, this._colour(b.cls, rnd, 0.7 + rnd() * 0.5));
+      lumpOf(G, b.cls, [x, inside ? H[gj * (nx + 1) + gi] : y0, z], LU.size[0] + (LU.size[1] - LU.size[0]) * rnd() * rnd(), rnd, colour, 0.2);
     }
-    this._set(key, facets(tris, this.mat));
+    this._set(key, meshOf(G, this.mat));
   }
 
   // The removed part of the world as rigid pieces. removed: [{ mesh, polys }] (src/struct_cut.js); from: where the
-  // force comes from ({x, y, z}) or null for a plain fall; n: how many pieces; floor: world y they sink through.
-  throwPieces(removed, from, n, floor, seed) {
+  // force comes from ({x, y, z}) or null for a plain fall; n: how many pieces; floor: world y they sink through;
+  // life: s they last.
+  throwPieces(removed, from, n, floor, seed, life = S.fall.time) {
     if (!(n > 0)) return;
     const rnd = makeRnd(seed * 7 + 3), groups = new Map();
     let cx = 0, cy = 0, cz = 0, count = 0;
@@ -244,7 +203,7 @@ export class StructView {
         motion.set(g.sector, m);
       }
       this.group.add(piece);
-      this.pieces.push({ mesh: piece, v: new THREE.Vector3(...m.v), axis: new THREE.Vector3(...m.axis).normalize(), w: m.w, t: -m.delay, floor, rest: false });
+      this.pieces.push({ mesh: piece, v: new THREE.Vector3(...m.v), axis: new THREE.Vector3(...m.axis).normalize(), w: m.w, t: -m.delay, floor, rest: false, life, sink: Math.min(F.sink, life * 0.6) });
       this.stats.pieces++;
     }
   }
@@ -282,41 +241,70 @@ export class StructView {
   }
   _drop(p) { if (!p) return; this.group.remove(p.mesh); p.mesh.geometry.dispose(); }
 
-  // loose chunks and dust at pos, thrown along n ({x, y, z}, may be null: all round). scale: 1 a hole.
-  burst(pos, n, cls, scale, seed, floor) {
-    const fx = this.game.fx;
-    if (!fx) return;
-    const rnd = makeRnd(seed * 97 + 11), col = chunkColour(cls), spin = makeRnd(seed ^ 0x51ed);
-    const loose = Math.round(this._tier(S.debris) * scale), puffs = Math.round(this._tier(S.dust) * Math.min(2.5, scale));
-    if (fx.addDebris) for (let i = 0; i < loose; i++) {
-      const side = n ? (rnd() < 0.7 ? 1 : -1) : 0, sp = 1.5 + rnd() * 5;
-      _p.set(pos.x + (rnd() - 0.5) * 0.9 * scale, pos.y + (rnd() - 0.3) * 0.9 * scale, pos.z + (rnd() - 0.5) * 0.9 * scale);
-      _v.set((n ? n.x * side * sp : 0) + (rnd() - 0.5) * 3.5, 0.5 + rnd() * 3.8, (n ? n.z * side * sp : 0) + (rnd() - 0.5) * 3.5);
-      const k = 0.05 + Math.pow(rnd(), 1.8) * 0.2, d = 0.75 + rnd() * 0.5;
-      _c.setRGB(col[0] * d, col[1] * d, col[2] * d);
-      fx.addDebris(_p, _v, _s.set(k, k * (0.5 + rnd() * 0.5), k * (0.6 + rnd() * 0.6)), _c, 4 + rnd() * 4, floor, spin, true, cls === 'wood' ? 'wood' : 'concrete');
+  // A break at pos: chunks and dust thrown along n ({x, y, z}: the way the blast pushes; null: all round).
+  // scale: 1 a hole. o: { span ([x, y, z] half size of the opening the chunks start in), top (world y of its
+  // upper edge: what crumbles afterwards falls from there) }.
+  burst(pos, n, cls, scale, seed, floor, o = {}) {
+    const g = this.game, fx = g.fx, rnd = makeRnd(seed * 97 + 11), C = S.chunk, span = o.span || [0.45 * scale, 0.45 * scale, 0.45 * scale];
+    const count = Math.round(this._tier(S.thrown) * scale), top = o.top ?? pos.y + span[1];
+    const P = this.chunks.pools, cap = this._tier(S.chunkPool), shadow = this._tier(S.chunkShadow) > 0;
+    for (const pool of P) { pool.limit = Math.min(pool.cap, cap); pool.mesh.castShadow = shadow; }
+    for (let i = 0; i < count; i++) {
+      const late = rnd() < C.late, back = n && rnd() < C.back ? -1 : 1, size = C.size[0] + (C.size[1] - C.size[0]) * Math.pow(rnd(), 1.6) * Math.min(1.5, scale);
+      const [kind, half, of] = chunkOf(cls, size, rnd), col = this._colour(cls, rnd, 0.8 + rnd() * 0.4, of);
+      const sp = late ? 0.3 : (C.speed[0] + (C.speed[1] - C.speed[0]) * rnd() * rnd()) * (back < 0 ? 0.5 : 1);
+      _p.set(pos.x + (rnd() - 0.5) * 2 * span[0], late ? top - rnd() * 0.15 : pos.y + (rnd() - 0.5) * 2 * span[1], pos.z + (rnd() - 0.5) * 2 * span[2]);
+      if (n) _v.set(n.x * back * sp + (rnd() - 0.5) * C.side, 0, n.z * back * sp + (rnd() - 0.5) * C.side);
+      else { const a = rnd() * 6.283; _v.set(Math.cos(a) * sp * 0.6, 0, Math.sin(a) * sp * 0.6); }
+      _v.y = late ? 0 : C.up[0] + (C.up[1] - C.up[0]) * rnd() * (n ? 1 : 0.5);
+      this.chunks.throw(kind, _p, _v, half, col, floor, late ? C.lateFor * rnd() : 0, rnd);
       this.stats.loose++;
     }
-    if (!fx.particles) return;
-    const dc = new THREE.Color(0.34 + col[0] * 0.55, 0.32 + col[1] * 0.55, 0.3 + col[2] * 0.55);
+    if (!fx || !fx.particles) return;
+    const look = this._colour(cls, () => 0.5, 1, madeOf(cls)[1] >= 0 ? 'coat' : null), dc = new THREE.Color(0.3 + look[0] * 0.6, 0.29 + look[1] * 0.6, 0.27 + look[2] * 0.6);
+    const puffs = Math.round(this._tier(S.dust) * Math.min(2.5, scale)), k = Math.min(1.8, scale);
     for (let i = 0; i < puffs; i++) {
-      _p.set(pos.x + (rnd() - 0.5) * 1.6 * scale, pos.y + (rnd() - 0.2) * 1.2 * scale, pos.z + (rnd() - 0.5) * 1.6 * scale);
-      _v.set((rnd() - 0.5) * 1.1 + (n ? n.x * (rnd() - 0.3) * 1.4 : 0), 0.15 + rnd() * 0.5, (rnd() - 0.5) * 1.1 + (n ? n.z * (rnd() - 0.3) * 1.4 : 0));
-      PUFF.color = dc; PUFF.life = 3 + rnd() * 3.5; PUFF.size0 = 0.7 * Math.min(1.6, scale); PUFF.size1 = (2.2 + rnd() * 1.6) * Math.min(1.8, scale);
-      PUFF.alpha = 0.34 + rnd() * 0.2; PUFF.rot = rnd() * 6.28; PUFF.rotVel = (rnd() - 0.5) * 0.3; PUFF.tile = i % 2 ? TILE.billow : TILE.smoke; PUFF.floor = undefined;
+      // a third is blown through the opening, a third rolls out along the ground, the rest hangs where the wall was
+      const mode = i % 3, side = n ? (rnd() < 0.72 ? 1 : -1) : 0;
+      _p.set(pos.x + (rnd() - 0.5) * 2 * span[0], mode === 1 ? floor + 0.25 + rnd() * 0.3 : pos.y + (rnd() - 0.3) * 1.6 * span[1], pos.z + (rnd() - 0.5) * 2 * span[2]);
+      const out = mode === 0 ? 2.5 + rnd() * 4 : mode === 1 ? 1 + rnd() * 2 : rnd() * 0.8, a = rnd() * 6.283, sw = mode === 1 ? 1.4 : 0.6;
+      _v.set((n ? n.x * side * out : Math.cos(a) * out * 0.6) + (rnd() - 0.5) * sw, mode === 1 ? 0.05 : 0.15 + rnd() * 0.5, (n ? n.z * side * out : Math.sin(a) * out * 0.6) + (rnd() - 0.5) * sw);
+      PUFF.color = dc; PUFF.life = (mode === 1 ? 4.5 : 3) + rnd() * 3.5; PUFF.size0 = (mode === 0 ? 0.5 : 0.8) * k; PUFF.size1 = (mode === 1 ? 3 : 2.2) * k * (0.8 + rnd() * 0.6);
+      PUFF.alpha = (mode === 1 ? 0.24 : 0.36) + rnd() * 0.18; PUFF.drag = mode === 0 ? 2.2 : 1.1; PUFF.gravity = 0; PUFF.wind = mode === 1 ? 0.3 : 0.6; PUFF.fadeIn = 0.1;
+      PUFF.rot = rnd() * 6.28; PUFF.rotVel = (rnd() - 0.5) * 0.3; PUFF.tile = i % 2 ? TILE.billow : TILE.smoke; PUFF.floor = undefined;
       fx.particles.spawn(PUFF);
       this.stats.puffs++;
     }
+    // grit thrown with the chunks, then dust and grit that keep falling from the broken edge
+    const gc = new THREE.Color(look[0] * 0.9, look[1] * 0.9, look[2] * 0.9), grit = Math.round(this._tier(S.grit) * Math.min(2, scale));
+    for (let i = 0; i < grit; i++) {
+      const side = n ? (rnd() < 0.7 ? 1 : -1) : 0, sp = 1 + rnd() * 6, a = rnd() * 6.283;
+      _p.set(pos.x + (rnd() - 0.5) * 2 * span[0], pos.y + (rnd() - 0.5) * 2 * span[1], pos.z + (rnd() - 0.5) * 2 * span[2]);
+      _v.set((n ? n.x * side * sp : Math.cos(a) * sp * 0.5) + (rnd() - 0.5) * 2, 0.5 + rnd() * 4, (n ? n.z * side * sp : Math.sin(a) * sp * 0.5) + (rnd() - 0.5) * 2);
+      this._grit(gc, 0.9 + rnd() * 0.9, floor, rnd);
+    }
+    if (this._tier(S.grit) > 0) {
+      if (this.trickles.length >= TRICKLES_MAX) this.trickles.shift();
+      this.trickles.push({ at: [pos.x, top, pos.z], span, left: S.trickle.time, next: 0, dust: dc, grit: gc, floor, rnd, k });
+    }
+  }
+  // one grain at _p moving at _v
+  _grit(col, life, floor, rnd) {
+    PUFF.color = col; PUFF.life = life; PUFF.size0 = 0.03 + rnd() * 0.05; PUFF.size1 = PUFF.size0 * 0.7; PUFF.alpha = 0.9; PUFF.drag = 0.3; PUFF.gravity = 9.8;
+    PUFF.wind = 0; PUFF.fadeIn = 0; PUFF.rot = rnd() * 6.28; PUFF.rotVel = (rnd() - 0.5) * 8; PUFF.tile = TILE.chip; PUFF.floor = floor;
+    this.game.fx.particles.spawn(PUFF);
   }
 
   update(dt) {
+    this.chunks.update(dt);
+    if (this.trickles.length) this._trickle(dt);
     if (!this.pieces.length) return;
     const F = S.fall;
     let gone = false;
     for (const p of this.pieces) {
       p.t += dt;
       if (p.t <= 0) continue;
-      const m = p.mesh, left = F.time - p.t;
+      const m = p.mesh, left = p.life - p.t;
       if (!p.rest) {
         p.v.y -= F.gravity * dt;
         m.position.addScaledVector(p.v, dt);
@@ -324,9 +312,28 @@ export class StructView {
         const r = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius * 0.35 : 0.2;
         if (m.position.y - r <= p.floor) { m.position.y = p.floor + r; p.rest = true; }
       }
-      if (left < F.sink) { const k = Math.max(0, left / F.sink); m.scale.setScalar(k); m.position.y -= dt * 0.25; }
+      if (left < p.sink) { const k = Math.max(0, left / p.sink); m.scale.setScalar(k); m.position.y -= dt * 0.25; }
       if (left <= 0) { this._drop(p); p.dead = true; gone = true; }
     }
     if (gone) this.pieces = this.pieces.filter((p) => !p.dead);
+  }
+  // breaks still settling: thin dust sifting down from the broken edge, a grain now and then
+  _trickle(dt) {
+    const fx = this.game.fx, T = S.trickle;
+    for (const t of this.trickles) {
+      t.left -= dt; t.next -= dt;
+      if (t.next > 0 || !fx || !fx.particles) continue;
+      t.next = T.every * (1 + (1 - t.left / T.time) * 3); // thinning out
+      const rnd = t.rnd;
+      _p.set(t.at[0] + (rnd() - 0.5) * 2 * t.span[0], t.at[1] - rnd() * 0.1, t.at[2] + (rnd() - 0.5) * 2 * t.span[2]);
+      _v.set((rnd() - 0.5) * 0.3, -0.2, (rnd() - 0.5) * 0.3);
+      if (rnd() < 0.6) this._grit(t.grit, 0.7 + rnd() * 0.6, t.floor, rnd);
+      else {
+        PUFF.color = t.dust; PUFF.life = 1.2 + rnd(); PUFF.size0 = 0.12; PUFF.size1 = 0.5 + rnd() * 0.4; PUFF.alpha = 0.22; PUFF.drag = 0.6; PUFF.gravity = 1.6;
+        PUFF.wind = 0.3; PUFF.fadeIn = 0.1; PUFF.rot = rnd() * 6.28; PUFF.rotVel = 0; PUFF.tile = TILE.smoke; PUFF.floor = undefined;
+        fx.particles.spawn(PUFF);
+      }
+    }
+    this.trickles = this.trickles.filter((t) => t.left > 0);
   }
 }

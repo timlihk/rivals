@@ -1,5 +1,7 @@
-// Self-contained HTML stores the compressed files in inert nodes outside the JS bundle.
-// Re-entering an arena uses its Blob. Once converted, the DOM no longer holds the base64.
+// Self-contained HTML stores the compressed files in inert nodes outside the JS bundle: seven bits to a character
+// in the single-file page (src/dense_bytes.js), base64 in the packs page.
+// Re-entering an arena uses its Blob. Once converted, the DOM no longer holds the text.
+import { denseDecode } from './dense_bytes.js';
 const blobs = new Map();
 function fromBase64(encoded) {
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded);
@@ -10,7 +12,8 @@ function fromBase64(encoded) {
 export function takeEmbeddedBytes(path) {
   const node = document.getElementById('asset-' + path);
   if (!node) return null;
-  const bytes = fromBase64(node.textContent);
+  const text = node.textContent;
+  const bytes = denseDecode(text) || fromBase64(text);
   node.remove();
   return bytes;
 }

@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { RENDER } from './config_render.js';
+import { WX_UNIFORMS } from './weather_surface.js';
 
 const R = RENDER.reflect;
 const URL_OFF = /[?&]reflect=0(&|$)/.test(globalThis.location?.search || '');
@@ -129,7 +130,7 @@ export class ReflectCapturePass extends Pass {
     this.depthK = null;   // [kx, ky]: the world's rect of the depth texture below world scale 1 (src/world_rect.js)
     this.target = null;
     this.w = 2; this.h = 2;
-    this.frame = 0; this.fresh = false;
+    this.frame = 0; this.fresh = false; this.resting = false;
     this.uniforms = RF_UNIFORMS; // tuning and probes
     this.vp = new THREE.Matrix4();
     this.material = new THREE.ShaderMaterial({
@@ -170,8 +171,11 @@ export class ReflectCapturePass extends Pass {
 
   setSize(w, h) { this.w = w; this.h = h; this.resizeTarget(); }
 
-  // Around the world draw: the materials trace only while a capture of the frame before exists.
+  // Around the world draw: the materials trace only while a capture of the frame before exists. A tier with
+  // `wetOnly` (the tablet) rests while the ground is dry: no capture, and the materials skip their block.
   begin() {
+    this.resting = !!this.cfg?.wetOnly && !(WX_UNIFORMS.wxWet.value > R.wetFrom);
+    if (this.resting) this.fresh = false;
     RF_UNIFORMS.rfOn.value = this.enabled && this.fresh && this.target ? 1 : 0;
     RF_UNIFORMS.rfK.value.y = this.jitter ? (this.frame % 64) * 7.31 : 0;
   }
@@ -179,7 +183,7 @@ export class ReflectCapturePass extends Pass {
 
   render(renderer, writeBuffer, readBuffer) {
     const depth = readBuffer.depthTexture;
-    if (!depth || !this.target) { this.fresh = false; return; }
+    if (!depth || !this.target || this.resting) { this.fresh = false; return; }
     const u = this.material.uniforms, cam = this.camera, pi = cam.projectionMatrixInverse.elements;
     u.tColor.value = readBuffer.texture; u.tDepth.value = depth;
     u.uZ.value.set(pi[11], pi[15]);

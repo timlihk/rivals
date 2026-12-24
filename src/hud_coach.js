@@ -221,7 +221,8 @@ export class HudCoach {
 
   _canShowNow() {
     const g = this.game;
-    return this._inHud && !this._paused && g.state === 'live' && !!g.player?.alive && !g.input?.scoreHeld;
+    // (not while the drone is flown: its own HUD is up, and a tip about walking keys would be wrong there)
+    return this._inHud && !this._paused && g.state === 'live' && !!g.player?.alive && !g.input?.scoreHeld && !g.input?.flyMode;
   }
 
   _setVisible(on) {

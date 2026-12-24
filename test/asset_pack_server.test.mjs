@@ -150,7 +150,7 @@ test('server.js serves a pack and refuses traversal, bad hashes, and size mismat
     const page = await rawHttp(goodPort, 'GET', '/rivals.html');
     assert.equal(page.status, 200);
     // no-cache (not no-store), as on the edge: the strong ETag revalidates the page instead of re-downloading it
-    assert.equal(page.headers['cache-control'], 'no-cache');
+    assert.equal(page.headers['cache-control'], 'no-cache, no-transform');
     assert.match(page.headers.etag, /^"[0-9a-f]{64}"$/);
     assert.equal(page.body.includes('PAGE-OK'), true);
     const mismatch = await rawHttp(badPort, 'GET', '/packs/' + bad.file);

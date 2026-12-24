@@ -496,6 +496,7 @@ export class HUD {
     putClass(sb, 'on', (bar < 0.995 || sf < 0.995) && p.alive);
     putClass(sb, 'out', p.scoped ? br.state === 'exhausted' || sta.exhausted : sta.exhausted);
     const t = Math.max(0, Math.ceil(g.roundTime));
+    putClass($('timer'), 'hold', g.mode === 'duel' && g.state === 'live' && !!(g._hold && g._hold.held)); // the clock waits for a drone
     if (t !== this._sec) {
       this._sec = t;
       const s = t % 60;

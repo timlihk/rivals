@@ -43,10 +43,20 @@ export const FP_ELBOW = {
 };
 // give: share of the way past that range the forearm still goes toward a far-off elbow.
 export const FP_WRIST = { flex: 0.45, extend: 0.6, ulnar: 0.5, radial: 0.3, give: 0.35 };
-// Hip carry of the long guns (trigger hand on a pistol grip): moved [x, y, z] (m, camera space) from where the
-// builders put it, up and away from the eye, so the trigger hand and its wrist are in the picture instead of
-// below its edge. Aiming is not affected (the ADS pose has its own position).
-export const FP_CARRY = { styles: ['pistol'], shift: [-0.015, 0.026, -0.03] };
+// Hip carry of the long guns (trigger hand on a pistol grip), on top of where the builders put it: shift [x, y, z]
+// (m, camera space) and rot [pitch, yaw, roll] (rad). The builders shoulder the gun at its true place, 10-15 cm from
+// the eye, where the trigger hand is below the picture and three times the size of the other one. Carried a forearm's
+// length further out, a little right and down, and canted top-outward, the grip and the fingers round it are in the
+// lower right of the picture and the gun covers less of it. Aiming is not affected (the ADS pose has its own
+// position and the rotation fades out).
+// drop: how far down its pistol grip (along the grip axis, m) the trigger hand of a built-in gun sits below where its
+// builder put it: the builders had the fist round the top of the grip with half the grip showing under it. none: the
+// guns with a stock wrist instead of a separate grip. (The service weapons' grip points are in their manifests.)
+export const FP_CARRY = { styles: ['pistol'], shift: [0.03, -0.014, -0.18], rot: [0, -0.03, -0.24], drop: 0.03, none: ['shotgun', 'sniper'] };
+// Sprint carry of those guns: offset [x, y, z] (m) and turn [pitch, yaw, roll] (rad) at full sprint, from the hip
+// carry: brought in low across the body, muzzle up and to the left, so the gun lies diagonally over the lower right
+// of the picture with both hands on it and the way ahead is clear. other: every other weapon (as before).
+export const FP_SPRINT = { pos: [-0.07, -0.05, 0.08], rot: [0.02, 0.66, 0.42], other: { pos: [-0.02, -0.02, 0.02], rot: [-0.16, 0.36, 0.32] } };
 // The throwing hand (viewmodel_frag.js), camera space (m; x right, y up, -z ahead). hold: the wrist while a grenade
 // is held; toss: at the far end of the throw; fwd / palm and tossFwd / tossPalm: the hand's direction (wrist to
 // knuckles) and palm normal in the two; swing: share of the throw's pulse that carries the hand there; rise / fall:
@@ -82,14 +92,17 @@ export const FP_SEAT = {
     support: { roll: [0, 0], yaw: [-0.35, 0.35], rest: [-0.1, 0.6], thumb: 'bore' }, handgun: { roll: [0, 0], yaw: [0, 0], thumb: 'bore' },
   },
   step: 0.0873, rest: [-0.25, 0.1], stiff: [0.3, 0.1], back: 0.065, seat: 0.04,
-  rev: 2, // raise when seating, elbows or grip styles change: baked service-weapon fits of another rev are refitted at run time
+  rev: 3, // raise when seating, elbows or grip styles change: baked service-weapon fits of another rev are refitted at run time
 };
 
 // Reloads: share of each weapon's reload tilt that is applied (the full tilt rolled guns nearly on their
 // side), and how far the magazine travels (share of magDrop) so the support hand stays in view with it.
 export const FP_RELOAD = {
   holdIn: 13, holdOut: 15, // 1/s: how fast a gun loaded shell by shell is carried up to the loading pose, and back
-  tilt: 0.8, magHold: 0.4, lift: 0.045, pull: -0.03, pitch: 0.16, // lift: up, pull: away (m), pitch: muzzle up (rad)
+  tilt: 0.8, lift: 0.045, pull: -0.03, pitch: 0.16, // lift: up, pull: away (m), pitch: muzzle up (rad)
+  // the magazine in the support hand (viewmodel_load.js magPath): it goes `clear` of magDrop out of the well over the
+  // first clearAt of its travel, then `away` [x, y, z] (gun space, m): down to the belt and out of the picture
+  clear: 0.55, clearAt: 0.4, away: [-0.05, -0.2, 0.2],
   handReturn: 0.075,  // s (60-90 ms) support hand ease-back after reload cancel
   hideOff: 0.95,      // off fraction past the lower edge where a withdrawn mag hides
   withdrawEnd: 0.28,  // reload fraction when withdrawn mag clears the lower edge
@@ -97,7 +110,22 @@ export const FP_RELOAD = {
   resumeInsert: 0.24, // reload fraction when fresh mag enters from below (resumed from 'out')
   handEnd: 0.72,      // reload fraction when support hand finishes returning after H.magIn
 };
-
+// The reload pose of a magazine-fed gun that defines none: [dx, dy, dz (m), roll, pitch (rad)] at the middle of the
+// reload, and yaw: brought in and up with the muzzle a little up and left and the magazine well turned to the
+// support hand, the gun still pointing down range (not across the picture).
+export const FP_RELOAD_POSE = { pose: [-0.045, 0.02, 0.05, -0.42, 0.14], yaw: 0.2 };
+// Loading shell by shell (viewmodel_load.js). ports: the loading port per weapon (gun space, m); pose / yaw: the
+// gun's reload pose, rolled so the port under the receiver faces the support hand. One shell, by share of its time:
+// the hand comes up from `from` (relative to the port) to `seat` by `reach`, pushes the shell `push` into the tube by
+// `home`, and drops back. show / gone: when the shell is first drawn, and how far in it stops being drawn.
+// hand: the support hand on the carrier [grip point, elbow, axis index->little, palm side] (viewmodel_arms.js).
+export const FP_LOAD = {
+  ports: { shotgun: [0, -0.052, -0.035], benelli: [0, -0.04, -0.06] },
+  gun: { pose: [-0.05, -0.01, 0.0, -1.0, 0.0], yaw: 0.08 },
+  from: [-0.03, -0.2, 0.17], seat: [0, -0.014, 0.05], push: [0, 0.006, -0.055], reach: 0.42, home: 0.62, show: 0.12, gone: 0.8,
+  pose: [0.004, -0.016, 0.04, -0.2, -0.3, 0.3, 0.94, 0, -0.34, 0.1, -1, 0.15],
+  shell: { r: 0.0098, len: 0.06, head: 0.012, color: 0x7d1a12 },
+};
 // Slide (player.slide 0..1): holder offset (m) and rotation (rad) at full slide; adsKeep = share removed
 // while aiming down sights, so ADS stays on target.
 export const FP_SLIDE = { pos: [-0.015, -0.03, 0.03], rot: [0.08, 0.06, 0.22], adsKeep: 0.85 };
@@ -174,6 +202,8 @@ export const FP_HAND = {
     tube: { autoBack: [0.045, 0.08], seat: 0.045, lean: [0.05, 0, -0.04, -0.1], start: [0.2, 0.25, 0.15], thumb: SIDE_THUMB },
     palm: { back: 0.07, seat: 0.023, lean: [0.1, 0.02, -0.06, -0.14], start: [0.3, 0.42, 0.28], max: [0.5, 0.6, 0.4], free: [0.25, 0.3, 0.2], thumb: { from: [0.9, 0.3, 0.1], to: [0.5, 0.6, -0.7], toward: [0, 0.3, -1], max: [0.3, 0.4], free: [0.4, 0.2, 0.2] } },
     open: { back: 0.07, seat: 0.03, fixedSeat: true, lean: [0.12, 0.03, -0.07, -0.16], fixed: [[0.06, 0.1, 0.06], [0.04, 0.08, 0.05], [0.06, 0.1, 0.06], [0.1, 0.14, 0.08]], thumb: { fixed: [0.8, 0.6, -0.1], curls: [0.05, 0.1] } },
+    // a shell lying along the fingers, the thumb behind it
+    shell: { back: 0.075, seat: 0.012, fixedSeat: true, lean: [0.04, 0, -0.03, -0.07], fixed: [[0.55, 0.85, 0.5], [0.6, 0.9, 0.5], [0.7, 0.95, 0.55], [0.8, 1.0, 0.55]], thumb: { fixed: [0.2, 0.85, -0.55], curls: [0.3, 0.45] } },
     relaxed: { back: 0.07, seat: 0.03, fixedSeat: true, lean: [0.06, 0, -0.04, -0.1], fixed: [[0.35, 0.5, 0.3], [0.45, 0.6, 0.35], [0.5, 0.65, 0.4], [0.55, 0.7, 0.4]], thumb: { fixed: [0.6, 0.72, -0.35], curls: [0.2, 0.3] } },
   },
 };

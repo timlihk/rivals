@@ -70,7 +70,7 @@ export class Gunner {
     if (this.bot.game.time < this.unseenUntil) this.react = Math.max(this.react, D.unseenReact ?? D.reaction);
     this.settleT = 0; this.suppLeft = 0;
     if (!recent) this.shots = 0;
-    // ROOKIE (headBias 0) aims squarely at torso so recoil doesn't accidentally headshot a child
+    // ROOKIE (headBias 0) aims squarely at torso so recoil doesn't accidentally headshot a new player
     this.headBias = D.headBias <= 0 ? 0 : (Math.random() < D.headBias ? rand(0.75, 1) : rand(0.05, 0.25));
     this.missSide = Math.random() < 0.5 ? -1 : 1;
     this.burstLeft = 0; this.pauseT = 0;

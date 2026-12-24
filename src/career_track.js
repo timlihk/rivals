@@ -71,7 +71,7 @@ export class CareerTracker {
     const live = this._live(true, row, won), p = goalProgress(this.goal, live), r = row || {};
     const run = {
       mode: mode || this._mode(), map, won: !!won, kills: live.kills, heads: live.heads, assists: r.a || 0, shots: live.shots, hits: live.hits,
-      bestStreak: live.bestStreak, medals: live.medals, wave: live.wave, cleared: Math.max(0, live.wave - 1), revives: this.notes.revive, bosses: this.notes.boss,
+      bestStreak: live.bestStreak, medals: live.medals, wave: live.wave, cleared: Math.max(0, live.wave - (won && g.coop ? 0 : 1)), revives: this.notes.revive, bosses: this.notes.boss,
       humans: humans || 1, goal: { id: this.goal.id, done: this.done || p.done },
     };
     const out = applyMatch(this.settled.before, run);

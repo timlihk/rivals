@@ -220,9 +220,13 @@ export const RENDER = {
   // built and measured on 2026-12-23: 0.1-0.25 ms on a 2.0-2.2 ms frame of the tablet preset in desktop Chrome (touch
   // page, 2360x1640), for a change one has to look for in a side-by-side; it is not in the table. A tier added here
   // gets its own programs (src/gi_shader.js) and the capture pass without further wiring.
+  // Tablet (2026-12-24): a short version that works only while the ground is wet (`wetOnly`): in rain open ground
+  // mirrors what stands on it toward the horizon, which is the part of this a player sees without a side-by-side.
+  // Dry, the capture pass does not run and the materials skip the block on a uniform, so a dry match pays nothing.
   reflect: {
     tiers: {
       high: { scale: 0.5, steps: 20, refine: 4, step0: 0.18, grow: 1.25, thickness: 0.6, maxRough: 0.5, mips: 5, strength: 1, film: 1 },
+      tablet: { scale: 1 / 3, steps: 9, refine: 2, step0: 0.3, grow: 1.5, thickness: 0.9, maxRough: 0.18, mips: 4, strength: 1, film: 1, wetOnly: true },
     },
     // The rain's water film on open ground (tiers with `film`, its strength): f0 of water, the film's own roughness
     // and the capture level it reads, `up` the world-normal y over which a face counts as ground, `patch` the band of
@@ -233,11 +237,17 @@ export const RENDER = {
     edge: 0.08,           // fraction of the screen over which a hit near the border fades to the environment map
     fadeFrom: 0.5,        // share of maxRough below which the reflection is at full strength (glass, water, polished floors;
                           // painted steel in between shows part of it: its ribs break a full-strength image into teeth)
+    wetFrom: 0.02,        // ground wetness (src/weather.js) above which a `wetOnly` tier works
     spread: 0.05,         // per metre of ray: how fast the reflected image reaches its roughness's full blur
     jitter: 0.5,          // share of a step the per-pixel dither moves the samples by
     clamp: 8,             // brightest value the capture keeps (scene units)
     zSky: 60000,          // view distance written for the sky (fits a half float; no ray lands on it)
   },
+  // The scene pass's scanned clutter (src/scene_props.js): `cell` m, the side of the squares its models are merged
+  // in (one mesh a material and square, so the frustum and the sun's shadow box cull what is not near);
+  // `cull` m by preset, the distance past which a square is not drawn at all (0: always drawn) and `back` the share
+  // of it at which it comes back (no flicker at the line); `maxRadius` m, the largest mesh that is culled this way.
+  scene: { cell: 16, cull: { tablet: 48, high: 90, ultra: 0 }, back: 0.92, maxRadius: 24 },
   // Ultra tier (src/render_ultra.js and the material side in src/gi_ultra.js).
   ultra: {
     vmDepth: 0.004,       // the view model is drawn into depth range [0, vmDepth] (no depth clear); TAA masks it by depth

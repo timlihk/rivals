@@ -2,7 +2,8 @@
 // where they go when they have nothing to fight, with wrappers installed once and active in this mode only:
 //   enemies   walk to the nearest living player leg after leg; a rusher keeps running while it shoots; a marksman
 //             stops at COOP.marksStop and holds an angle; nobody hides for long once no player is in sight
-//   buddy     stays near its human; a team-mate down goes before everything: it runs there and stands by them
+//   buddy     stays near its human; a team-mate down goes before everything: it runs there and stands by them;
+//             while its human stands in a beacon it comes into the ring too (two charge twice as fast)
 //   aimCoopBots(game, D, blues)   host side, twice a second: bot.coopAim (enemies) / bot.coopHelp, bot.coopLead (buddy)
 import { Brain } from './bot_brain.js';
 import { PLAYER } from './config.js';
@@ -10,6 +11,7 @@ import { COOP } from './config_coop.js';
 import { ctfHop } from './ctf_bot_nav.js';
 import { manOf } from './coop_rules.js';
 import { nearest, living } from './coop_host.js';
+import { inBeacon } from './coop_beacon.js';
 
 const at = (m) => ({ id: m.id, x: m.x, y: m.y, z: m.z });
 
@@ -24,7 +26,8 @@ export function aimCoopBots(game, D, blues) {
     const h = nearest(e.body, others.some((m) => m.human) ? others.filter((m) => m.human) : others), l = nearest(e.body, humans);
     if (!!h !== !!e.coopHelp) e.coopGoT = 0;
     e.coopHelp = h ? at(h.o) : null;
-    e.coopLead = l ? at(l.o) : null;
+    const b = D.st.beacon, ring = l && b && !b.done && inBeacon(b, l.o);
+    e.coopLead = ring ? { id: l.o.id, x: b.x, y: b.y, z: b.z, r: COOP.beacon.radius * 0.6 } : l ? at(l.o) : null;
   }
 }
 
@@ -61,14 +64,15 @@ function toHelp(brain) {
 
 function follow(brain) {
   const bot = brain.bot, p = bot.coopLead, B = COOP.buddy, d = gap(bot, p);
+  const near = p.r ? 0.5 : B.near, far = p.r || B.far; // p.r: a ring to stand in, not a person to stay near
   brain.look = 'path'; brain.crouch = false; brain.fresh = false;
-  if (d > B.far) {
+  if (d > far) {
     brain.waiting = false;
     brain.speed = d > B.leash ? PLAYER.sprint * 0.85 : run(brain.D);
-    if (d > B.far * 2) { leg(brain, p, B.near); return; }
-    if (brain.dest && !brain.arrived() && gap2(brain.dest, p) < B.far) return;
-    const n = bot.game.nav.randomNear(p.x, p.y, p.z, B.near, B.far - 1, 6);
-    if (!n || !go0.call(brain, n)) leg(brain, p, B.near);
+    if (d > far * 2) { leg(brain, p, near); return; }
+    if (brain.dest && !brain.arrived() && gap2(brain.dest, p) < far) return;
+    const n = bot.game.nav.randomNear(p.x, p.y, p.z, near, Math.max(near + 0.5, far - 1), 6);
+    if (!n || !go0.call(brain, n)) leg(brain, p, near);
     return;
   }
   if (!brain.arrived()) return;
@@ -97,6 +101,8 @@ export function installCoopBots() {
     engage.call(this);
     const m = mode(this), bot = this.bot;
     if (m === 'help') { this.hold = false; toHelp(this); return; }
+    // its human stands in the beacon: it goes there even with an enemy in sight, shooting on the way
+    if (m === 'buddy' && bot.coopLead.r && gap(bot, bot.coopLead) > bot.coopLead.r) { this.hold = false; this.crouch = false; this.speed = run(this.D); if (leg(this, bot.coopLead, 0.5)) this.engageT = 1; return; }
     if (m !== 'enemy' || bot.coopKind !== 'rusher' || !bot.senses.visible || gap(bot, bot.coopAim) <= COOP.pushNear) return;
     this.hold = false; this.crouch = false; this.speed = run(this.D);
     if (leg(this, bot.coopAim, 2)) this.engageT = 1;
@@ -115,6 +121,7 @@ const SEARCHING = new Set(['investigate', 'hunt']);
 function offTask(brain, m) {
   const bot = brain.bot, S = bot.senses;
   if (m === 'help') return brain.goal !== 'engage';
+  if (m === 'buddy' && bot.coopLead.r) return brain.goal !== 'engage' && gap(bot, bot.coopLead) > bot.coopLead.r; // into the ring first
   if (m === 'buddy') return SEARCHING.has(brain.goal) && gap(bot, bot.coopLead) > COOP.buddy.leash;
   if (S.visible) return false;
   if (bot.coopKind === 'rusher') return brain.goal !== 'engage' || brain.goalT > 3;

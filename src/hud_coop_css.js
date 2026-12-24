@@ -12,6 +12,12 @@ body.coop-on #tmTop { display: none !important; }
 .cp-sub { display: flex; justify-content: center; gap: 16px; margin-top: 1px; font-size: 13px; color: #d5dde6; }
 .cp-boss { margin-top: 6px; height: 10px; background: rgba(255,255,255,0.16); position: relative; }
 .cp-boss i { position: absolute; inset: 0 auto 0 0; background: #ff9d2e; }
+/* the beacon's bar is as tall as the leader's bar with its gap (16 px; 10 px on short screens), so the strip does not grow */
+.cp-bcn { margin-top: 2px; height: 14px; background: rgba(88,208,255,0.2); position: relative; overflow: hidden; }
+.cp-bcn i { position: absolute; inset: 0 auto 0 0; background: #2f9fd0; } .cp-bcn.on i { background: #c98f10; }
+.cp-bcn em { position: relative; display: block; font-size: 12px; line-height: 14px; font-weight: 700; font-style: normal; letter-spacing: 0.04em; padding: 0 6px; }
+#banner.cp-won h2 { color: #ffd34d; } #banner.cp-won p { color: #fff; }
+.cp-top.won { border-bottom-color: #ffd34d; } .cp-top.won .cp-line b { color: #ffd34d; }
 .cp-down { position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%); width: min(440px, 86vw); box-sizing: border-box; padding: 12px 16px;
   background: rgba(7,11,16,0.88); border: 2px solid #ffd34d; text-align: center; }
 .cp-down b { display: block; font-size: 24px; letter-spacing: 0.06em; color: #ffd34d; }
@@ -31,10 +37,11 @@ body.coop-on #voCap { top: max(13%, 96px); }
 .cp-mk.edge i { border-top: 0; border-bottom: 11px solid var(--mc,#fff); transform: rotate(var(--a,0rad)); }
 .cp-mk small { font-size: 12px; color: #d5dde6; }
 .cp-mk.k-help { --mc: #ffd34d; } .cp-mk.k-help b { color: #ffd34d; }
-.cp-mk.k-foe { --mc: var(--tm-red,#ff6a5c); } .cp-mk.k-leader { --mc: #ff9d2e; }
+.cp-mk.k-foe { --mc: var(--tm-red,#ff6a5c); } .cp-mk.k-leader { --mc: #ff9d2e; } .cp-mk.k-zone { --mc: #58d0ff; } .cp-mk.k-zone b { color: #9fe4ff; }
 @media (max-height: 480px) {
   .cp-top { top: 6px; min-width: 240px; padding: 3px 12px 4px; } .cp-line b { font-size: 18px; } .cp-line span { font-size: 14px; } .cp-sub { font-size: 12px; gap: 12px; }
-  .cp-boss { height: 7px; margin-top: 3px; } body.coop-on #voCap { top: max(13%, 68px); } .cp-last { top: calc(max(13%, 68px) + 60px); font-size: 15px; }
+  .cp-boss { height: 7px; margin-top: 3px; } .cp-bcn { height: 12px; margin-top: 1px; } .cp-bcn em { font-size: 10.5px; line-height: 12px; }
+  body.coop-on #voCap { top: max(13%, 74px); } .cp-last { top: calc(max(13%, 74px) + 60px); font-size: 15px; }
   .cp-down { bottom: 16%; padding: 7px 12px; width: min(380px, 60vw); } .cp-down b { font-size: 18px; } .cp-down span { font-size: 14px; } .cp-bar { height: 9px; margin-top: 5px; }
 }
 `;

@@ -53,6 +53,12 @@ export const FP_GRIPS = {
   },
 };
 
+// Fit tweaks of the service weapons (assets/weapons_real), which take their hand poses from their manifests.
+// Benelli: the trigger hand's thumb goes round the pistol grip; laid forward it stood up beside the receiver.
+export const SERVICE_TWEAK = {
+  benelli: { r: { thumb: { from: [0.15, -0.25, -1], to: [0.1, 0.9, -0.45], toward: [0, 1, -0.1], max: [0.6, 0.8], free: [0.9, 0.2, 0.3] } } },
+};
+
 const SLOT = { at: 0, elbow: 3, axis: 6, palm: 9 };
 function patchPose(pose, o) {
   const out = pose.slice();

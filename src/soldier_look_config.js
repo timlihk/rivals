@@ -1,0 +1,59 @@
+// Tunables of the soldier's face, skin, eyes, goggles and kit colours (soldier_face.js bakes the atlas,
+// soldier_look.js gives each soldier his variant, soldier_look_shader.js shades them).
+// Pixel values are in the source sheets' own pixels (head 512, body 1024) unless a comment says otherwise.
+
+// Eyeballs: the two skinned eye meshes share one small island of the head sheet (centre, radius). They are moved
+// to a patch of their own in the atlas, `zoom` times larger, and painted there (soldier_face.js eyeTexel).
+export const EYE = {
+  bones: /_[LR]Eye$/, weight: 0.5,
+  centre: [135, 477.4], radius: 32, zoom: 3,
+  iris: 8.6, pupil: 3.1, limbal: 1.3,
+  sclera: [0.55, 0.52, 0.50], rim: [0.42, 0.25, 0.22], // white of the eye; the blood-shot part under the lids
+  irisOuter: [0.14, 0.08, 0.04], irisInner: [0.31, 0.19, 0.08], ring: [0.06, 0.04, 0.03],
+  glint: { at: [0.6, -4.3], r: 1.7, k: 0.8 }, // the sky's reflection, painted (the lit one comes from the shader)
+  rough: 0.07, glass: 0.4, // glass: its share of the lens's extra reflection (a white of the eye must not glow)
+  lid: 0.5, // brightness left at the top of the patch, under the upper lid
+};
+
+// Goggle lens on the head sheet: a rounded box with the nose notch cut out, dark tinted glass.
+export const LENS = {
+  box: [113, 387, 273, 429], corner: 11, notch: { x: 192, y: 403, half: 5, slope: 0.8 },
+  tint: [0.045, 0.05, 0.055], keep: 0.22, rough: 0.06, gasket: 0.085,
+};
+
+// Skin: where it is on the head sheet (the head island without the mouth interior), how the colour sheet is
+// sharpened and broken up, its roughness (oilier on the bright high points) and the relief taken from it.
+export const SKIN = {
+  island: { vMax: 0.66, mouth: [0.19, 0.575], dark: [0.07, 0.15] }, // dark: sRGB value range over which hair gives way to skin
+  sharpen: 0.5, pores: 0.05, mottle: 0.035,
+  rough: 0.52, roughNoise: 0.12, oil: 0.10,
+  relief: 1.8,
+  // per-soldier skin tones: linear multipliers on the scanned skin (the scan is the first). Paler skin is less
+  // saturated, so green and blue rise faster than red.
+  tones: [[1, 1, 1], [1.3, 1.4, 1.5], [1.65, 1.9, 2.15], [2.0, 2.45, 2.95], [0.8, 0.78, 0.76], [1.45, 1.6, 1.8]],
+};
+
+// The load-bearing vest: every island of the uniform sheet inside this box of the sheet (u0, v0, u1, v1).
+export const VEST = { box: [286 / 1024, 112 / 1024, 738 / 1024, 740 / 1024], material: 'sm002_body' };
+
+// Kit colours by kind (the order is the wire-free index stored per vertex). cloth / vest / helmet: linear colour
+// of a mid-value thread and the share of it over the scan (0 = the scan as it is); dye: share of the far team
+// dye this kind's torso takes (a dark armour stays dark at range, the helmet and bands carry the team).
+const scan = [0, 0, 0, 0];
+export const KIT = {
+  kinds: ['soldier', 'rusher', 'marksman', 'pilot', 'leader', 'heavy'],
+  looks: {
+    soldier: { cloth: scan, vest: [0.185, 0.16, 0.095, 0.86], helmet: scan, dye: 1 },
+    rusher: { cloth: [0.40, 0.31, 0.19, 0.9], vest: [0.36, 0.28, 0.17, 0.9], helmet: [0.085, 0.062, 0.042, 0.92], dye: 0.8 },
+    marksman: { cloth: [0.07, 0.115, 0.045, 0.92], vest: [0.055, 0.085, 0.04, 0.92], helmet: [0.06, 0.10, 0.04, 0.92], dye: 0.45 },
+    pilot: { cloth: [0.055, 0.06, 0.066, 0.92], vest: [0.075, 0.08, 0.085, 0.92], helmet: [0.56, 0.56, 0.53, 0.94], dye: 0.5 },
+    leader: { cloth: [0.022, 0.023, 0.027, 0.95], vest: [0.30, 0.235, 0.14, 0.92], helmet: [0.30, 0.235, 0.14, 0.92], dye: 0.4 },
+    heavy: { cloth: [0.15, 0.155, 0.16, 0.9], vest: [0.018, 0.019, 0.022, 0.96], helmet: [0.018, 0.019, 0.022, 0.96], dye: 0.3 },
+  },
+  shade: [0.3, 2.2], // thread colour x (a + b x the scan's own value): the scan's folds and seams stay
+  spread: 0.24, // per-soldier brightness spread of the cloth (0.24 = 0.88 .. 1.12)
+};
+
+// Glass (eyes, goggle lens): extra share of the map's reflection and of the sun's highlight over the 4 % a
+// plain dielectric returns, so a lens and an eye catch the light at match distances.
+export const GLASS = { env: 2.6, sun: 6 };

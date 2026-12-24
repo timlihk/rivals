@@ -128,8 +128,6 @@ export function serviceView(asset, sibling, M) {
   const hold = framing.hold[w.serviceId];
   if (hold) w.hip = w.hip.map((v, i) => v + hold.shift[i]);
   w.hipRot = hold ? [hold.pitch || 0, hold.yaw, 0] : [0, framing.hipYaw, 0];
-  w.reloadPose = framing.reloadPose;
-  w.reloadYaw = framing.reloadYaw;
   return w;
 }
 

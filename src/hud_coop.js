@@ -20,7 +20,9 @@ export class CoopHud {
     this.wave.id = 'coopWave'; this.left.id = 'coopLeft';
     line.append(this.wave, this.kind); sub.append(this.left, this.score, this.best);
     this.boss = el('div', 'cp-boss hidden'); this.bossFill = el('i'); this.boss.append(this.bossFill);
-    top.append(line, sub, this.boss);
+    this.bcn = el('div', 'cp-bcn hidden'); this.bcn.id = 'coopBeacon'; this.bcnFill = el('i'); this.bcnText = el('em'); this.bcn.append(this.bcnFill, this.bcnText);
+    top.append(line, sub, this.boss, this.bcn);
+    this.top = top;
     this.last = el('div', 'cp-last hidden');
     this.card = el('div', 'cp-down hidden'); this.card.id = 'coopDown';
     this.cardT = el('b'); this.cardS = el('span');
@@ -37,11 +39,15 @@ export class CoopHud {
 
   show(on) { this.root.classList.toggle('hidden', !on); document.body.classList.toggle('coop-on', !!on); }
 
-  // m: { wave, kind, left, score, best, boss: 0..1 | -1, last: text | '' }
+  // m: { wave, kind, left, score, best, boss: 0..1 | -1, last: text | '', beacon: null | { charge 0..1, on, text }, won }
   paintTop(m) {
     setText(this.wave, m.wave); setText(this.kind, m.kind); setText(this.left, m.left); setText(this.score, m.score); setText(this.best, m.best);
     this.boss.classList.toggle('hidden', !(m.boss >= 0));
     if (m.boss >= 0) width(this.bossFill, m.boss);
+    const b = m.boss >= 0 ? null : m.beacon;
+    cls(this.bcn, 'cp-bcn' + (b ? (b.on ? ' on' : '') : ' hidden'));
+    if (b) { width(this.bcnFill, b.charge); setText(this.bcnText, b.text); }
+    cls(this.top, 'cp-top' + (m.won ? ' won' : ''));
     this.last.classList.toggle('hidden', !m.last);
     if (m.last) setText(this.last, m.last);
   }

@@ -59,11 +59,18 @@ test('a co-op run counts its waves, a friend lifted up and a beaten leader; prac
   tr.update(0.016);
   assert.deepEqual(tr.goal, { id: 'wave', need: CAREER.goal.waveMin });
   tr.note('revive'); tr.note('boss'); tr.note('nonsense');
-  const out = tr.finish({ k: 12 }, { mode: 'coop', won: true, map: 'pier', humans: 2 });
+  const out = tr.finish({ k: 12 }, { mode: 'coop', won: false, map: 'pier', humans: 2 }); // the run ended in wave 6: five were cleared
   const by = Object.fromEntries(out.gained.parts.map((p) => [p.id, p.n]));
   assert.equal(by.waves, 5 * S.wave); assert.equal(by.revives, S.revive); assert.equal(by.bosses, S.boss); assert.equal(by.goal, S.goal); assert.equal(by.win, undefined);
   assert.equal(out.career.bestWave, 6);
   assert.ok(['together', 'wave3', 'wave5', 'lifesaver', 'boss'].every((id) => out.stickers.includes(id)), out.stickers.join());
+  // a won mission: every wave counts, and the win
+  fresh();
+  const w = new CareerTracker(fakeGame({ mode: 'coop', tdm: {}, coop: { st: { wave: 10, won: true }, best: { wave: 0 } }, _me: { key: '5:coop' } }));
+  w.update(0.016);
+  const won = w.finish({ k: 30 }, { mode: 'coop', won: true, map: 'pier', humans: 2 }), wb = Object.fromEntries(won.gained.parts.map((p) => [p.id, p.n]));
+  assert.equal(wb.waves, 10 * S.wave); assert.equal(wb.win, S.win);
+  assert.ok(won.stickers.includes('mission') && won.career.wins === 1, won.stickers.join());
   const p = new CareerTracker(fakeGame({ tdm: { practice: true }, _me: { key: '4:tdm' } }));
   assert.equal(p.finish({ k: 9 }, { mode: 'tdm', won: true }), null);
 });

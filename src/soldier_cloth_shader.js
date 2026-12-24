@@ -38,6 +38,7 @@ const response = `
   roughnessFactor = mix(atlasRough, .76+.08*rib+(atlasRough-.88)*.55, vKit.x);
   roughnessFactor = mix(roughnessFactor, clamp(atlasRough*(.92+.16*value), .5, .96), shell);
   roughnessFactor = mix(roughnessFactor, clamp(atlasRough+.035*(1.-value), .22, .90), vKit.z);
+  roughnessFactor = mix(roughnessFactor, atlasRough, glass); // wet eye, goggle lens (soldier_face.js)
   roughnessFactor = mix(roughnessFactor,.47+.34*sole,boot);
   diffuseColor.rgb = mix(diffuseColor.rgb,ink,lens);
   diffuseColor.rgb *= 1.+.04*rib;

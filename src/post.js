@@ -426,10 +426,10 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
     },
     // Start compiling the world's programs in the background (KHR_parallel_shader_compile), for the
     // loading screen: the driver links while the page goes on building weapon hands, soldiers and audio.
-    prewarmAsync(deadlineMs = 5000) {
+    prewarmAsync(deadlineMs = 5000, onProgress = null) {
       shadowCull.invalidate();
       const target = ultra.on ? ultra.worldTarget() : composer.renderTarget1;
-      return prewarmChunks(renderer, scene, camera, target, { deadlineMs });
+      return prewarmChunks(renderer, scene, camera, target, { deadlineMs, onProgress });
     },
     async warmFrame(deadlineMs = 3000, withVariants) {
       shadowCull.invalidate();
@@ -459,7 +459,7 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
     render(time) {
       fu.time.value = time;
       const cull = quality === 'low' ? RENDER.shadow.propCullLow : quality === 'tablet' ? RENDER.shadow.propCullTablet : 0;
-      shadowCull.props(camera, cull, propRoot());
+      shadowCull.props(camera, cull, propRoot(), RENDER.scene.cull[quality] || 0); // + the scene clutter, at its own distance
       // shadow cadence: a tablet redraws the sun's shadow map every other frame
       if (shadowEvery > 1) {
         renderer.shadowMap.autoUpdate = false;

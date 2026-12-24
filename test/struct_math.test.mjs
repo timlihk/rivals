@@ -2,7 +2,7 @@
 // interpolates attributes; a wall minus its holes is tiled by rectangles; a hole's outline contains its opening.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitPoly, carve, boxPlanes, prismPlanes, hull, holeOutline, subtractRects, fanCount, mixSeed } from '../src/struct_math.js';
+import { splitPoly, carve, boxPlanes, prismPlanes, hull, holeOutline, holeShape, inRing, subtractRects, fanCount, mixSeed } from '../src/struct_math.js';
 
 const rec = (x, y, z, ...a) => Float32Array.from([x, y, z, ...a]);
 const area = (polys) => polys.reduce((s, p) => {
@@ -68,6 +68,41 @@ test('holeOutline is convex, contains the opening and keeps a floor threshold st
   const o = holeOutline([0, 1.5, 0, 3], 8, 3, 7, [0.03, 0.15]);
   assert.ok(Math.min(...o.map((p) => p[0])) < -0.3 && Math.min(...o.map((p) => p[1])) < -0.3 && Math.max(...o.map((p) => p[1])) > 3.3);
   assert.equal(JSON.stringify(holeOutline([2, 3, 1, 2], 8, 3, 5, [0.03, 0.15])), JSON.stringify(holeOutline([2, 3, 1, 2], 8, 3, 5, [0.03, 0.15])), 'same seed, same outline');
+});
+
+test('holeShape: a ragged ring made of convex parts that contains the opening, stays within the jag and keeps a threshold', () => {
+  const jag = [0.04, 0.32], ringArea = (o) => Math.abs(o.reduce((s, a, i) => { const b = o[(i + 1) % o.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
+  const signed = (o) => o.reduce((s, a, i) => { const b = o[(i + 1) % o.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+  let ragged = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const rect = [2, 3.5, 0.4, 2.45], sh = holeShape(rect, 8, 3, seed, jag, true);
+    for (const part of sh.parts) {
+      assert.ok(part.length >= 3 && signed(part) > 0, 'a part runs counter-clockwise');
+      assert.equal(hull(part).length, part.length, `a part is convex (seed ${seed})`);
+    }
+    // the ring's area is the sum of its parts': the teeth stand on the core without overlapping
+    assert.ok(near(ringArea(sh.ring), sh.parts.reduce((s, q) => s + ringArea(q), 0), 1e-6), `ring = parts (seed ${seed})`);
+    for (const u of [rect[0], rect[1], 2.75]) for (const v of [rect[2] + 1e-6, rect[3], 1.4]) assert.ok(inRing(sh.ring, u, v), 'the opening is inside');
+    assert.ok(!inRing(sh.ring, rect[0] - 0.4, 1.4) && !inRing(sh.ring, 2.75, rect[3] + 0.4), 'the wall beyond the jag is outside');
+    for (const p of sh.ring) assert.ok(p[1] >= 0.4 - 1e-9 && p[0] >= rect[0] - jag[1] - 1e-6 && p[0] <= rect[1] + jag[1] + 1e-6 && p[1] <= rect[3] + jag[1] + 1e-6, 'within the jag, above the threshold');
+    if (hull(sh.ring).length < sh.ring.length) ragged++;
+    assert.ok(sh.parts.length > 12 && sh.parts.length < 110, `a bounded number of parts (${sh.parts.length})`);
+  }
+  assert.equal(ragged, 39, 'every outline is ragged, not a convex polygon');
+  const a = holeShape([2, 3, 1, 2], 8, 3, 5, jag), b = holeShape([2, 3, 1, 2], 8, 3, 5, jag);
+  assert.equal(JSON.stringify(a), JSON.stringify(b), 'same seed, same shape on every client');
+  // boards split along the grain: longer teeth on the level edges
+  const tall = (o) => Math.max(...holeShape([2, 3, 1, 2], 8, 3, 9, jag, false, o).ring.map((p) => p[1]));
+  assert.ok(tall({ spike: 2.4 }) > tall({ spike: 1 }));
+});
+
+test('carve with the region\'s box leaves what does not reach it whole and removes the same area', () => {
+  const quad = (x0, x1) => [rec(x0, 0, 0), rec(x1, 0, 0), rec(x1, 2, 0), rec(x0, 2, 0)];
+  const box = { minX: 1, maxX: 2, minY: 0.5, maxY: 1.5, minZ: -1, maxZ: 1 }, far = quad(5, 8), hit = quad(0, 3);
+  const a = carve([far, hit], boxPlanes(box)), b = carve([far, hit], boxPlanes(box), box);
+  assert.ok(near(area(a.inside), 1) && near(area(b.inside), 1));
+  assert.ok(near(area(b.outside), 6 + 6 - 1));
+  assert.ok(b.outside.includes(far), 'the far polygon is not cut up');
 });
 
 test('subtractRects tiles a face minus its holes: right area, no overlap, same list every time', () => {

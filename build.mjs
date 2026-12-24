@@ -14,6 +14,7 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { brotliCompressSync, gzipSync, constants } from 'node:zlib';
 import { packInts } from './src/packed_ints.js';
+import { denseEncode } from './src/dense_bytes.js';
 import { BUILD_REV } from './src/build_id.js';
 import { PHOTO_GROUPS, PHOTO_CHANNELS, PROP_GROUPS, activePropGroups, activePropFiles, activeSkyKeys } from './src/asset_pack_groups.js';
 import fs from 'node:fs';
@@ -185,9 +186,13 @@ function pageFrom(js, embed = false, build = '') {
   const safe = '\n//# allFunctionsCalledOnLoad\n' + js.replace(/<\/script/gi, '<\\/script');
   const tpl = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8').replace(/<style>[^]*?<\/style>/g, (t) => t.split('\n').map(leanCss).join('\n'));
   const files = embeddedAssetFiles(embed);
+  // The single-file page carries every map's files and sits near its size budget: it writes them seven bits to a
+  // character (src/dense_bytes.js, 8/7 of the bytes where base64 is 4/3). The packs page keeps base64, which
+  // compresses about 1 % smaller in transfer and whose page is a quarter of the size.
+  const text = embed ? denseEncode : (bytes) => bytes.toString('base64');
   const nodes = files.map(file => '<script type="application/octet-stream" id="asset-' + file + '">' +
-    embeddedBytes(!embed && WEAPON_IDS.includes(path.basename(file, '.webp')) && file.startsWith('menu/')
-      ? 'menu/service/' + path.basename(file) : file).toString('base64') + '</script>').join('\n');
+    text(embeddedBytes(!embed && WEAPON_IDS.includes(path.basename(file, '.webp')) && file.startsWith('menu/')
+      ? 'menu/service/' + path.basename(file) : file)) + '</script>').join('\n');
   // The build stamp, read back by /info (server.js and the edge worker) so a stale page can tell a new
   // version is served. Near the head, before the inline styles and assets, so a bounded read finds it.
   const meta = build ? '\n<meta name="build" content="' + build + '">' : '';
@@ -282,7 +287,7 @@ async function buildSingle(out, argv) {
   const html = pageFrom(result.outputFiles[0].text, true, stamp + '-' + BUILD_REV);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   writePage(out, html, shouldWriteSidecars({ out, root, argv }));
-  console.log('built', out, (html.length / 1024 / 1024).toFixed(2) + ' MB');
+  console.log('built', out, (Buffer.byteLength(html) / 1024 / 1024).toFixed(2) + ' MB', Buffer.byteLength(html) + ' bytes');
 }
 
 // Write each representation atomically. The page is published after its sidecars.
@@ -377,7 +382,7 @@ async function buildPacks(out, argv) {
   const html = pageFrom(result.outputFiles[0].text, false, stamp + '-' + BUILD_REV);
   publishManifest(packDir, manifest);
   writePage(out, html, shouldWriteSidecars({ out, root, argv }));
-  console.log('built', out, (html.length / 1024 / 1024).toFixed(2) + ' MB', 'stamp', stamp);
+  console.log('built', out, (Buffer.byteLength(html) / 1024 / 1024).toFixed(2) + ' MB', 'stamp', stamp);
 }
 
 async function run(argv) {

@@ -14,9 +14,13 @@ const R = RENDER.reflect;
 // metres of ray the march covers at its mean dither
 const reach = (c) => { let s = c.step0, t = 0; for (let i = 0; i < c.steps; i++) { t += s; s *= c.grow; } return t; };
 
-test('tiers: High traces, the other tiers keep their programs', () => {
+test('tiers: High traces, the tablet traces a short version on wet ground only, the other tiers keep their programs', () => {
   assert.ok(reflectTier('high'));
-  for (const name of ['low', 'tablet', 'medium', 'ultra', 'nope']) assert.equal(reflectTier(name), null, name);
+  const tab = reflectTier('tablet'), high = reflectTier('high');
+  assert.ok(tab && tab.wetOnly && tab.film > 0, 'the tablet tier works in the wet only, on the water film');
+  assert.ok(!high.wetOnly);
+  assert.ok(tab.steps * 2 <= high.steps && tab.scale < high.scale && tab.maxRough < high.maxRough, 'and costs a fraction of High');
+  for (const name of ['low', 'medium', 'ultra', 'nope']) assert.equal(reflectTier(name), null, name);
   for (const name of Object.keys(R.tiers)) assert.ok(QUALITY[name], name + ' is a quality preset');
 });
 
@@ -94,6 +98,40 @@ test('the capture pass follows the tier and traces only once a frame has been ca
   pass.configure('low');
   assert.equal(pass.target, null);
   pass.dispose();
+});
+
+test('a wetOnly tier rests while the ground is dry: no capture, no tracing, and it wakes with the rain', async () => {
+  const { WX_UNIFORMS } = await import('../src/weather_surface.js');
+  const pass = new ReflectCapturePass(new THREE.PerspectiveCamera());
+  const keep = WX_UNIFORMS.wxWet.value;
+  const drawn = [];
+  const renderer = { setRenderTarget: (t) => drawn.push(t) };
+  pass.quad.render = () => drawn.push('quad');
+  const read = { texture: new THREE.Texture(), depthTexture: new THREE.DepthTexture(4, 4) };
+  try {
+    pass.setSize(1180, 820);
+    assert.ok(pass.configure('tablet'));
+    WX_UNIFORMS.wxWet.value = 0;
+    pass.fresh = true; pass.begin();
+    assert.equal(RF_UNIFORMS.rfOn.value, 0, 'dry: the materials skip the block');
+    pass.render(renderer, null, read);
+    assert.deepEqual(drawn, [], 'dry: nothing is captured');
+    assert.equal(pass.fresh, false);
+    WX_UNIFORMS.wxWet.value = 0.8;
+    pass.begin();
+    assert.equal(RF_UNIFORMS.rfOn.value, 0, 'the first wet frame has no capture yet');
+    pass.render(renderer, null, read);
+    assert.ok(drawn.includes('quad') && pass.fresh, 'wet: the frame is captured');
+    pass.begin();
+    assert.equal(RF_UNIFORMS.rfOn.value, 1, 'and traced from the next frame on');
+    pass.end();
+    // High is not held back by dry ground
+    assert.ok(pass.configure('high'));
+    WX_UNIFORMS.wxWet.value = 0;
+    pass.fresh = true; pass.begin();
+    assert.equal(RF_UNIFORMS.rfOn.value, 1);
+    pass.end();
+  } finally { WX_UNIFORMS.wxWet.value = keep; pass.dispose(); }
 });
 
 test('sun shafts: in the march, absent near the eye, forward only', () => {

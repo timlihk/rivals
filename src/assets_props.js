@@ -74,7 +74,23 @@ function bakeGeometry(mesh) {
   return g;
 }
 
+// A transmissive material (glTF KHR_materials_transmission: the generator's gauge glass) makes three.js draw the
+// whole opaque scene a second time into its own target, every frame the part is in view: on the Port that one
+// small pane was the 2 to 4 ms the scene pass's clutter cost on High. A prop's glass is an ordinary blended pane.
+export const PROP_GLASS = Object.freeze({ opacity: 0.35 });
+export function plainGlass(mat) {
+  if (!(mat.transmission > 0)) return mat;
+  mat.transmission = 0;
+  mat.transmissionMap = null;
+  mat.thickness = 0;
+  mat.transparent = true;
+  mat.opacity = PROP_GLASS.opacity;
+  mat.depthWrite = false;
+  return mat;
+}
+
 function prepareMaterial(mat, aniso) {
+  plainGlass(mat);
   for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (mat[k]) mat[k].anisotropy = aniso;
   mat.side = mat.alphaTest > 0 ? THREE.DoubleSide : THREE.FrontSide; // alpha-cut leaves are single cards
   // leaf edges resolved per sample where the target is multisampled (the high preset); the plain cut elsewhere

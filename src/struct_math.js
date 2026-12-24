@@ -2,7 +2,10 @@
 //   splitPoly / carve     cut triangles (vertex records: world x, y, z first, then any attributes) by convex
 //                         regions; every attribute is interpolated, so a cut wall keeps its texture and light
 //   subtractRects         a wall's face minus its holes, as rectangles (the colliders that stay)
-//   holeOutline           the ragged convex outline of a hole, always containing its collision rectangle
+//   holeOutline           the convex core of a hole's outline, always containing its collision rectangle
+//   holeShape             the drawn outline: that core plus broken teeth along its edges (not convex), as a ring
+//                         and as the convex pieces that make it up (what the cutter removes)
+//   inRing                is a point inside a ring?
 //   boxPlanes / prismPlanes  convex regions as plane lists [nx, ny, nz, d]: inside where n.p <= d
 // the generator of src/destruct_fx.js makeRnd (kept here so this file stays free of THREE)
 export function makeRnd(seed) {
@@ -39,9 +42,11 @@ export function splitPoly(poly, nx, ny, nz, d) {
 }
 
 // Cut polygons by a convex region (planes). Returns { inside, outside }: the parts in the region and the rest.
-export function carve(polys, planes) {
+// box ({minX..maxZ}, optional): the region's bounds; a polygon that does not reach it is left whole.
+export function carve(polys, planes, box = null) {
   const inside = [], outside = [];
   for (const poly of polys) {
+    if (box && misses(poly, box)) { outside.push(poly); continue; }
     let rest = poly;
     for (let k = 0; k < planes.length && rest; k++) {
       const P = planes[k], [a, b] = splitPoly(rest, P[0], P[1], P[2], P[3]);
@@ -51,6 +56,16 @@ export function carve(polys, planes) {
     if (rest) inside.push(rest);
   }
   return { inside, outside };
+}
+
+const AX = [['minX', 'maxX'], ['minY', 'maxY'], ['minZ', 'maxZ']];
+function misses(poly, box) {
+  for (let k = 0; k < 3; k++) {
+    let lo = Infinity, hi = -Infinity;
+    for (const p of poly) { if (p[k] < lo) lo = p[k]; if (p[k] > hi) hi = p[k]; }
+    if (hi < box[AX[k][0]] - EPS || lo > box[AX[k][1]] + EPS) return true;
+  }
+  return false;
 }
 
 // the six planes of an axis-aligned box
@@ -110,6 +125,48 @@ export function holeOutline(rect, L, H, seed, jag, flat = false) {
     pts.push([cu + (du !== null ? du : su * j() * 0.5), cv + (dv !== null ? dv : sv * j() * 0.5)]);
   }
   return hull(lo !== null ? pts.map((p) => [p[0], Math.max(lo, p[1])]) : pts);
+}
+
+// The drawn shape of a hole: the convex core (holeOutline with the lower `core` share of the jag) and, along
+// every core edge that lies on the face, broken teeth: blocks `step` wide standing on the edge, each as far out
+// as the seed says and a little askew, some left out (masonry breaks off in pieces, not along a line). Returns
+// { ring (the outline, counter-clockwise, not convex), parts (convex counter-clockwise polygons whose union is
+// the shape: the core first) }. o: { core, step: [min, max], spike (teeth on edges that run level are this much
+// longer: split boards), gap (share of teeth left out) }.
+export function holeShape(rect, L, H, seed, jag, flat = false, o = {}) {
+  const share = o.core ?? 0.4, step = o.step || [0.07, 0.16], spike = o.spike || 1, gap = o.gap ?? 0.25;
+  const span = jag[1] - jag[0], core = holeOutline(rect, L, H, seed, [jag[0], jag[0] + span * share], flat);
+  const rnd = makeRnd(seed * 40503 + 0x7f4a), lo = flat ? rect[2] : -Infinity, e = 1e-4;
+  const off = (p) => p[0] < e || p[0] > L - e || p[1] < e || p[1] > H - e || p[1] <= lo + e;
+  const ring = [], parts = [core];
+  for (let i = 0; i < core.length; i++) {
+    const a = core[i], b = core[(i + 1) % core.length], du = b[0] - a[0], dv = b[1] - a[1], l = Math.hypot(du, dv);
+    ring.push(a);
+    if (l < 0.12 || (off(a) && off(b))) continue; // an edge along the face's own edge, past it, or on a floor threshold
+    const eu = du / l, ev = dv / l, nu = ev, nv = -eu, level = Math.abs(nv) > 0.8 ? spike : 1; // n: outward of a counter-clockwise ring
+    const n = Math.max(2, Math.round(l / (step[0] + rnd() * (step[1] - step[0])))), cuts = [0];
+    for (let j = 1; j < n; j++) cuts.push((j + (rnd() - 0.5) * 0.5) / n * l);
+    cuts.push(l);
+    for (let j = 0; j < n; j++) {
+      const t0 = cuts[j], t1 = cuts[j + 1], w = t1 - t0, d = rnd() < gap ? 0 : span * (1 - share) * level * (0.25 + 0.75 * rnd() * rnd());
+      const k0 = (rnd() - 0.5) * 0.2 * w, k1 = (rnd() - 0.5) * 0.2 * w, d1 = d * (0.8 + rnd() * 0.4);
+      const s0 = [a[0] + eu * t0, a[1] + ev * t0], s1 = [a[0] + eu * t1, a[1] + ev * t1];
+      const r0 = [s0[0] + eu * k0 + nu * d, s0[1] + ev * k0 + nv * d], r1 = [s1[0] + eu * k1 + nu * d1, s1[1] + ev * k1 + nv * d1];
+      if (d > 0.01 && r0[1] >= lo && r1[1] >= lo) { parts.push([s1, s0, r0, r1]); ring.push(r0, r1); }
+      if (j < n - 1) ring.push(s1);
+    }
+  }
+  return { ring, parts };
+}
+
+// is point (u, v) inside the ring (any simple polygon)?
+export function inRing(ring, u, v) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a[1] > v) !== (b[1] > v) && u < a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1])) inside = !inside;
+  }
+  return inside;
 }
 
 // Face [0, L] x [0, H] minus the holes ([u0, u1, v0, v1] each): rectangles that tile what is left, made from

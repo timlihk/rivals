@@ -430,6 +430,15 @@ test('live HudCoach updates prompt and card side immediately when mirror is togg
     assert.equal(coach._textEl.textContent, 'Drag right side to move');
     const rightMoveX = parseFloat(coach._cardEl.style.left);
     assert.ok(rightMoveX + 105 > 590, `mirrored move card on right half (${rightMoveX})`);
+
+    // flying the drone: the guide (Skip button and tip) is off the drone's HUD, and comes back on the same step
+    game.input.flyMode = true;
+    coach.update(0.016);
+    assert.equal(coach.el.classList.contains('hidden'), true, 'hidden while the drone is flown');
+    game.input.flyMode = false;
+    coach.update(0.016);
+    assert.equal(coach.el.classList.contains('hidden'), false, 'back after landing');
+    assert.equal(coach.step.id, 'move');
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;

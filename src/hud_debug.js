@@ -1,4 +1,4 @@
-// On-screen debug overlay behind ?debug, and debugInfo(): the numbers the owner reads on a real iPad
+// On-screen debug overlay behind ?debug, and debugInfo(): the numbers to read on a real iPad
 // (fps, render scale, quality preset, GPU memory estimate) plus what the structural probes need.
 import { gpuMemory } from './render_mem.js';
 import { QUALITY, RENDER } from './config_render.js';

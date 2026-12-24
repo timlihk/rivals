@@ -147,7 +147,7 @@ function resolveBounds(colliders, bounds) {
  * Rasterises qualifying solids onto a canonical grid and merges adjacent runs horizontally and
  * vertically, so output is independent of collider input order and removes redundant inner geometry.
  */
-export function buildFootprint(colliders, bounds) {
+export function buildFootprint(colliders, bounds, gaps = null) {
   const list = Array.isArray(colliders) ? colliders : [];
   const B = resolveBounds(list, bounds);
   const spanX = Math.max(1, B.maxX - B.minX);
@@ -159,7 +159,7 @@ export function buildFootprint(colliders, bounds) {
 
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
-    if (!c || c.bulletPass) continue;
+    if (!c || c.bulletPass || c.overhead) continue; // overhead: what is left above a breach (src/struct.js)
     if (!Number.isFinite(c.minX + c.maxX + c.minY + c.maxY + c.minZ + c.maxZ)) continue;
     if (c.minY <= MINIMAP.deepFloorY) continue;
     if (c.maxY - c.minY <= MINIMAP.minWallH) continue;
@@ -176,6 +176,15 @@ export function buildFootprint(colliders, bounds) {
       const rowOff = rz * cols;
       for (let cx = ix0; cx < ix1; cx++) grid[rowOff + cx] = 1;
     }
+  }
+
+  // Breaches walked through (src/struct.js gaps: { minX, maxX, minZ, maxZ }): the wall's line is opened there,
+  // by every cell whose middle lies in the gap and at least the cell at its centre (a cell can be wider than it).
+  for (const q of gaps || []) {
+    const mx = Math.floor(((q.minX + q.maxX) / 2 - B.minX) / cell), mz = Math.floor(((q.minZ + q.maxZ) / 2 - B.minZ) / cell);
+    const x0 = Math.min(mx, Math.ceil((q.minX - B.minX) / cell - 0.5)), x1 = Math.max(mx, Math.floor((q.maxX - B.minX) / cell - 0.5));
+    const z0 = Math.min(mz, Math.ceil((q.minZ - B.minZ) / cell - 0.5)), z1 = Math.max(mz, Math.floor((q.maxZ - B.minZ) / cell - 0.5));
+    for (let rz = Math.max(0, z0); rz <= Math.min(rows - 1, z1); rz++) for (let cx = Math.max(0, x0); cx <= Math.min(cols - 1, x1); cx++) grid[rz * cols + cx] = 0;
   }
 
   // Run-length extract horizontal strips and merge identical vertical neighbours.

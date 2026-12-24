@@ -17,11 +17,12 @@ import { TdmHudPart } from './mode_tdm_hud.js';
 import { TdmEndPart } from './mode_tdm_end.js';
 import { applyKill } from './tdm_rules.js';
 import { teamSpawnSet } from './maps.js';
-import { createCoop, startWave, clearWave, addKill, stepMen, stepRest, over, manOf, mergeBest, PHASE } from './coop_rules.js';
+import { createCoop, startWave, clearWave, addKill, stepMen, stepRest, stepWon, over, manOf, mergeBest, PHASE } from './coop_rules.js';
+import { stepBeacon } from './coop_beacon.js';
 import { planWave, aliveMax, leaderBackup } from './coop_waves.js';
 import { sizeSoldier } from './coop_looks.js';
 import { encode, decode, fits, rateOk } from './coop_wire.js';
-import { blueList, enemySpot, dressEnemy, armEnemy, lostEnemy, flyPilot, restSpot, clearCoopBots } from './coop_host.js';
+import { blueList, enemySpot, beaconSpot, dressEnemy, armEnemy, lostEnemy, flyPilot, restSpot, clearCoopBots } from './coop_host.js';
 import { installCoopBots, aimCoopBots } from './coop_bots.js';
 import { CoopView } from './coop_view.js';
 import { readBest, writeBest } from './coop_best.js';
@@ -109,7 +110,8 @@ export class CoopPart {
   // between two snapshots a guest's clocks and revive bars run on by themselves
   _coopGuestClock(st, dt) {
     const men = Object.fromEntries(Object.entries(st.men).map(([id, m]) => [id, m.by ? { ...m, prog: Math.min(0.99, m.prog + dt / COOP.reviveTime) } : m]));
-    return { ...st, men, clock: Math.max(0, st.clock - dt), stand: st.stand > 0 ? Math.max(0.05, st.stand - dt) : 0 };
+    const b = st.beacon, B = COOP.beacon, beacon = b && !b.done && b.in ? { ...b, charge: Math.min(0.999, b.charge + (Math.min(B.rate, b.in) * dt) / B.need) } : b;
+    return { ...st, men, beacon, clock: Math.max(0, st.clock - dt), stand: st.stand > 0 ? Math.max(0.05, st.stand - dt) : 0 };
   }
 
   _coopTick(dt) {
@@ -120,10 +122,13 @@ export class CoopPart {
     for (const r of men.revived) D.log.push({ ev: 'revive', id: r.id, by: r.by, wave: D.st.wave, t: this.time });
     this._coopRaiseBots();
     if (men.over) { this._coopEnd(); return; }
+    const won = stepWon(D.st, dt);
+    D.st = won.state;
+    if (won.end) { this._coopEnd(); return; }
     const rest = stepRest(D.st, dt);
     D.st = rest.state;
     if (rest.go) this._coopWave(blues);
-    if (D.st.phase === PHASE.fight) this._coopFight(blues);
+    if (D.st.phase === PHASE.fight) { this._coopBeacon(blues, dt); this._coopFight(blues); }
     D.aimT -= dt;
     if (D.aimT <= 0) { D.aimT = AIM_EVERY; aimCoopBots(this, D, blues); }
   }
@@ -133,9 +138,21 @@ export class CoopPart {
   _coopWave(blues) {
     const D = this.coop, n = Math.min(COOP.waveMax, D.st.wave + 1);
     const plan = planWave(n, { humans: this._coopHumans(blues), base: this._coopBase(), drones: !!this.specials?.allowed() });
-    D.st = startWave(D.st, plan);
-    D.queue = plan.queue; D.spawnAt = this.time; D.dirty = true; D.called = false;
-    D.log.push({ ev: 'wave', n, kind: plan.kind, size: plan.queue.length, t: this.time });
+    D.st = startWave(D.st, plan, plan.beacon ? beaconSpot(this, blues) : null);
+    D.queue = plan.queue; D.spawnAt = this.time; D.dirty = true; D.called = 0; D.final = !!plan.final;
+    D.log.push({ ev: 'wave', n, kind: plan.kind, size: plan.queue.length, beacon: !!D.st.beacon, t: this.time });
+  }
+
+  // the beacon charges while people stand in it; full, its shock wave takes every enemy of the wave
+  _coopBeacon(blues, dt) {
+    const D = this.coop, was = D.st.beacon, r = stepBeacon(D.st, blues, dt);
+    if (r.state === D.st) return;
+    D.st = r.state;
+    if (r.charged || (was && was.in !== D.st.beacon.in)) D.dirty = true;
+    if (!r.charged) return;
+    D.queue = [];
+    D.log.push({ ev: 'beacon', n: D.st.wave, score: D.st.score, t: this.time });
+    for (const c of this.roster.list) if (isRed(c) && this.roster.isMine(c.id) && c.ent?.alive) { c.ent.protectedUntil = 0; c.ent.damage(1e6, 'body', null, 'gun', true, 0); }
   }
 
   _coopFight(blues) {
@@ -163,9 +180,9 @@ export class CoopPart {
   // a leader at half health calls friends in, once a wave (COOP.boss)
   _coopBackup(c) {
     const D = this.coop;
-    const more = leaderBackup({ hp: c.ent.hp / PLAYER.hp, called: D.called, base: this._coopBase(), wave: D.st.wave, room: COOP.size.max - D.st.left });
+    const more = leaderBackup({ hp: c.ent.hp / PLAYER.hp, called: D.called, base: this._coopBase(), wave: D.st.wave, room: COOP.size.max - D.st.left, final: D.final });
     if (!more.length) return;
-    D.called = true; D.queue = [...more, ...D.queue]; D.spawnAt = Math.min(D.spawnAt, this.time + 1); D.dirty = true;
+    D.called = (D.called || 0) + 1; D.queue = [...more, ...D.queue]; D.spawnAt = Math.min(D.spawnAt, this.time + 1); D.dirty = true;
     D.log.push({ ev: 'backup', n: D.st.wave, size: more.length, t: this.time });
   }
 
@@ -190,8 +207,11 @@ export class CoopPart {
   _coopClear() {
     const D = this.coop;
     D.st = clearWave(D.st); D.dirty = true;
-    D.log.push({ ev: 'clear', n: D.st.wave, score: D.st.score, t: this.time });
+    D.log.push({ ev: D.st.won ? 'won' : 'clear', n: D.st.wave, score: D.st.score, t: this.time });
     this._coopRaiseBots();
+    // a buddy whose place a returning friend has taken goes now, between waves (till here only its fall retired it,
+    // and a buddy that heals seldom falls: a pair that had been apart kept a third soldier for the rest of the run)
+    for (const c of [...this.roster.list]) if (!isRed(c) && c.kind === 'bot' && this._tdmRetiring(c.id)) this._tdmRetire(c.id);
     for (const c of this.roster.list) if (!isRed(c) && c.kind === 'bot' && c.ent?.alive) c.ent.hp = PLAYER.hp;
   }
 

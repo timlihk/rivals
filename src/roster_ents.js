@@ -40,6 +40,7 @@ export class RosterEntsPart {
     if (this.roster.get(id)) this.removeCombatant(id);
     const bot = this._take(), R = this.roster;
     bot.id = id;
+    if (bot.model.setFace) bot.model.setFace(id);
     bot.setTeam(team);
     bot.name = typeof o.name === 'string' ? o.name : '';
     bot.remote = o.owner !== R.me;

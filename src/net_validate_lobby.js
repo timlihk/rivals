@@ -212,6 +212,11 @@ function prep(d) {
     if (rff === null) return null;
     out.rff = rff;
   }
+  if (own(d, 'sp') && d.sp !== undefined) { // specials on or off, as the 'start' will say in its rules
+    const sp = flag(d.sp);
+    if (sp === null) return null;
+    out.sp = sp;
+  }
   return out;
 }
 

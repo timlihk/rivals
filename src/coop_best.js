@@ -9,10 +9,11 @@ export function readBest() { try { return cleanBest(localStorage.getItem(COOP.st
 export function writeBest(b) { try { localStorage.setItem(COOP.storageKey, JSON.stringify(b)); } catch { /* private mode: this run only */ } }
 
 export function coopSummary(D) {
-  const { wave, score } = D.st, r = D.record, isNew = !!r && (r.newWave || r.newScore), best = D.best;
+  const { wave, score, won } = D.st, r = D.record, isNew = !!r && (r.newWave || r.newScore), best = D.best, of = COOP.last;
   return {
-    headline: { title: t('coop.endTitle', { n: wave }), cls: 'win' },
-    leftLabel: t('coop.endWave'), scoreLeft: wave, rightLabel: t('coop.endScore'), scoreRight: score, teamLabel: t('coop.team'),
-    pb: { kind: isNew ? 'new_pb' : 'progress', badge: t(isNew ? 'coop.pbBadge' : 'coop.pbBadgeOld'), text: t(isNew ? 'coop.pbNew' : 'coop.pbOld', best) },
+    headline: { title: won ? t('coop.wonTitle') : t('coop.endTitle', { n: wave }), cls: 'win' },
+    leftLabel: t('coop.endWave'), scoreLeft: of ? wave + '/' + of : wave, rightLabel: t('coop.endScore'), scoreRight: score, teamLabel: t('coop.team'),
+    pb: won ? { kind: 'new_pb', badge: t('coop.pbWonBadge'), text: t('coop.pbWon', { wave, score }) }
+      : { kind: isNew ? 'new_pb' : 'progress', badge: t(isNew ? 'coop.pbBadge' : 'coop.pbBadgeOld'), text: t(isNew ? 'coop.pbNew' : 'coop.pbOld', best) },
   };
 }

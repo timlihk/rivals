@@ -34,8 +34,8 @@ export const DAMAGE = {
     classes: ['render', 'brick', 'concrete', 'tile', 'paving'],
     cell: 0.42,        // m, the grid on the face
     roundDmg: 28,      // damage that counts as one rifle round
-    levels: [4, 9, 16], // weighted rounds for each level
-    radius: [0.075, 0.12, 0.17], // m, mark radius per level (bounded: the last level is the largest)
+    levels: [2, 5, 9, 14, 20], // weighted rounds for each level (the first after a short burst: a wall shows fire at once)
+    radius: [0.06, 0.09, 0.12, 0.16, 0.2], // m, mark radius per level (bounded: the last level is the largest)
     maxCells: 256,     // cells remembered per round (the oldest are forgotten)
   },
   marks: {

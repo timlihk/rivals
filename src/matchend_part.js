@@ -294,7 +294,8 @@ export class MatchendPart {
     const mvpId = o?.mvp || pickMvp(rows, 'kills').id;
 
     const run = mode === 'coop' && this.coop ? coopSummary(this.coop) : {}; // Co-op Survival: how far, how many points
-    const career = this.hud?.career?.finish(localRow, { mode, won, map: this.mapKey, humans: this.roster.list.filter((c) => c.kind !== 'bot').length }) || null;
+    // a Survive together run is won only when the mission was (every run ends with win: 0, the players' side)
+    const career = this.hud?.career?.finish(localRow, { mode, won: mode === 'coop' ? !!this.coop?.st.won : won, map: this.mapKey, humans: this.roster.list.filter((c) => c.kind !== 'bot').length }) || null;
     return {
       mode, lang, teamed: true,
       headline,

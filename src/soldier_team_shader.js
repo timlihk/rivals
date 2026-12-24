@@ -9,6 +9,7 @@ import { TAA } from './config_camera.js';
 import { easySee, figureJitter, figureMsaaPad, figurePixelScale, trackFigureMaterial } from './soldier_aa.js';
 import { CLOTH, HIT_REACT, NATURAL_LOOK as N, TEAMS } from './soldier_config.js';
 import { flashDebug } from './soldier_flash_debug.js';
+import { LOOK_LIGHT, LOOK_PAINT, LOOK_PARS } from './soldier_look_shader.js';
 
 const SHEEN = CLOTH.sheen.toFixed(3), BLUE_GREEN = TEAMS.blueGreen.toFixed(3);
 const FILL = '0.62';
@@ -19,7 +20,7 @@ const livery = TEAMS.distanceColour;
 // Gain on that far team-colour fill, shared by every soldier program: 1 in play; the kill replay sets 0 for its
 // frames (src/killcam_cast.js) so its zoomed close-ups show normal soldiers. A uniform: no extra program.
 export const teamFadeGain = { value: 1 };
-const inputs = 'varying vec4 vTeam, vKit, vPart; varying float vFigureRange, vTeamFade;';
+const inputs = 'varying vec4 vTeam, vKit, vPart; varying vec3 vLook; varying float vFigureRange, vTeamFade;';
 const paint = `
   float rangeFade = smoothstep(9., 44., vFigureRange);
   float aidFade = rangeFade*uEasySee;
@@ -30,7 +31,7 @@ const paint = `
   float height = vKit.w * 2.;
   float boot = 1. - smoothstep(.23,.32,height);
   float jacket = (1.-vKit.x)*(1.-vKit.y)*(1.-vKit.z)*(1.-boot);
-  // The pale yoke canvas is a torso read: sleeves stay camouflage up close and catch the canvas back
+${LOOK_PAINT}  // The pale yoke canvas is a torso read: sleeves stay camouflage up close and catch the canvas back
   // only as the distance legibility ramp opens, keeping the 30 m pre-livery brightness unchanged.
   float sleeve = clamp(vPart.x + vPart.y, 0., 1.);
   float yoke = smoothstep(1.14,1.39,height)*jacket*(1.-sleeve*(1.-smoothstep(.08,.46,aidFade)));
@@ -46,7 +47,7 @@ const paint = `
   // along the distance ramp so a far figure stays one readable shape.
   float fat = jacket*mix(.10,.98,smoothstep(0.,.62,aidFade));
   vec3 fatigues = mix(ink, vec3(.18,.225,.198)*(.14+1.65*value), fat);
-  diffuseColor.rgb = mix(fatigues,canvas,pad*mix(${F3(N.helmetCanvas)},mix(.72,.93,rangeFade),uEasySee));
+  diffuseColor.rgb = mix(fatigues,canvas,pad*(1.-kitHelmet.a*vKit.y)*mix(${F3(N.helmetCanvas)},mix(.72,.93,rangeFade),uEasySee));
   diffuseColor.rgb *= 1. - (.60+.24*aidFade)*vKit.x - .56*boot;
   float upper = smoothstep(.95,1.15,height); // the half of him that faces the sky
   diffuseColor.rgb *= mix(mix(${F3(N.albedo)},mix(${F3(N.far.legs)},${F3(N.albedo)},upper),rangeFade),1.,uEasySee);
@@ -61,7 +62,7 @@ const paint = `
   // without the aids: dyed cloth only, so the team reads by hue under whatever light falls on it
   float dyed = yoke*${F3(N.team.yoke)} + vKit.y*${F3(N.team.helmet)}
     + jacket*(1.-yoke)*mix(${F3(N.team.legs)},${F3(N.team.body)},smoothstep(.94,1.02,height));
-  float worn = dyed*smoothstep(${F3(N.team.from)},${F3(N.team.to)},rangeFade);
+  float worn = dyed*smoothstep(${F3(N.team.from)},${F3(N.team.to)},rangeFade)*KIT_DYE[lookKind];
   float recognition = min(1.,mark + teamOn*mix(worn,aided,uEasySee));
   vec3 farDye = dye*mix(${F3(N.team.dye)}*(.7+.9*value),.60+1.90*value,uEasySee);
   diffuseColor.rgb = mix(diffuseColor.rgb,mix(tape,farDye,nearK),recognition);
@@ -101,7 +102,7 @@ const lighting = `
     #ifdef SOLDIER_HQ
       // Skin: warm scatter of the (shadowed) key, a little extra red bounce in the shade, and a soft
       // specular glance from the oilier skin, lips and eyes whose roughness the atlas now varies.
-      float skin = vKit.z*smoothstep(.015,.06,ink.r-ink.b)*smoothstep(.03,.12,value)*(1.-smoothstep(.55,.8,value));
+      float skin = skinMask;
       outgoingLight += reflectedLight.directDiffuse*vec3(.95,.62,.50)*(skin*.20);
       outgoingLight += reflectedLight.indirectDiffuse*vec3(.42,.30,.22)*(skin*.14);
     #endif
@@ -110,7 +111,7 @@ const lighting = `
   // direction and occlusion kept), so a face and a team band stay readable and nothing glows in the dark.
   // With distance it moves to his upper half: one even brightness can match the haze or the wall behind him and
   // hide him whole, a lighter chest over dark legs cannot. Dyed cloth keeps the near share, for its hue.
-  float lift = mix(${F3(N.ambient)}, mix(${F3(N.far.ambient)}*upper,${F3(N.ambient)},recognition), rangeFade);
+${LOOK_LIGHT}  float lift = mix(${F3(N.ambient)}, mix(${F3(N.far.ambient)}*upper,${F3(N.ambient)},recognition), rangeFade);
   outgoingLight += reflectedLight.indirectDiffuse*(lift*(1.-uEasySee));
   outgoingLight += diffuseColor.rgb*uHitFlash + vTeam.rgb*mark*.12*nearK*uEasySee;
   if (vTeamFade > 0.) {
@@ -127,8 +128,8 @@ export function teamShader(shader) {
   shader.uniforms.uFigureJitter = figureJitter;
   shader.uniforms.uTeamFadeGain = teamFadeGain;
   shader.uniforms.uEasySee = easySee;
-  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFigurePixelScale, uFigureMsaaPad, uTeamFadeGain, uEasySee; uniform vec2 uFigureJitter;\nattribute vec4 team, kit, part;\n'+inputs)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTeam=team; vKit=kit; vPart=part;')
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFigurePixelScale, uFigureMsaaPad, uTeamFadeGain, uEasySee; uniform vec2 uFigureJitter;\nattribute vec4 team, kit, part;\nattribute vec4 look;\n'+inputs)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTeam=team; vKit=kit; vPart=part; vLook=look.xyz;')
     // Keep detailed relief when a scope magnifies a distant rig. Normalize to the match FOV (80°).
     .replace('#include <project_vertex>', `#include <project_vertex>
       vFigureRange=-mvPosition.z*1.192/projectionMatrix[1][1];
@@ -145,7 +146,7 @@ export function teamShader(shader) {
       #endif
       vTeamFade=uTeamFadeGain * uEasySee * step(.001, dot(team.rgb, vec3(1.))) * smoothstep(${livery.from}., ${livery.to}., length(mvPosition.xyz));`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
-    '#include <common>\n'+inputs+'\nuniform float uHitFlash, uEasySee;')
+    '#include <common>\n'+inputs+'\nuniform float uHitFlash, uEasySee;\n'+LOOK_PARS)
     .replace('#include <color_fragment>', '#include <color_fragment>\n'+paint)
     // The night rim and flat night light (src/weather_surface.js) keep a dark figure findable; up close the rim
     // read as a glowing outline, and without the aids he gets only a share of the flat light (N.night).

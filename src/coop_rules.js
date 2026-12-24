@@ -1,31 +1,47 @@
 // Co-op Survival rules (pure: no THREE, no DOM). The host alone steps them; everyone else gets
 // the state as a snapshot (src/coop_wire.js). Every function returns a new state.
 //   state { phase, wave, kind, left, total, clock, score, best..., men: { [id]: { down, prog, rv, by } }, reds: { [id]: kind } }
-//     phase  REST (clock: s to the next wave) -> FIGHT -> REST ... -> OVER
+//     phase  REST (clock: s to the next wave) -> FIGHT -> REST ... -> OVER; after the last wave of the mission
+//            (COOP.last) FIGHT -> WON (clock: s of cheering on the field) -> OVER with `won` set
+//     beacon null | { x, y, z, charge 0..1, in (people charging it now), done } (src/coop_beacon.js); beacons: charged so far
 //     left   enemies of this wave still to beat (on the field and to come)
 //     stand  s left of the last stand (every human down, a buddy bot still up); 0: not running
 //     men    the blue team: down, revive progress 0..1, rv (how often this one was brought back: its page stands
 //            up when rv grows), by (who is reviving)
 import { COOP } from './config_coop.js';
 
-export const PHASE = Object.freeze({ rest: 0, fight: 1, over: 2 });
+export const PHASE = Object.freeze({ rest: 0, fight: 1, over: 2, won: 3 });
 const EMPTY = Object.freeze({ down: false, prog: 0, rv: 0, by: 0, wait: 0 });
 
 export const createCoop = () => ({
   phase: PHASE.rest, wave: 0, kind: 'mixed', left: 0, total: 0, clock: COOP.firstRest, score: 0, stand: 0, revives: 0, men: {}, reds: {},
+  won: false, beacon: null, beacons: 0,
 });
 
 export const manOf = (st, id) => st.men[id] || EMPTY;
 const withMan = (st, id, ch) => ({ ...st, men: { ...st.men, [id]: { ...manOf(st, id), ...ch } } });
 
-export function startWave(st, plan) {
-  return { ...st, phase: PHASE.fight, wave: plan.n, kind: plan.kind, left: plan.queue.length, total: plan.queue.length, clock: 0 };
+// spot: { x, y, z } where this wave's beacon lies (the host picks it; none: the wave has no beacon)
+export function startWave(st, plan, spot = null) {
+  const beacon = plan.beacon && spot ? { x: spot.x, y: spot.y, z: spot.z, charge: 0, in: 0, done: false } : null;
+  return { ...st, phase: PHASE.fight, wave: plan.n, kind: plan.kind, left: plan.queue.length, total: plan.queue.length, clock: 0, beacon };
 }
 
-// the last enemy fell: the bonus, a breather, and everybody who is down gets up
+export const isLast = (wave) => COOP.last > 0 && wave >= COOP.last;
+
+// the last enemy fell: the bonus, a breather, and everybody who is down gets up. The mission's last wave: won
 export function clearWave(st) {
   const men = Object.fromEntries(Object.entries(st.men).map(([id, m]) => [id, m.down ? { ...m, down: false, prog: 0, by: 0, rv: m.rv + 1, wait: COOP.reviveWait } : m]));
-  return { ...st, phase: PHASE.rest, clock: COOP.rest, left: 0, stand: 0, men, score: st.score + COOP.clearBonus + COOP.clearPerWave * st.wave };
+  const next = { ...st, left: 0, stand: 0, men, beacon: null, score: st.score + COOP.clearBonus + COOP.clearPerWave * st.wave };
+  if (isLast(st.wave)) return { ...next, phase: PHASE.won, won: true, clock: COOP.winHold, score: next.score + COOP.winBonus };
+  return { ...next, phase: PHASE.rest, clock: COOP.rest };
+}
+
+// the cheering after the last wave; end: time for the end screen
+export function stepWon(st, dt) {
+  if (st.phase !== PHASE.won) return { state: st, end: false };
+  const clock = Math.max(0, st.clock - dt);
+  return { state: { ...st, clock }, end: clock <= 0 };
 }
 
 export const pointsFor = (kind, head) => (COOP.kinds[kind] || COOP.kinds.soldier).points + (head ? COOP.headBonus : 0);
@@ -50,7 +66,7 @@ export function stepMen(st0, list, dt) {
     }
     if (r.wait > 0) { st = withMan(st, m.id, { wait: Math.max(0, r.wait - dt) }); continue; } // told to stand up, not up yet
     if (!r.down) { fell.push(m.id); st = withMan(st, m.id, { down: true, prog: 0, by: 0 }); }
-    if (st.phase === PHASE.rest) { // fell in a breather: up again at once
+    if (st.phase !== PHASE.fight) { // fell in a breather (or while cheering): up again at once
       st = withMan(st, m.id, { down: false, rv: manOf(st, m.id).rv + 1, wait: COOP.reviveWait });
       continue;
     }

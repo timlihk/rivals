@@ -52,7 +52,7 @@ export class TdmEndPart {
     if (this.isHost && this.teamCtx?.online) this._lobbyBroadcast?.(); // anyone waiting in the lobby learns it is over
     const won = win === myTeam;
     this.audio.matchEnd(won);
-    this.audio.say(this.mode === 'coop' ? t('coop.sayEnd', { n: this.coop?.st.wave ?? 0 }) : t(win === 'draw' ? 'say.draw' : won ? 'say.victory' : 'say.defeat'));
+    this.audio.say(this.mode === 'coop' ? (this.coop?.st.won ? t('coop.sayWon') : t('coop.sayEnd', { n: this.coop?.st.wave ?? 0 })) : t(win === 'draw' ? 'say.draw' : won ? 'say.victory' : 'say.defeat'));
     if (win !== 'draw') this.callouts?.matchEnd(won);
   }
 

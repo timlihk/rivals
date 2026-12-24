@@ -16,11 +16,13 @@ const read = (rel) => fs.readFileSync(new URL('../' + rel, import.meta.url), 'ut
 const MODULES = { hkcentral: 'src/hk_scene.js', port: 'src/port_scene.js', bridge: 'src/bridge_scene.js', namwai: 'src/namwai_scene.js' };
 const SHARED = ['cardboard_box', 'trashbag', 'sc_crate_b', 'sc_handtruck'];   // placed by the helpers of scene_props.js
 
-test('nothing is placed below High', () => {
-  assert.deepEqual(['low', 'tablet', 'medium', 'high', 'ultra', undefined].map((q) => sceneLevel(q)), [0, 0, 0, 2, 2, 0]);
+test('nothing is placed on Low and Medium; the tablet gets level 1, High and Ultra everything', () => {
+  assert.deepEqual(['low', 'tablet', 'medium', 'high', 'ultra', undefined].map((q) => sceneLevel(q)), [0, 1, 0, 2, 2, 0]);
   const b = { add() { throw new Error('placed'); } };
-  globalThis.__game = { qualityLevel: 'tablet' };
+  globalThis.__game = { qualityLevel: 'medium' };
   assert.equal(sceneProp(b, 'sc_planter', 0, 0, 0), false);
+  globalThis.__game = { qualityLevel: 'tablet' };
+  assert.equal(sceneProp(b, 'sc_planter', 0, 0, 0, { level: 2 }), false, 'a level-2 piece is not for the tablet');
   globalThis.__game = { qualityLevel: 'high' };
   assert.equal(sceneProp(b, 'sc_planter', 0, 0, 0), false, 'a model that has not loaded is not placed');
   delete globalThis.__game;

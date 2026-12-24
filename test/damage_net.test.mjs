@@ -100,6 +100,6 @@ test('sustained fire by the shooter grows one chip, sent once per level', () => 
   }
   deliver(bus, P);
   assert.equal(P.A.marks.store.list.length, 1, 'one chip on the other page');
-  assert.equal(P.A.marks.store.list[0].r, DAMAGE.chips.radius[2], 'at its largest size');
+  assert.equal(P.A.marks.store.list[0].r, DAMAGE.chips.radius[DAMAGE.chips.radius.length - 1], 'at its largest size');
   assert.equal(marks(P.A), marks(P.H));
 });

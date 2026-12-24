@@ -48,6 +48,7 @@ import { FAST_DEPLOY } from './config_prep.js';
 import { remainingCountdownMs, flushDeferredPrep } from './countdown_prep.js';
 import { START_BAR, prepShare } from './load_progress.js';
 import { presentBehindVeil, finishLoading } from './start_present.js';
+import { applyQualityLive } from './quality_live.js';
 import { pickWeather } from './weather_presets.js';
 import { wireChange, withChange } from './weather_change_plan.js';
 import { RENDER, photoAnisotropy } from './config_render.js';
@@ -212,7 +213,10 @@ class Game {
         if (this.ready) this.prefetchMap(this.assetJob?.map || this.settings.map);
       } else {
         if (this.assetJob) prepareMapAssets(this, this.assetJob.map);
-        if (this.post) {
+        // a running match keeps its last frame while the new preset's programs link (src/quality_live.js); a page
+        // that is stepped by hand, or one behind the loading screen, switches at once as before
+        if (this.post && !this.manual && !this.deploying && this._paintFrame) applyQualityLive(this);
+        else if (this.post) {
           this.post.setScale(1); this.scaleCtl.reset(1); this.worldCtl?.reset(1); this.post.setWorldScale?.(1); this.post.setQuality(this.qualityLevel);
           this._ensureNormalCells();
         }
@@ -1015,7 +1019,7 @@ class Game {
     // Frame cap (60 Hz, 30 Hz in the battery saver): the simulation and the input run every frame, only
     // the drawing waits for its turn; a hidden tab or a lost GL context draws nothing.
     this._sinceDraw += dt;
-    if (!document.hidden && !this.contextLost && !this.deploying && this.frameGate.due(dt)) {
+    if (!document.hidden && !this.contextLost && !this.deploying && !this._qualityHold && this.frameGate.due(dt)) {
       const drawDt = this._sinceDraw; // time since the previous drawn frame, not since the last tick
       this._sinceDraw = 0;
       const inDyn = dynActive(this); // dynamic resolution and its GPU probe (src/dynres_runtime.js)

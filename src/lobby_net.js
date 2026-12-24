@@ -20,6 +20,13 @@ import { t } from './menu_text.js';
 
 const RELAY_MSG_MAX = 120; // characters of a relay error shown to the player
 
+// Whether a match prepares the special weapons, as a guest answers it twice: from the host's 'prep' and from its
+// 'start'. Both answers must agree: the answer is part of the key of the finished preparation
+// (src/loading_gate.js warmupKey), and a different one made the guest prepare the whole match a second time. The
+// 'prep' used to leave the switch out, so a standard match (specials on) was "off" there and "on" in the 'start'.
+export const startSpecials = (d) => !!(d.rules?.specials || (d.rp && d.rp !== 'standard'));
+export const prepSpecials = (d, lobby) => startSpecials({ rp: d.rp, rules: { specials: d.sp ?? lobby?.rules?.specials } });
+
 export class TeamNetPart {
   _onLobbyMsg(raw, f) {
     const d = cleanLobbyMsg(raw, f, this.net.hostId);
@@ -76,7 +83,7 @@ export class TeamNetPart {
       if (typeof this.prepareMatch === 'function') {
         await this.prepareMatch({
           map: d.map, weather: d.wx, weatherSeed: d.ws,
-          primary: this.settings?.primary, specials: !!(d.rp && d.rp !== 'standard'),
+          primary: this.settings?.primary, specials: prepSpecials(d, this.lobby),
           poolCount: d.n, team: true,
           countdownMs: TEAM.startCountdown * 1000,
           onProgress: (f, t) => { if (this._tdmPrepId === d.id) this.hud?.loading?.(prepShare(f), t); },
@@ -160,7 +167,7 @@ export class TeamNetPart {
       if (typeof this.prepareMatch === 'function') {
         await this.prepareMatch({
           map: d.map, weather: d.wx, weatherSeed: d.ws,
-          primary: this.settings?.primary, specials: !!(d.rules?.specials || (d.rp && d.rp !== 'standard')),
+          primary: this.settings?.primary, specials: startSpecials(d),
           poolCount: d.roster.length - 1, team: true,
           countdownMs: remainingTeamCountdownMs(d, this.net?.serverNow?.()),
           onProgress: (f, t) => { if (this._tdmLoading === d) this.hud?.loading?.(prepShare(f), t); },
