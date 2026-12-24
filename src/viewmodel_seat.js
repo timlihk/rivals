@@ -3,7 +3,7 @@
 // takes the fore-end diagonally across the palm with a nearly straight wrist. The turn is found by
 // viewmodel_wrist.js seatSupport for the weapon's hip carry and elbow rest (FP_ELBOW).
 import * as THREE from 'three';
-import { FP_CARRY, FP_ELBOW, FP_SEAT, FP_THUMB_ALONG } from './viewmodel_config.js';
+import { FP_CARRY, FP_ELBOW, FP_SEAT, FP_THUMB_ALONG, FP_VIEW } from './viewmodel_config.js';
 import { TS } from './viewmodel_arms.js';
 import { seatSupport } from './viewmodel_wrist.js';
 
@@ -47,19 +47,49 @@ export function seatTweak(rest, tweak) {
 
 // The hip carry a view model is mounted with: the builder's, moved by FP_CARRY for a trigger hand on a pistol grip.
 export const carried = (w) => !!(w.hip && w.hands && w.hands.r && FP_CARRY.styles.includes((w.grip && w.grip.r) || 'pistol'));
+const ownCarry = (w) => FP_CARRY.own[w.serviceId || w.holdId];
 export function carryHip(w) {
   if (!carried(w)) return w.hip;
-  return w.hip.map((v, i) => v + FP_CARRY.shift[i]);
+  const own = ownCarry(w);
+  const b = w.serviceId || w.hip[2] < FP_CARRY.far ? null : FP_CARRY.builtin;
+  return w.hip.map((v, i) => v + FP_CARRY.shift[i] + (b ? b[i] : 0) + (own && own.shift ? own.shift[i] : 0));
 }
 // ... and its rotation [pitch, yaw, roll] (rad).
 export function carryRot(w) {
   if (!carried(w)) return w.hipRot;
-  return (w.hipRot || [0, 0, 0]).map((v, i) => v + FP_CARRY.rot[i]);
+  const own = ownCarry(w);
+  return (w.hipRot || [0, 0, 0]).map((v, i) => v + FP_CARRY.rot[i] + (own && own.rot ? own.rot[i] : 0));
 }
 // The hand poses of a built-in long gun with its trigger hand moved down the grip (FP_CARRY.drop); others as they are.
-export function carryHands(w) {
-  if (!carried(w) || w.serviceId || FP_CARRY.none.includes(w.holdId)) return w.hands;
-  const r = w.hands.r.slice(), l = Math.hypot(r[6], r[7], r[8]) || 1;
-  for (let i = 0; i < 3; i++) r[i] += r[6 + i] / l * FP_CARRY.drop;
-  return { ...w.hands, r };
+// ... and a support hand on a fore-end brought back to within FP_CARRY.span of the trigger hand. magFront: the gun
+// space z of the front of the magazine, where known (the service weapons' manifests).
+export function carryHands(w, magFront) {
+  if (!carried(w)) return w.hands;
+  let r = w.hands.r, l = w.hands.l;
+  if (!w.serviceId && !FP_CARRY.none.includes(w.holdId)) {
+    const n = Math.hypot(r[6], r[7], r[8]) || 1;
+    r = r.slice();
+    for (let i = 0; i < 3; i++) r[i] += r[6 + i] / n * FP_CARRY.drop;
+  }
+  const z = l ? supportZ(w, magFront) : null;
+  if (z !== null && z !== l[2]) { l = l.slice(); l[5] += z - l[2]; l[2] = z; } // the elbow hint goes with the hand
+  return r === w.hands.r && l === w.hands.l ? w.hands : { ...w.hands, r, l };
+}
+// Where the support hand of carried gun w goes along the gun (gun space z), or null to leave it.
+export function supportZ(w, magFront) {
+  const own = ownCarry(w), l = w.hands.l, style = (w.grip && w.grip.l) || 'fore';
+  if (own && own.support === false) return null;
+  if (own && typeof own.support === 'number') return own.support;
+  if (style !== 'fore' || Math.abs(l[0]) > 0.02 || (w.parts && w.parts.pump)) return null;
+  let z = Math.max(l[2], w.hands.r[2] - FP_CARRY.span);
+  if (Number.isFinite(magFront)) z = Math.min(z, magFront - FP_CARRY.magClear);
+  return Math.max(z, l[2]);
+}
+
+// The view-model camera's field of view (deg) for a weapon: wider at the hip for the guns carried by FP_CARRY, the
+// aiming field for everything else and down the sights. ads: 0 hip .. 1 aimed (already eased).
+export function viewFov(longGun, ads) {
+  if (!longGun) return FP_VIEW.aim;
+  const a = ads <= 0 ? 0 : ads >= 1 ? 1 : ads;
+  return FP_VIEW.carry + (FP_VIEW.aim - FP_VIEW.carry) * a;
 }

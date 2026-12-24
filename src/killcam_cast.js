@@ -45,10 +45,14 @@ export class KillcamCast {
   }
 
   // stand-in i (one per recorded combatant for the whole replay), posed: p a pose of src/killcam_ring.js, gun a
-  // weapon id, dt s since the last frame
-  put(i, p, team, gun, dt) {
+  // weapon id, dt s since the last frame, look (optional): { face, kind } of the recorded soldier (killcam_play.js manOf)
+  put(i, p, team, gun, dt, look = null) {
     const m = this.list[i];
     if (!m) return null;
+    if (look && (m.kcFace !== look.face || m.kcKind !== look.kind) && m.setFaceNumber) {
+      m.setFaceNumber(look.face); m.setKind(look.kind);
+      m.kcFace = look.face; m.kcKind = look.kind;
+    }
     if (m.kcTeam !== team) { m.setTeam(team); m.kcTeam = team; }
     if (m.kcGun !== gun && m.guns && m.guns[gun]) { m.setGun(gun); m.kcGun = gun; }
     m.root.position.set(p.x, p.y, p.z);

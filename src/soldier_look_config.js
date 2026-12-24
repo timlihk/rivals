@@ -28,10 +28,34 @@ export const SKIN = {
   sharpen: 0.5, pores: 0.05, mottle: 0.035,
   rough: 0.52, roughNoise: 0.12, oil: 0.10,
   relief: 1.8,
-  // per-soldier skin tones: linear multipliers on the scanned skin (the scan is the first). Paler skin is less
-  // saturated, so green and blue rise faster than red.
-  tones: [[1, 1, 1], [1.3, 1.4, 1.5], [1.65, 1.9, 2.15], [2.0, 2.45, 2.95], [0.8, 0.78, 0.76], [1.45, 1.6, 1.8]],
 };
+
+// The men: head 0 is the scanned face of assets/soldier.glb; the others come from assets/soldier_faces.webp (built
+// by tools/soldier-faces.py: the head islands of five more avatars of the same library, which share the head's
+// topology and sheet layout), `cols` tiles of `tile` pixels a row. Each has a 512 px slot of its own in the atlas
+// (`slots`: its corner, in full-size atlas pixels); a soldier's head island reads the slot of his head number.
+export const HEADS = {
+  file: 'soldier_faces.webp', tile: [512, 344], cols: 3,
+  slots: [[1536, 1024], [0, 1536], [512, 1536], [1024, 1536], [1536, 1536]],
+};
+
+// Face bones (src/soldier_face_rig.js). blink: lid travel (m, upper and lower), closing and opening times and the
+// gap between blinks (s), rest = 1/s a fallen man's eyes close. mouth: jaw drop (m) when hit, closing at mouthRate
+// 1/s; slack: share of it on a fallen man.
+export const FACE = {
+  blink: { top: 0.0085, low: 0.002, close: 0.07, open: 0.13, gap: [1.8, 5.5], rest: 5 },
+  mouth: 0.006, slack: 0.5, mouthRate: 7,
+};
+
+// The goggles on the helmet: the parts of the head's primitive above this bind height (m) that are not the head
+// island. Some men go without them (src/soldier_look.js outfitOf).
+export const GOGGLES = { above: 1.72 };
+
+// What differs from man to man besides his face (the ordinary soldier only; the co-op kinds keep their kit).
+// vest: the second colour of the load-bearing vest (thread colour, share over the scan), worn by every other man;
+// helmet: a plain olive cover instead of the camouflage one; gloves: the dark pair (albedo scale) worn by the men
+// of the odd cloth shades.
+export const OUTFIT = { vest: [0.10, 0.125, 0.07, 0.88], helmet: [0.10, 0.115, 0.065, 0.9], gloves: 0.34 };
 
 // The load-bearing vest: every island of the uniform sheet inside this box of the sheet (u0, v0, u1, v1).
 export const VEST = { box: [286 / 1024, 112 / 1024, 738 / 1024, 740 / 1024], material: 'sm002_body' };

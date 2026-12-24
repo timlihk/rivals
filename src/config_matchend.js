@@ -40,5 +40,6 @@ export const MATCHEND = Object.freeze({
   mxMaxTimeS: 86400,        // wire upper bound for time counters (s)
   duelGraceMs: 3500,        // ms after duel match end that the host accepts late guest 'ps' reports
   duelResendMs: 250,
-  focusDelayMs: 1500,       // ms before Play again takes the keyboard focus (a held key from play must not press it)        // ms host waits to batch late duel stat resends
+  focusDelayMs: 1500,       // ms before Play again takes the keyboard focus (a held key from play must not press it)
+  clickGuardMs: 900,        // ms the end card's buttons take no click or tap after it appears (src/end_guard.js)
 });

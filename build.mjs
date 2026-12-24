@@ -158,7 +158,7 @@ export function embeddedAssetFiles(embed = true) {
     ...skies.map(k => 'tablet/sky/' + k + '.webp'),
     ...filesIn('tablet/tex', '_nor.webp'),
   ] : [];
-  files.push('soldier.glb', ...filesIn('hands', '.webp'), ...filesIn('menu', '.webp'), ...filesIn('fx', '.webp'));
+  files.push('soldier.glb', 'soldier_faces.webp', ...filesIn('hands', '.webp'), ...filesIn('menu', '.webp'), ...filesIn('fx', '.webp'));
   return files;
 }
 

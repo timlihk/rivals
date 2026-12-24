@@ -265,13 +265,14 @@ test('TdmLifePart: Enter deploys when held (ignored when not held); matchEnd sto
   assert.equal(later[0].t, TEAM.respawn);
 });
 
-// ---- desktop key path (src/respawn_keys.js): one key opens the picker, holds respawn, frees the mouse ----
+// ---- desktop key path (src/respawn_keys.js): one key opens the picker and holds respawn ----
 const keysMod = await import('../src/respawn_keys.js').catch(() => ({}));
 const { RESPAWN_PICK_KEY, respawnKeyAction, handleRespawnKey, stepTile } = keysMod;
 
 function keyRig(g) {
   const log = [];
-  let open = false, locked = true;
+  let open = false;
+  const locked = false; // dead on desktop: the mouse is free (_tdmFreeMouse)
   const ids = ['ar', 'shotgun', 'm4a1'];
   const ctx = {
     interact: () => { log.push('interact'); g.hudTeam.last.onInteract(); },
@@ -281,8 +282,9 @@ function keyRig(g) {
     move: (dir) => log.push('move:' + dir),
     pick: (i) => { log.push('pick:' + i); g.hudTeam.last.onPick(ids[i]); },
     pause: () => log.push('pause'),
-    unlock: () => { locked = false; log.push('unlock'); },
-    lock: () => { locked = true; log.push('lock'); },
+    // the keys no longer own the pointer (src/mode_tdm_life.js does): a call here is a regression
+    unlock: () => { throw new Error('the key path must not unlock the pointer'); },
+    lock: () => { throw new Error('the key path must not lock the pointer'); },
   };
   const state = (over = {}) => ({
     visible: !!g.tdm.dead, touch: false, open, locked, quiet: !locked,
@@ -297,7 +299,7 @@ test('respawn pick key is B, which nothing else binds', () => {
 });
 
 for (const rp of ['standard', 'realistic']) {
-  test(`TdmLifePart (${rp}): pressing B while dead opens the picker, holds respawn at once and frees the mouse`, () => {
+  test(`TdmLifePart (${rp}): pressing B while dead opens the picker and holds respawn at once`, () => {
     const { g, c, spawns } = lifeStub(rp);
     const delay = respawnDelay(g);
     g.onOwnedDeath(c, { by: 9, weapon: 'ar' });
@@ -305,7 +307,7 @@ for (const rp of ['standard', 'realistic']) {
     g._tdmLifeFrame(1 / 60);
     const k = keyRig(g);
     assert.equal(k.press(RESPAWN_PICK_KEY), true);
-    assert.deepEqual(k.log, ['interact', 'open', 'unlock']);
+    assert.deepEqual(k.log, ['interact', 'open']);
     assert.equal(g.tdm.dead.hold.held, true);
     assert.equal(k.isOpen(), true);
 
@@ -322,31 +324,93 @@ for (const rp of ['standard', 'realistic']) {
     assert.equal(k.press('Enter'), true);
     assert.equal(spawns.length, 1);
     assert.equal(spawns[0].loadout, 'shotgun');
-    assert.equal(k.log.at(-1), 'lock', 'Deploy takes the mouse back in the same key event');
   });
 }
 
-test('respawn keys: the same key or Escape closes without changing the weapon; Escape with the picker shut pauses', () => {
+test('respawn keys: closing the picker (the same key, Escape) means done: the held respawn deploys instead of waiting for the cap', () => {
+  for (const closeKey of [RESPAWN_PICK_KEY, 'Escape']) {
+    const { g, c, spawns } = lifeStub('standard');
+    const delay = respawnDelay(g);
+    g.onOwnedDeath(c, { by: 9, weapon: 'ar' });
+    g.time = 11;
+    g._tdmLifeFrame(1 / 60);
+    const k = keyRig(g);
+    k.press(RESPAWN_PICK_KEY);
+    assert.equal(k.press(closeKey), true);
+    assert.equal(k.isOpen(), false);
+    assert.deepEqual(k.log.slice(-2), ['close', 'deploy']);
+    assert.equal(g.tdm.pick, null, 'closing changes no weapon');
+    assert.equal(spawns.length, 0, 'before the countdown ends nobody spawns early');
+    g.time = 10 + delay;
+    g._tdmLifeFrame(1 / 60);
+    assert.equal(spawns.length, 1, closeKey + ': back at the normal moment, not at the 20 s cap');
+  }
+  // closed after the countdown ran out: the new life starts in the same key event
   const { g, c, spawns } = lifeStub('standard');
   g.onOwnedDeath(c, { by: 9, weapon: 'ar' });
   g.time = 11;
   g._tdmLifeFrame(1 / 60);
   const k = keyRig(g);
   k.press(RESPAWN_PICK_KEY);
-  assert.equal(k.press(RESPAWN_PICK_KEY), true);
-  assert.equal(k.isOpen(), false);
-  assert.deepEqual(k.log.slice(-2), ['close', 'lock']);
-  assert.equal(g.tdm.pick, null);
-  assert.equal(g.tdm.dead.hold.held, true, 'closing keeps the hold (Deploy or Enter, or the 20 s cap)');
-
+  k.press('Digit2');
+  g.time = 10 + respawnDelay(g) + 3;
+  g._tdmLifeFrame(1 / 60);
+  assert.equal(spawns.length, 0);
   k.press(RESPAWN_PICK_KEY);
-  assert.equal(k.press('Escape'), true);
-  assert.equal(k.isOpen(), false);
-  assert.equal(g.tdm.pick, null);
-  // Escape cannot take pointer lock back (not a user activation), so the mouse stays free: a second Escape pauses
+  assert.equal(spawns.length, 1);
+  assert.equal(spawns[0].loadout, 'shotgun');
+});
+
+test('respawn keys: Escape with the picker shut pauses (the mouse is free while dead)', () => {
+  const { g, c, spawns } = lifeStub('standard');
+  g.onOwnedDeath(c, { by: 9, weapon: 'ar' });
+  g.time = 11;
+  g._tdmLifeFrame(1 / 60);
+  const k = keyRig(g);
   assert.equal(k.press('Escape', { locked: false, quiet: true }), true);
   assert.equal(k.log.at(-1), 'pause');
   assert.equal(spawns.length, 0);
+});
+
+// ---- the pointer while dead (src/mode_tdm_life.js _tdmFreeMouse / _tdmPickRelock) ----
+function pointerStub(g) {
+  const log = [];
+  const inp = Object.assign(g.input, {
+    locked: true, quietUnlock: false, touch: false,
+    unlock(quiet) { log.push(quiet ? 'unlock quiet' : 'unlock'); this.locked = false; this.quietUnlock = !!quiet; },
+    lock() { log.push('lock'); this.locked = true; this.quietUnlock = false; },
+  });
+  return { inp, log };
+}
+
+test('dead on desktop: the mouse is freed quietly for the weapon card and comes back with the new life', () => {
+  const { g, c, spawns } = lifeStub('standard');
+  const { inp, log } = pointerStub(g);
+  g.onOwnedDeath(c, { by: 9, weapon: 'ar' });
+  g.time = 10.1;
+  g._tdmLifeFrame(1 / 60);
+  assert.deepEqual(log, ['unlock quiet'], 'the tiles are under a free mouse from the first frame');
+  g._tdmLifeFrame(1 / 60);
+  assert.deepEqual(log, ['unlock quiet'], 'asked once');
+  inp.locked = true; inp.quietUnlock = false; // a click on the view or Resume locked it again
+  g._tdmLifeFrame(1 / 60);
+  assert.deepEqual(log, ['unlock quiet', 'unlock quiet']);
+  g.time = 10 + respawnDelay(g);
+  g._tdmLifeFrame(1 / 60);
+  assert.equal(spawns.length, 1);
+  assert.equal(log.at(-1), 'lock', 'the new life takes the pointer back');
+});
+
+test('dead on touch, with ?nolock or under the pause menu: the pointer is left alone', () => {
+  for (const over of [{ touch: true }, { noLock: true }, { paused: true }]) {
+    const { g, c } = lifeStub('standard');
+    const { inp, log } = pointerStub(g);
+    if (over.touch) inp.touch = true; else Object.assign(g, over);
+    g.onOwnedDeath(c, { by: 9, weapon: 'ar' });
+    g.time = 10.1;
+    g._tdmLifeFrame(1 / 60);
+    assert.deepEqual(log, [], JSON.stringify(over));
+  }
 });
 
 test('respawn keys: ignored on touch, when the card is hidden, and for keys that are not the picker\'s', () => {
@@ -390,4 +454,17 @@ test('respawn keys: bots and the no-key path are untouched (same delay, same lat
   g.onOwnedDeath(bot, { by: 9, weapon: 'ar' });
   assert.equal(later.length, 1);
   assert.equal(later[0].t, respawnDelay(g));
+});
+
+test('the card names the weapon the next life really gets: a saved special the match has off shows as the carbine', () => {
+  const { g, c } = lifeStub('standard');
+  g.settings.primary = 'drone';
+  g.arsenal.loadoutOf = (id) => (id === 'drone' ? 'ar' : id); // src/weapons.js loadoutOf with special weapons off
+  g.onOwnedDeath(c, { by: 9, weapon: 'ar' });
+  g.time = 10.5;
+  g._tdmLifeFrame(1 / 60);
+  assert.equal(g.hudTeam.last.primary, 'ar');
+  g._tdmPick('shotgun');
+  g._tdmLifeFrame(1 / 60);
+  assert.equal(g.hudTeam.last.primary, 'shotgun');
 });

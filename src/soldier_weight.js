@@ -10,6 +10,13 @@ export function standWeight(w, speed, free, dt, L = LEGS) {
   return dt > 0 ? w + (want - w) * (1 - Math.exp(-L.standRate * dt)) : want;
 }
 
+// A man who stops keeps his boots where the last stride left them, often side by side. Whether a planted boot
+// should now step to its place in the standing stance: stand = stance weight 0..1, gap = its horizontal distance
+// from that place (m, model scale), otherPlanted = the other boot is down (never both in the air).
+export function settleStep(stand, gap, otherPlanted, L = LEGS) {
+  return otherPlanted && stand >= L.settle.stance && gap > L.settle.gap;
+}
+
 // Height (m, model scale) a foot is lifted while it closes the horizontal gap (offX, offZ) to where the gait
 // wants it: a step over the ground, not a skate along it.
 export function catchLift(offX, offZ, L = LEGS) {

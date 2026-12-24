@@ -37,6 +37,7 @@ import { teamHeld } from './team_countdown.js';
 import { wadeQuery, stepWadeWake } from './wade.js';
 import { computeGentleAimSlow } from './access_assist.js';
 import { motionShakeMul } from './access_motion.js';
+import { underdogOf } from './duel_underdog.js';
 const DEG = Math.PI / 180;
 const _wade = { depth: 0, kind: 'none', surfaceY: 0, mul: 1 };
 
@@ -717,6 +718,7 @@ export class Player {
   damage(amount, fromX, fromZ, silent, soft, zone = 'body', leg = false) {
     if (!this.alive || this.game.state !== 'live' || teamHeld(this.game)) return; // practice or the start countdown
     if (this.coopTaken) amount *= this.coopTaken; // Co-op Survival: softer waves on the easier levels (mode_coop.js)
+    if (this.game.mode === 'duel') amount *= underdogOf(this.game).me; // a duel's underdog shield (src/duel_underdog.js)
     this.hp -= amount;
     this.lastHurt = this.game.time;
     this.shake = Math.min(2.5, this.shake + (soft ? 0.06 : 0.5) + amount * 0.02);

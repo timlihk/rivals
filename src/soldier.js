@@ -14,6 +14,7 @@ import { BODY, HANDLING, HIT_REACT, MODEL_YAW, SOLDIER, SOLDIER_LOD } from './so
 import { cloneGuns, gunLod, ensureWorldGun } from './soldier_guns.js';
 import { teamControl, TEAM_IDS } from './soldier_team.js';
 import { FACE_COUNT, faceOf, kindIndex } from './soldier_look.js';
+import { FaceRig } from './soldier_face_rig.js';
 import { TRAVERSE } from './soldier_config.js';
 import { foldTorso, leanSpine, traverseWeights } from './soldier_traverse.js';
 import { Rig } from './soldier_rig.js';
@@ -75,7 +76,7 @@ export function buildSoldier(M, opts = {}) {
   const parts = [];
   const st = { gun: 'ar', yaw: 0, aimPitch: 0, crouch: 0, air: 0, ready: false, rig: null, loco: null, corpse: null,
     camDist: 0.1, seen: 0, drawn: 0, react: new HitReact(), flashT: 0, body: null, baseMat: null, slide: 0, team: opts.team ?? -1, teamCtl: null,
-    kind: 0, face: (built++ * 7) % FACE_COUNT,
+    kind: 0, face: (built++ * 7) % FACE_COUNT, faceRig: null,
     peekBase: new THREE.Vector3(), wasPeeking: false, legs: null, motion: new BodyMotion(), handling: new Handling() };
 
   const api = {
@@ -97,6 +98,7 @@ export function buildSoldier(M, opts = {}) {
       const part = hitPart(zone, lx, ly);
       st.react.kick(part, dx * c - dz * s, dx * s + dz * c, lx === null ? 0 : Math.max(-1, Math.min(1, lx / 0.18)), amount, blast);
       if (st.body) { st.flashT = HIT_REACT.flashTime; st.body.material = flashMaterial(st.baseMat); }
+      st.faceRig.jolt(amount / HIT_REACT.refDamage);
     },
     // weapon handling seen by others: a shot (raises a lowered weapon; a knife slashes), a grenade throw,
     // and the reload's progress (0..1, or -1 when not reloading; shell = one cycle per shell)
@@ -134,6 +136,7 @@ export function buildSoldier(M, opts = {}) {
       st.wasPeeking = !!move?.lean;
       const travel = move?.kind ? traverseWeights(move.vaultPhase, move.kind === 'mantle', move) : null;
       st.loco.update(dt, vx * glide, vz * glide, yaw, onGround, k);
+      if (detail === 0) st.faceRig.update(dt); // the face is too small to read past the finger LOD
       M.update(dt, vx / k, vz / k, yaw, root.position.y / k, onGround, st.crouch, root);
       H.update(dt, M.sprint, carry.kind);
       st.react.step(dt);
@@ -194,7 +197,7 @@ export function buildSoldier(M, opts = {}) {
       st.corpse.start(impulseDirXZ, env, guns[st.gun], root, info, st.legs.f);
     },
     updateDead(dt) {
-      if (st.corpse && st.ready) st.corpse.update(dt);
+      if (st.corpse && st.ready) { st.corpse.update(dt); if (poseDetail(st) === 0) st.faceRig.update(dt, 1); st.drawn = 0; }
     },
     blast(pos, radius, power, physics) {
       return !!(api.dead && st.corpse && st.ready && st.corpse.blastImpulse(pos, radius, power, physics));
@@ -206,7 +209,7 @@ export function buildSoldier(M, opts = {}) {
       st.wasPeeking = false;
       st.rig.restoreBind();
       st.loco.reset(root.rotation.y);
-      st.react.reset(); st.legs.reset(); st.motion.reset(); st.handling.reset();
+      st.react.reset(); st.legs.reset(); st.motion.reset(); st.handling.reset(); st.faceRig.reset();
       api.setGun(st.gun);
     },
     showHitboxes(on) { for (const p of parts) p.visible = !!on; },
@@ -223,7 +226,11 @@ export function buildSoldier(M, opts = {}) {
     },
     // the man himself (skin tone, how faded his cloth is), from a combatant id: the same on every page
     setFace(id) {
-      st.face = faceOf(id);
+      api.setFaceNumber(faceOf(id));
+    },
+    // a face number directly (0 .. FACE_COUNT - 1): the kill replay's stand-ins, the review tools
+    setFaceNumber(face) {
+      st.face = ((face | 0) % FACE_COUNT + FACE_COUNT) % FACE_COUNT;
       if (st.teamCtl) st.teamCtl.look(st.kind, st.face);
     },
   };
@@ -237,6 +244,7 @@ export function buildSoldier(M, opts = {}) {
     if (st.teamCtl) { api.tagAnchor = st.teamCtl.anchor; st.teamCtl.look(st.kind, st.face); api.team = st.teamCtl.set(st.team); }
     scene.traverse((o) => { if (o.isSkinnedMesh) { trackDistance(o, st, root); st.body = o; st.baseMat = baseMaterial(o.material); o.customDepthMaterial ||= skinnedDepthMaterial(); } });
     const rig = new Rig(scene, root);
+    st.faceRig = new FaceRig(scene, built);
     for (const p of rig.hits) parts.push(p);
     soldierStates.set(root, st);
     st.rig = rig;

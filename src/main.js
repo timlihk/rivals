@@ -1,7 +1,7 @@
 import { HEART } from './config_gunfeel.js';
 import { normalCells } from './render_normal_cells.js';
 import { matchRunning } from './net_phase.js';
-import { showLockHint } from './lock_hint.js';
+import { showLockHint, escPauses } from './lock_hint.js';
 import { batchStaticPasses } from './render_static_batches.js';
 import { orderWires } from './thin_wire.js';
 import { installPrepasses } from './render_prepass.js';
@@ -54,6 +54,7 @@ import { wireChange, withChange } from './weather_change_plan.js';
 import { RENDER, photoAnisotropy } from './config_render.js';
 import { perfStep, takeDeferredQuality, takeDeferredTier } from './quality_step.js';
 import { createDeviceProfile } from './device_profile.js';
+import { dropFocusIn } from './end_guard.js';
 import { portraitPause } from './touch_rotate.js';
 import { createScaleController, createFrameGate } from './render_scale.js';
 import { createWorldScaleController } from './dynres_controller.js';
@@ -81,6 +82,7 @@ import { held, recoveryMessage } from './lobby_recovery.js';
 import { BUILD, LobbyPart } from './lobby.js';
 import { NetGamePart } from './net_game.js';
 import { DuelPart } from './mode_duel.js';
+import { duelPickFrame, duelPickEnd } from './duel_pick.js';
 import { CombatPart } from './hits.js';
 import { RosterEntsPart } from './roster_ents.js';
 import { mixTeam } from './team_parts.js';
@@ -486,8 +488,9 @@ class Game {
     mountContextUi(this.input); // the context action slot: touch button + keyboard hint
     this.input.onLockChange = (locked) => this._onLock(locked);
     this.input.onLockRefused = () => showLockHint(this);
+    window.addEventListener('keydown', (e) => { if (escPauses(this, e)) this.pause(); }); // Esc with the mouse free (src/lock_hint.js)
     this.fullscreen = installFullscreen(this); // src/fullscreen_ui.js: Auto entry on start / resume, the toggles
-    canvas.addEventListener('click', () => { if (this._inMatch() && !this.input.locked) this.input.lock(); });
+    canvas.addEventListener('click', () => { if (this._inMatch() && !this.input.locked && !this._pickCardUp()) this.input.lock(); });
     window.addEventListener('resize', () => { this.resize(); this.hud?.syncFov?.(); portraitPause(this, window.innerWidth, window.innerHeight); });
     document.addEventListener('visibilitychange', () => this._onVisibility()); // lobby_net.js
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.last = performance.now(); this.frameGate.reset(); } });
@@ -714,6 +717,9 @@ class Game {
 
   _inMatch() { return this.state === 'countdown' || this.state === 'live' || this.state === 'roundEnd'; }
 
+  // the weapon card (dead in a team mode, between a duel's rounds) is up on desktop: the mouse is its own
+  _pickCardUp() { return !this.input.touch && !this.noLock && !!this.hudTeam?.respawnView?.visible; }
+
   _onLock(locked) {
     const quiet = !locked && this.input.quietUnlock; // the respawn picker freed the mouse (src/respawn_keys.js)
     $('resumehint').classList.toggle('hidden', locked || quiet || !this._inMatch() || this.paused);
@@ -726,6 +732,8 @@ class Game {
     this.audio.silenceLoops();
     $('settingsPause').appendChild(this.hud.settingsEl);
     this.hud.show('pause', true);
+    $('resumehint').classList.add('hidden'); // Esc frees the mouse first (_onLock showed the hint): not under the pause card
+    dropFocusIn($('pause')); // the button pressed on the last pause is not armed for Space / Enter (src/end_guard.js)
     this.input.releaseAll();
     this.input.unlock();
     this.fullscreen?.sync?.(); // hide the in-match FULL SCREEN button behind the pause card
@@ -737,7 +745,8 @@ class Game {
     this.hud.show('pause', false);
     $('settingsHome').appendChild(this.hud.settingsEl);
     this.last = performance.now();
-    this.input.lock();
+    if (this._pickCardUp()) this.input.quietUnlock = true; // the next life takes the pointer back (_tdmPickRelock)
+    else this.input.lock();
     if (this.noLock) $('resumehint').classList.add('hidden');
     this.fullscreen?.sync?.(); // re-show the in-match FULL SCREEN button when still not full screen
   }
@@ -753,6 +762,7 @@ class Game {
     this._duelGate = null;
     if (this.deploying) { this.deploying = false; this.hud.loadingDone(); }
     this.hud.endVeil?.(); // a veil held for steady frames goes with the match
+    duelPickEnd(this, false);
     if (this.mp && this._inMatch()) this.net.send({ t: 'quit' });
     this.state = 'menu';
     this.matchRules = STANDARD; if (this.roster) this.roster.rules = STANDARD; // the menu world runs no match
@@ -888,6 +898,7 @@ class Game {
     this.hud.show('pause', false);
     $('settingsHome').appendChild(this.hud.settingsEl);
     this.hud.show('hud', true);
+    duelPickEnd(this, false); // a restart between rounds
     this.paused = false;
     this.perf.t = 0; this.perf.n = 0;
     this.score = [0, 0];
@@ -1166,7 +1177,8 @@ class Game {
     if (st === 'countdown') {
       if (this._waitRound) { this.fx.update(sdt); this.hud.update(dt); return; }
       // A cold arena can draw slowly. The online start clock must keep time through those frames.
-      this.countT = this.mp && !this.manual ? (this.countdownEndsAt - performance.now()) / 1000 : this.countT - dt;
+      const picking = duelPickFrame(this, dt); // src/duel_pick.js: a solo duel waits for an open weapon picker
+      this.countT = this.mp && !this.manual ? (this.countdownEndsAt - performance.now()) / 1000 : this.countT - (picking ? 0 : dt);
       const n = Math.ceil(this.countT - 0.7);
       if (n !== this.lastCount && n >= 1 && n <= RULES.countdown) { this.lastCount = n; this.hud.count(String(n)); this.audio.beep(false); }
       p.update(sdt, input, this.settings);
@@ -1175,12 +1187,14 @@ class Game {
       this.fx.update(sdt);
       if (this.countT <= 0.7) {
         this.state = 'live';
+        duelPickEnd(this, true);
         p.frozen = false;
         this.hud.count(t('hud.fight'));
         this.audio.beep(true);
         this.audio.say(t('say.fight'));
       }
     } else if (st === 'live') {
+      if (this.duelPick) duelPickEnd(this, true); // live by another road (a recovered match): the card never stays
       p.update(sdt, input, this.settings);
       this.squad.update(sdt);
       this.arsenal.update(sdt, input, p, p.alive && !p.pilotLocked && !this.streaks?.blocksFire());
@@ -1208,6 +1222,7 @@ class Game {
       this.gadgets.update(sdt);
       this.trails.update(sdt);
       this.fx.update(sdt); // also steps this.destruct (src/fx.js)
+      duelPickFrame(this, dt);
       this._roundEndClock(dt); // next round or match end (mode_duel.js)
     }
     if (this.specials) this.specials.step(sdt);

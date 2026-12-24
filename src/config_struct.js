@@ -56,6 +56,18 @@ export const STRUCT = {
     gapShare: 0.3,         // stage 2: share of stubs that are gone altogether (a way in)
     fill: [0.14, 0.3],     // per stage: stage 1 the rubble fill lies this far below the lowest stub; stage 2 it is this high
     maxPerMap: 24,
+    // stage 2: a heap whose inner footprint is at least minSide wide has a core `rise` higher than its rim (two
+    // steps one walks up), `inset` (share of the inner side, at least insetMin m) in from the edge
+    mound: { minSide: 2.2, inset: 0.28, insetMin: 0.6, rise: 0.3 },
+    // terrain built of deep columns (Nam Wai): a collider at least `deep` m high is ground; its top may stand
+    // `over` m above the base of a block set into it, and columns each smaller than the block carry it when
+    // their tops are within `gap` m under its base
+    ground: { deep: 3, over: 0.3, gap: 0.45 },
+    lowRoof: 0.3,          // m: a low block's roof is a way somewhere only when it leads to ground this much higher
+    // hollow structures (a hut's walls, tagged `shell` by src/prefabs.js): footprint side range, classes,
+    // sides with walkable ground, dressing margins, the length of one stub, stub heights per stage (shares of
+    // its height), and how far from where it was hit the first stage leaves nothing (m)
+    hollow: { side: [1.6, 8], classes: ['wood', 'render', 'brick', 'concrete'], sides: 2, margin: [0.5, 0.8], column: 0.55, stub: [[0.4, 0.9], [0.0, 0.3]], breach: 0.85 },
   },
 
   // What it looks like. Counts per graphics tier; nothing here changes what collides.
@@ -63,7 +75,7 @@ export const STRUCT = {
   chunks: { low: 2, tablet: 3, medium: 5, high: 8, ultra: 12 },    // falling pieces of a collapsing block
   // chunks thrown per hole (x2.4 for a collapse stage): they fall, bounce and stay as rubble (src/struct_chunks.js)
   thrown: { low: 8, tablet: 12, medium: 22, high: 36, ultra: 50 },
-  chunkPool: { low: 24, tablet: 40, medium: 80, high: 130, ultra: 180 }, // chunks kept per kind (stones, slabs); the oldest go first
+  chunkPool: { low: 24, tablet: 40, medium: 80, high: 130, ultra: 180 }, // chunks kept per kind (stones, bricks, plates); the oldest go first
   chunkShadow: { low: 0, tablet: 0, medium: 1, high: 1, ultra: 1 },      // do they cast sun shadows
   chunk: { size: [0.03, 0.13], speed: [1.6, 7.5], up: [0.4, 3.6], side: 1.6, spin: 9, gravity: 9.8, range: 9, probeEvery: 4,
     bounceAt: 2.2, bounce: 0.3, skid: 0.55, bounces: 2, back: 0.28, late: 0.2, lateFor: 1.8 }, // back: share thrown toward the blast; late: share that crumbles off afterwards
@@ -75,22 +87,31 @@ export const STRUCT = {
   rubbleNoise: 0.11,       // m: its height variation
   // broken lumps drawn on and round a collapsed block's heap (no collision)
   lumps: { perM2: 9, max: 150, size: [0.05, 0.34], outside: 0.3, spill: 1.1, crown: 3 }, // crown: stones along the top of each wall stub
+  // pieces of wall and roof lying on a heap: how many (min + perM2 of the footprint, at most max), half length,
+  // half thickness, tilt (rad); bars: bent reinforcing bars standing out of a concrete heap
+  plates: { min: 2, perM2: 0.45, max: 8, size: [0.28, 0.62], thick: [0.035, 0.07], tilt: [0.1, 0.55], bars: 4 },
+  // the drawn heap (src/struct_heap.js): edge, m over which it rises from the ground at the footprint's edge;
+  // ramp, m either side of the core's edge over which it climbs to the core; crown, m the middle stands higher
+  heap: { edge: 0.34, ramp: 0.3, crown: 0.07, round: 0.7, wander: 0.35 }, // round: m, its corners' radius; wander: m, how far its outline strays from the footprint's
   // broken lumps drawn on the ground at the foot of a hole, both sides (no collision)
   holeLumps: { perM: 16, max: 40, size: [0.04, 0.2], spill: 1.1 },
   // the broken section round a hole (src/struct_geo.js lining): coat thickness, a wall thinner than `thin` has no
   // separate coat rows, how far the core bulges into the opening, how far the coat is knocked off round the
   // outline (and the share of the outline where it is not), reinforcing bars per hole, splinters per hole
   lining: { coat: 0.028, thin: 0.14, bulge: [0.004, 0.035], spall: [0.012, 0.085], spallGap: 0.15, lift: 0.004, bars: [3, 6], bar: 0.007, rust: [0.16, 0.075, 0.04], splinters: 16 },
-  // linear colours of broken faces per damage class: [core, variation]
+  // linear colours of broken faces per damage class: [core, variation] (albedo: fresh concrete is mid grey, not
+  // white; in sunlight anything over about 0.5 reads as chalk)
   look: {
-    render: [[0.72, 0.36, 0.23], [0.6, 0.29, 0.18]],
-    brick: [[0.72, 0.36, 0.23], [0.6, 0.29, 0.18]],
-    concrete: [[0.82, 0.81, 0.78], [0.7, 0.69, 0.67]],
-    tile: [[0.82, 0.81, 0.78], [0.7, 0.69, 0.67]],
-    wood: [[0.78, 0.58, 0.37], [0.64, 0.46, 0.28]],
+    render: [[0.26, 0.115, 0.075], [0.2, 0.095, 0.065]],
+    brick: [[0.26, 0.115, 0.075], [0.2, 0.095, 0.065]],
+    dust: [0.3, 0.29, 0.27],
+    concrete: [[0.36, 0.35, 0.33], [0.27, 0.265, 0.25]],
+    tile: [[0.36, 0.35, 0.33], [0.27, 0.265, 0.25]],
+    wood: [[0.5, 0.34, 0.19], [0.4, 0.26, 0.14]],
   },
   // ... of the coat on a wall's faces (plaster, paint, tile) where it shows in section and as flat pieces
-  coat: { render: [[0.9, 0.86, 0.76], [0.8, 0.76, 0.67]], concrete: [[0.86, 0.85, 0.82], [0.76, 0.75, 0.72]], tile: [[0.9, 0.89, 0.85], [0.8, 0.8, 0.76]] },
+  // (used only where the wall's own colour could not be read: src/struct_tint.js)
+  coat: { render: [[0.52, 0.49, 0.42], [0.44, 0.41, 0.35]], concrete: [[0.42, 0.41, 0.39], [0.35, 0.34, 0.32]], tile: [[0.5, 0.49, 0.46], [0.42, 0.42, 0.39]] },
   sound: { hole: { masonry: 'breach', wood: 'timber' }, collapse: 'collapse' }, // recipes of src/audio_synth_break.js
 };
 

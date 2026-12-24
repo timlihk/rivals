@@ -20,8 +20,8 @@ import { holderStepY } from './viewmodel_step.js';
 import { stepLookSway, createShoulderFollow, stepShoulderFollow } from './viewmodel_feel.js';
 import { createReloadVis, stepReloadVisual } from './viewmodel_reload.js';
 import { FP_LOAD, FP_RELOAD, FP_RELOAD_POSE, FP_SLIDE, FP_SPRINT, FP_SIGHT_AXIS, FP_BREATH, FP_SEAT } from './viewmodel_config.js';
-import { keepLoader, magPath, mountLoader, stepLoader } from './viewmodel_load.js';
-import { carried, carryHands, carryHip, carryRot, seatRest, seatTweak } from './viewmodel_seat.js';
+import { keepLoader, magPath, mountLoader, mountWorker, stepLoader, stepWorker } from './viewmodel_load.js';
+import { carried, carryHands, carryHip, carryRot, seatRest, seatTweak, viewFov } from './viewmodel_seat.js';
 import { stepFragHand } from './viewmodel_frag.js';
 import { isReducedMotion } from './player_exertion.js';
 import { motionBobMul, motionSwayMul } from './access_motion.js';
@@ -130,10 +130,11 @@ function mountView(w, M, root, fits, prio) {
   holder.add(w.group);
   w.longGun = carried(w);
   if (w.serviceId && SERVICE_TWEAK[w.serviceId]) w.tweak = SERVICE_TWEAK[w.serviceId];
-  w.hands = carryHands(w);
+  w.hands = carryHands(w, w.magFront);
   w.hip = carryHip(w);
   w.hipRot = carryRot(w);
   mountLoader(w, M);
+  mountWorker(w);
   w.arms = { r: attachArm(w, M, 'r'), l: attachArm(w, M, 'l') };
   shadowFlags(w.group);
   holder.visible = false;
@@ -277,7 +278,9 @@ export function animateParts(ars, dt, st) {
   // a gun loaded shell by shell: the support hand leaves the fore-end for the loading port while the gun is held there
   const loadK = m.loader ? smooth(clamp(ars.loadHold || 0, 0, 1)) : 0;
   if (m.loader) stepLoader(m, st.reloading && st.reloadDur > 0 ? st.reloadT / st.reloadDur : 0, st.reloading);
-  if (A.l) { if (m.parts.pump && loadK <= 0.001) shiftArm(A.l, m.pumpTravel * pumpOff); else followArm(A.l, m.loader ? loadK : magK); }
+  // a gun with neither magazine nor port: the support hand works the part that is loaded (FP_WORK)
+  const workK = m.worker ? stepWorker(m, st.reloading && st.reloadDur > 0 ? st.reloadT / st.reloadDur : -1) : 0;
+  if (A.l) { if (m.parts.pump && loadK <= 0.001) shiftArm(A.l, m.pumpTravel * pumpOff); else followArm(A.l, m.loader ? loadK : m.worker ? workK : magK); }
   if (A.r) followArm(A.r, boltK);
   // The actual accepted shot starts the index curl, including the energy weapons.
   const age = ars.game.time - Math.max(ars.lastShot?.[ars.current] ?? -Infinity, m.devicePressAt ?? -Infinity);
@@ -417,5 +420,8 @@ export function poseHolder(ars, dt, input, player) {
   // rotation keeps set(), which is what syncs the Euler's quaternion.
   const hp = m.holder.position;
   hp.x = px; hp.y = py; hp.z = pz;
+  // the hip view of a carried long gun is wider than the aimed one (FP_VIEW)
+  const cam = ars.game?.vmCamera, fov = ars.vmFovTrial && a < 0.001 ? ars.vmFovTrial : viewFov(m.longGun, a);
+  if (cam && Math.abs(cam.fov - fov) > 0.005) { cam.fov = fov; cam.updateProjectionMatrix(); }
   m.holder.rotation.set(rx, ry, rz, 'YXZ');
 }

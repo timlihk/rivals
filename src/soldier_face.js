@@ -140,6 +140,7 @@ export function bakeFace(cc, nc, rc, head, eye, k, div) {
   const fields = bakeHeadPixels(col.data, nor.data, w, h);
   bakeHeadRoughness(rough.data, rw, rh, fields, w, w / rw);
   cc.putImageData(col, x, y); nc.putImageData(nor, x, y); rc.putImageData(rough, rx, ry);
+  if (!eye) return; // another man's head island: the eyeballs keep the one painted patch
   const [ex, ey, es] = px(eye, k), [qx, qy, qs] = px(eye, k / div);
   const patch = cc.createImageData(es, es);
   paintEye(patch.data, es);

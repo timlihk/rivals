@@ -38,6 +38,7 @@ export const GROUPS = [
     + `<p class="tip" id="homescreen" ${dt('homescreen')}>${t('homescreen')}</p>`],
   ['sound', 'gSound', () => range('vol', 0, 1, 0.05) + check('voice') + range('voiceVol', 0, 1, 0.05) + check('callouts') + check('captions')],
   ['access', 'gAccess', () => select('cameraMotion', CAMERA_MOTION)
+    + '<p class="tip" id="camForced" hidden></p>' // why the list is locked (src/hud.js syncSettings)
     + buildAccessSettingsHtml()
     + check('autoLean') + check('autoVault') + check('leanButtons', ' touch-only') + check('minimap') + check('killcam')],
 ];

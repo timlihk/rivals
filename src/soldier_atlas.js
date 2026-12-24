@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeFace } from './soldier_face.js';
-import { EYE } from './soldier_look_config.js';
+import { EYE, HEADS } from './soldier_look_config.js';
 import { lookAttribute } from './soldier_look.js';
 
-export const ATLAS_W = 2048, ATLAS_H = 1536;
+export const ATLAS_W = 2048, ATLAS_H = 2048;
 // material name -> [x, y, w, h] in atlas pixels, roughness, colour multiplier (sRGB)
 // hard: roughness of that material's dark parts (below GEAR_DARK luminance: webbing buckles, rubber, lens)
 export const ATLAS = {
@@ -107,9 +107,9 @@ function bakeClothRoughness(rc, k) {
 // Head sheet: skin, hair, lips and eyes want different roughnesses. The source sheet has only one
 // (0.62); a per-pixel pass on the roughness atlas restores the oil sheen of skin and the wet
 // highlight of eyes and goggle lenses, using the colour sheet to tell them apart.
-function bakeHeadMaterial(cc, rc, k) {
+function bakeHeadMaterial(cc, rc, k, rect = ATLAS.sm002_head.rect) {
   const W = rc.canvas.width, H = rc.canvas.height, d = k / ROUGH_DIV;
-  const a = ATLAS.sm002_head;
+  const a = { rect, rough: ATLAS.sm002_head.rough };
   const x = Math.round(a.rect[0] * d), y = Math.round(a.rect[1] * d);
   const w = Math.max(1, Math.round(a.rect[2] * d)), h = Math.max(1, Math.round(a.rect[3] * d));
   const sc = document.createElement('canvas'); sc.width = W; sc.height = H;
@@ -145,8 +145,25 @@ export function atlasSize(k = 1) {
   return [W, H, Math.max(1, Math.round(W / ROUGH_DIV)), Math.max(1, Math.round(H / ROUGH_DIV))];
 }
 
-// colour / normal / roughness atlas canvases from the source materials, at scale k (1 = 2048x1536).
-export function buildAtlasCanvases(mats, k = 1) {
+// The other men's head islands (HEADS): colour from the faces sheet (the soldier's own face again where there is
+// none), relief from the soldier's own head sheet, which has the same layout.
+export const headSlotRect = (i) => [HEADS.slots[i][0], HEADS.slots[i][1], HEADS.tile[0], HEADS.tile[0]];
+function drawHeadSlots(cc, nc, rc, k, faces) {
+  const [tw, th] = HEADS.tile, h = ATLAS.sm002_head.rect, d = k / ROUGH_DIV, px = Math.round;
+  const g = px(ATLAS.sm002_head.rough * 255);
+  HEADS.slots.forEach(([sx, sy], i) => {
+    cc.fillStyle = '#000'; cc.fillRect(px(sx * k), px(sy * k), px(tw * k), px(tw * k));
+    if (faces) cc.drawImage(faces, (i % HEADS.cols) * tw, Math.floor(i / HEADS.cols) * th, tw, th, px(sx * k), px(sy * k), px(tw * k), px(th * k));
+    else cc.drawImage(cc.canvas, px(h[0] * k), px(h[1] * k), px(tw * k), px(th * k), px(sx * k), px(sy * k), px(tw * k), px(th * k));
+    nc.drawImage(nc.canvas, px(h[0] * k), px(h[1] * k), px(tw * k), px(th * k), px(sx * k), px(sy * k), px(tw * k), px(th * k));
+    rc.fillStyle = `rgb(${g},${g},${g})`;
+    rc.fillRect(px(sx * d), px(sy * d), Math.max(1, px(tw * d)), Math.max(1, px(tw * d)));
+  });
+}
+
+// colour / normal / roughness atlas canvases from the source materials, at scale k (1 = 2048x2048).
+// faces: the decoded faces sheet (HEADS.file) or null.
+export function buildAtlasCanvases(mats, k = 1, faces = null) {
   const [W, H, RW, RH] = atlasSize(k);
   const col = canvas(W, H), nor = canvas(W, H), rough = canvas(RW, RH);
   const R = { willReadFrequently: true };
@@ -165,15 +182,17 @@ export function buildAtlasCanvases(mats, k = 1) {
     rc.fillStyle = `rgb(${g},${g},${g})`;
     rc.fillRect(Math.round(a.rect[0] * d), Math.round(a.rect[1] * d), Math.max(1, Math.round(a.rect[2] * d)), Math.max(1, Math.round(a.rect[3] * d)));
   }
+  drawHeadSlots(cc, nc, rc, k, faces);
   hardGear(cc, rc, rough, k);
   bakeClothRoughness(rc, k);
   bakeHeadMaterial(cc, rc, k);
   bakeFace(cc, nc, rc, ATLAS.sm002_head.rect, ATLAS.eye.rect, k, ROUGH_DIV);
+  HEADS.slots.forEach((_, i) => { bakeHeadMaterial(cc, rc, k, headSlotRect(i)); bakeFace(cc, nc, rc, headSlotRect(i), null, k, ROUGH_DIV); });
   return { map: col, normalMap: nor, roughnessMap: rough };
 }
 
-function buildAtlases(mats, k) {
-  const c = buildAtlasCanvases(mats, k);
+function buildAtlases(mats, k, faces) {
+  const c = buildAtlasCanvases(mats, k, faces);
   return { map: tex(c.map, true), normalMap: tex(c.normalMap, false), roughnessMap: tex(c.roughnessMap, false) };
 }
 
@@ -271,7 +290,7 @@ export function eyeUV(u, v) {
 
 // Merges the avatar's skinned primitives in place. Returns the merged SkinnedMesh; its geometry's
 // userData.ranges maps material name -> [first index, index count].
-export function mergeSoldier(scene, k = 1) {
+export function mergeSoldier(scene, k = 1, faces = null) {
   const meshes = [], mats = {};
   scene.traverse((o) => { if (o.isSkinnedMesh && ATLAS[o.material.name]) meshes.push(o); });
   if (!meshes.length) throw new Error('Soldier model: no skinned meshes to merge');
@@ -303,7 +322,7 @@ export function mergeSoldier(scene, k = 1) {
   const merged = mergeGeometries(geos, false);
   if (!merged) throw new Error('Soldier model: could not merge the avatar meshes');
   merged.userData.ranges = ranges;
-  const A = buildAtlases(mats, k);
+  const A = buildAtlases(mats, k, faces);
   closeSourceImages(mats);
   const mat = new THREE.MeshStandardMaterial({
     name: 'soldier_atlas', roughness: 1, metalness: 0, envMapIntensity: 0.85, ...A,

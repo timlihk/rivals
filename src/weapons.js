@@ -6,6 +6,7 @@ import { motionShakeMul } from './access_motion.js';
 import { createShoulderFollow, resetShoulderFollow } from './viewmodel_feel.js';
 import { markReloadStart, resetReloadVisMap } from './viewmodel_reload.js';
 import { uGearWet } from './viewmodel_wet.js';
+import { FP_VIEW } from './viewmodel_config.js';
 import { MuzzleFlash, ejectBrass } from './viewmodel_fx.js';
 import { WeaponState } from './weapon_state.js';
 import { RecoilState } from './recoil.js';
@@ -46,7 +47,6 @@ const BEAM_SPARK = new THREE.Color(1.6, 2.6, 6);
 const KNIFE_RAYS = [[0, 0], [0.09, 0], [-0.09, 0], [0, 0.08], [0, -0.08]];
 const r2 = (v) => Math.round(v * 100) / 100;
 const v2 = (v) => [r2(v.x), r2(v.y), r2(v.z)];
-const VM_FOV = 50; // view-model camera field of view (deg); independent of the world FOV setting
 
 const DEG = Math.PI / 180;
 export class Arsenal {
@@ -59,7 +59,7 @@ export class Arsenal {
     this.models = buildViewModels(M, this.root, !!game._deferHandFits);
     this.muzzleFlash = new MuzzleFlash(game);
     this.cycleT = 0;
-    game.vmCamera.fov = VM_FOV;
+    game.vmCamera.fov = FP_VIEW.aim; // independent of the world FOV setting; the hip view of a long gun is wider (viewmodel.js)
     game.vmCamera.updateProjectionMatrix();
 
     this.states = {};
@@ -98,10 +98,13 @@ export class Arsenal {
   }
 
   // an unknown id (stale saved setting, bad ?param) falls back to the carbine instead of breaking the round
-  setLoadout(primary) {
+  setLoadout(primary) { this.slots = [this.loadoutOf(primary), 'revolver', 'knife']; }
+
+  // the primary a choice really gives: the weapon cards name this one, not a saved special the match has off
+  loadoutOf(primary) {
     const sp = this.game.specials;
     const banned = !!(sp && sp.claims(primary) && !sp.allowed());
-    this.slots = [this.models[primary] && PRIMARIES.includes(primary) && !banned ? primary : 'ar', 'revolver', 'knife'];
+    return this.models[primary] && PRIMARIES.includes(primary) && !banned ? primary : 'ar';
   }
 
   reset() {

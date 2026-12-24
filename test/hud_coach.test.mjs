@@ -444,3 +444,43 @@ test('live HudCoach updates prompt and card side immediately when mirror is togg
     globalThis.window = prevWin;
   }
 });
+
+// Desktop: the mouse is captured in a match, so the Skip chip on the HUD cannot be clicked. The chip names Esc
+// and the pause card carries a Skip button while the guide runs.
+test('desktop: the Skip chip names Esc and the pause card has the button while the guide runs', () => {
+  const prevDoc = globalThis.document, prevWin = globalThis.window;
+  const byId = new Map();
+  const mk = (tag) => { const classes = new Set(), listeners = {};
+    const n = { tagName: tag.toUpperCase(), children: [], dataset: {}, textContent: '', hidden: false, style: { setProperty() {} }, _id: '',
+      get id() { return this._id; }, set id(v) { this._id = v; if (v) byId.set(v, this); },
+      get className() { return [...classes].join(' '); }, set className(v) { classes.clear(); for (const c of String(v).split(/\s+/).filter(Boolean)) classes.add(c); },
+      classList: { add: (...a) => a.forEach((c) => classes.add(c)), remove: (...a) => a.forEach((c) => classes.delete(c)), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) },
+      append: (...nodes) => nodes.forEach((c) => n.children.push(c)), appendChild: (c) => { n.children.push(c); return c; },
+      addEventListener: (type, fn) => { listeners[type] = fn; }, click: () => listeners.click && listeners.click({ stopPropagation() {} }),
+      setAttribute() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 210, height: 44 }), get offsetWidth() { return 0; } };
+    return n; };
+  globalThis.document = { head: mk('head'), body: mk('body'), createElement: mk, getElementById: (id) => byId.get(id) || null };
+  globalThis.window = { innerWidth: 1280, innerHeight: 720 };
+  try {
+    const pauseBtns = mk('div'); pauseBtns.id = 'pauseBtns';
+    const game = { touchMode: false, state: 'live', time: 0, mp: null, mode: 'duel', settings: {}, keybinds: null, paused: false,
+      player: { alive: true, yaw: 0, pitch: 0, body: { x: 0, z: 0 }, protectedUntil: 0 },
+      arsenal: { current: 'ar', states: { ar: { reloading: false, ammo: 30, def: { mag: 30, melee: false } } }, shots: 0, ads: 0, pending: null, grenades: 2, throwT: 0 },
+      input: { hit: () => false, adsOn: false, btn: [false, false, false], scoreHeld: false }, roster: { list: [] } };
+    const coach = new HudCoach(game, null);
+    const chip = byId.get('coachSkip'), pb = byId.get('coachSkipPause');
+    assert.ok(chip && pb, 'both exist');
+    assert.match(chip.textContent, /Esc/, 'the chip names the key that frees the mouse');
+    assert.equal(pauseBtns.children.includes(pb), true, 'the button sits with the pause card buttons');
+    assert.equal(pb.hidden, true, 'hidden until the guide runs and the card is up');
+    coach.onShow('hud', true); coach.update(0.016);
+    assert.equal(coach.active, true);
+    coach.onShow('pause', true);
+    assert.equal(pb.hidden, false, 'shown on the pause card while the guide runs');
+    pb.click();
+    assert.equal(coach.active, false, 'pressing it ends the guide');
+    assert.equal(pb.hidden, true, 'and the button goes');
+    coach.onShow('pause', false); coach.onShow('pause', true);
+    assert.equal(pb.hidden, true, 'not offered again once the guide is over');
+  } finally { globalThis.document = prevDoc; globalThis.window = prevWin; }
+});

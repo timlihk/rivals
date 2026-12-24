@@ -78,8 +78,16 @@ test('thumbAlong: starts on the thumb\'s own side along the part, no wider than 
 
 test('carryHip: long guns are carried further out, a handgun, a knife and a hand-less model are not moved', () => {
   const hip = [0.1, -0.1, -0.3], hands = { r: [] };
-  assert.deepEqual(carryHip({ hip, hands, grip: { r: 'pistol' } }), hip.map((v, i) => v + FP_CARRY.shift[i]));
-  assert.deepEqual(carryHip({ hip, hands }), hip.map((v, i) => v + FP_CARRY.shift[i]));
+  const built = hip.map((v, i) => v + FP_CARRY.shift[i] + FP_CARRY.builtin[i]);
+  assert.deepEqual(carryHip({ hip, hands, grip: { r: 'pistol' } }), built);
+  assert.deepEqual(carryHip({ hip, hands }), built);
+  // a service weapon's grip point is already low on the grip; a builder's carry that is far out already stays there
+  assert.deepEqual(carryHip({ hip, hands, serviceId: 'm4a1' }), hip.map((v, i) => v + FP_CARRY.shift[i]));
+  const far = [0.16, -0.11, FP_CARRY.far - 0.05];
+  assert.deepEqual(carryHip({ hip: far, hands }), far.map((v, i) => v + FP_CARRY.shift[i]));
+  // a weapon's own carry comes on top
+  const own = FP_CARRY.own.qbu203.shift;
+  assert.deepEqual(carryHip({ hip, hands, serviceId: 'qbu203' }), hip.map((v, i) => v + FP_CARRY.shift[i] + own[i]));
   for (const w of [{ hip, hands, grip: { r: 'handgun' } }, { hip, hands, grip: { r: 'fist' } }, { hip, hands: {}, grip: { r: 'pistol' } }]) assert.equal(carryHip(w), hip);
   assert.deepEqual(hip, [0.1, -0.1, -0.3]);
 });

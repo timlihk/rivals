@@ -39,6 +39,13 @@ const css = `
 #specFeed[hidden],#specTimer[hidden]{display:none}
 #specRadio.low1{border-left-color:#ffc94a;color:#ffe9b8}#specRadio.low2{border-left-color:#ff5a4a;color:#ffd2c4}
 body.specFlying :is(#hud,#tmTop,#tmProtect,#tmShimmer,.tb.swap,.tb.score){visibility:hidden}
+/* the pilot still follows the match: a duel's clock, round wins and both health bars, a team match's score, a
+   co-op wave, the countdown and the banners (a round won from the air used to show nothing). The two top plates
+   sit under that bar, and a round's result under the left plate on a low screen */
+body.specFlying :is(#top,#tmTop,#coopTop,#banner,#count){visibility:visible}
+body.specFlying :is(#specCall,#specRadio){top:max(3%,calc(72px + var(--ui-top,0px)))}
+body.touch.specFlying #specFeed #specRadio{top:max(var(--tb-ammo-y,60px),calc(100px + var(--safe-top,env(safe-area-inset-top,0px))))} /* touch: it sits by the pause button (index.html) */
+body.specFlying #banner.show.result{top:max(27%,calc(150px + var(--ui-top,0px)))}
 body.specFlying .tb:is(.fire,.jump,.ads,.crouch,.reload,.nade){font:700 clamp(12px,1.35vw,16px)/1 ui-monospace,Menlo,monospace!important;color:#effff8;background:#091d22cc;border-color:#a1eed0}
 /* a sortie (src/config_drone_sortie.js): the pilot sees the hits it lands, and SWAP is the boost button */
 body.specFlying.droneSortie :is(#hitmarker,#pending,#nums){visibility:visible}

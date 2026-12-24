@@ -4,12 +4,14 @@ import { roundHold } from './round_hold.js';
 import { DIFFICULTY, RULES, WEAPONS, randInt } from './config.js';
 import { spawnCentre, spawnYaw } from './spawn_facing.js';
 import { t, hasText } from './menu_text.js';
+import { underdogOf, underdogLine } from './duel_underdog.js';
+import { duelPickShow, duelPickEnd } from './duel_pick.js';
 
 // a weapon's name in the page's language (src/text_data.js keys; that module is not imported here, since it
 // reads the map data, whose spawn modules import this one)
 const weaponName = (w) => (hasText('w.' + w.id + '.name') ? t('w.' + w.id + '.name') : w.name);
 
-const INTRO_S = 2.4, NEXT_INTRO_S = 1.3; // s the "Round n" banner stays: the first round, and the short count of the later ones
+const INTRO_S = 2.4, NEXT_INTRO_S = 1.3, SHIELD_INTRO_S = 2.2; // s the "Round n" banner stays: the first round, the short count of the later ones, one that names a shield
 
 const BLAST_IDS = ['grenade', 'gl', 'bazooka', 'sticky', 'homing', 'dronebomb'];
 
@@ -81,7 +83,8 @@ export class DuelPart {
     this.hud.hideBanner();
     const wins = this.winsNeeded || RULES.winsNeeded; // the match length (main.js _enterDuelScene)
     const mp = this.score[0] === wins - 1 || this.score[1] === wins - 1;
-    const intro = { title: t('duel.round', { n: this.round }), sub: mp ? t('duel.matchPoint') : t('duel.firstTo', { n: wins }), say: mp ? t('say.matchPoint') : t('say.round', { n: this.round }), dur: this.round > 1 ? NEXT_INTRO_S : INTRO_S };
+    const shield = underdogLine(underdogOf(this), t); // whoever is two rounds or more behind takes less damage, and both are told
+    const intro = { title: t('duel.round', { n: this.round }), sub: (mp ? t('duel.matchPoint') : t('duel.firstTo', { n: wins })) + (shield ? ' · ' + shield : ''), say: mp ? t('say.matchPoint') : t('say.round', { n: this.round }), dur: shield ? SHIELD_INTRO_S : this.round > 1 ? NEXT_INTRO_S : INTRO_S };
     // the first round of a start is begun behind the loading overlay: its intro waits until the overlay has gone
     // (main.js startMatch / _duelWaiting call _releaseRoundIntro); between rounds it plays at once
     this._roundIntro = null;
@@ -124,9 +127,12 @@ export class DuelPart {
     this.hud.banner(t(winner === 'draw' ? 'duel.draw' : win ? 'duel.roundWon' : 'duel.roundLost'), sub, winner === 'draw' ? 'result' : win ? 'result win' : 'result lose', RULES.roundEnd); // 'result': beside the fight, not over it (index.html)
     if (winner !== 'draw') { this.audio.roundEnd(win); this.audio.say(t(win ? 'say.roundWon' : 'say.roundLost')); }
     this._meOnDuelRoundEnd?.(winner, info);
+    const wins = this.winsNeeded || RULES.winsNeeded;
+    if (this.score[0] < wins && this.score[1] < wins) duelPickShow(this, this.player?.alive === false); // src/duel_pick.js
   }
 
   matchEnd() {
+    duelPickEnd(this, false);
     this.state = 'matchEnd';
     this.paused = false;
     this.audio.silenceLoops();

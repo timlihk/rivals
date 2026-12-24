@@ -68,6 +68,14 @@ export function resolveCameraMotion(settings) {
   return cleanCameraMotion(settings && settings.cameraMotion, DEFAULT_CAMERA_MOTION);
 }
 
+/** Why the Camera movement choice is not in effect: 'setting' (the game's own Reduced motion switch),
+ *  'device' (the system asks for reduced motion), or null when the choice applies. The menu shows the reason
+ *  and locks the list (src/hud.js syncSettings): a list that snaps back to Reduced reads as broken. */
+export function cameraMotionForcedBy(settings) {
+  if (settings && (settings.reducedMotion === true || settings.viewBob === false)) return 'setting';
+  return isReducedMotion(settings) ? 'device' : null;
+}
+
 export function comfortProfile(settings, touchMode = false, out = {}) {
   const mode = resolveCameraMotion(settings);
   const c = CAMERA_COMFORT[mode] || CAMERA_COMFORT.natural;

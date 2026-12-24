@@ -66,7 +66,7 @@ export function serviceRecord(asset, sibling) {
     grip: { r: 'pistol', l: id === 'mp7' ? 'vgrip' : 'fore' }, follow: {}, hip: suggest.hip,
     hipRot: sibling.hipRot, sightY: suggest.sightY, adsZ: suggest.adsZ, magDrop: SERVICE_ANIM.magDrop,
     glintAt: SERVICE_GLINT.includes(id) ? new THREE.Vector3().fromArray(a.sightFront) : null,
-    reticles: [], serviceId: id,
+    reticles: [], serviceId: id, magFront: asset.manifest.parts.mag ? asset.manifest.parts.mag.min[2] : undefined,
   };
 }
 

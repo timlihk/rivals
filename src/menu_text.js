@@ -39,6 +39,7 @@ const EN = {
   sens: 'Look speed', adsSens: 'Look speed when zoomed', touchSens: 'Touch look speed', fov: 'Field of view (side to side)', botArcade: 'Bots use arcade guns (freeze ray, minigun, rockets)',
   aimMode: 'Aim with right click', aimHold: 'Hold', aimToggle: 'Toggle',
   cameraMotion: 'Camera movement', camReduced: 'Reduced', camNatural: 'Natural', camFull: 'Full',
+  camForcedSetting: 'Camera movement stays on Reduced while Reduced motion is on.', camForcedDevice: 'Camera movement stays on Reduced: this device is set to reduce motion.',
   vol: 'Volume', quality: 'Graphics', invertY: 'Invert up and down look', autoLean: 'Lean at corners while aiming',
   autoVault: 'Climb low walls while running', leanButtons: 'Show lean buttons', voice: 'Announcer voice',
   lensFx: 'Rain drops and frost on screen', dof: 'Blur the gun when aiming (Ultra)', batterySaver: 'Battery saver (30 fps)',

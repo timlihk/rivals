@@ -26,6 +26,15 @@ import { formatKey } from './keybind_text.js';
 import { WEAPONS } from './config.js';
 import { t } from './menu_text.js';
 import { weaponName as weaponText } from './text_data.js';
+import { faceOf } from './soldier_look.js';
+import { KIT } from './soldier_look_config.js';
+
+// Who a recorded combatant is to look at: the face and kit of its live soldier, or (the local player, who has no
+// body of its own) the face every other page gives that id.
+export function manOf(roster, id) {
+  const c = roster && roster.get ? roster.get(id) : null, st = c && c.ent && c.ent.model && c.ent.model.state;
+  return st && Number.isInteger(st.face) ? { face: st.face, kind: KIT.kinds[st.kind] || null } : { face: faceOf(id), kind: null };
+}
 
 const MATCH_STATES = new Set(['countdown', 'live']);
 // one replay stand-in: a soldier from the shared materials, as the bots (src/killcam_cast.js)
@@ -118,7 +127,7 @@ export class Killcam {
     const R = this.rec.ring, out = [];
     for (let s = 0; s < R.slots && out.length < this.cast.list.length; s++) {
       if (!R.ids[s] || (s === ks && !drone) || lastSeenIn(R, s) < from) continue;
-      out.push({ slot: s, team: this.g.roster.teamOf(R.ids[s]), victim: s === vs, killer: s === ks, aliveT: -Infinity, fell: false });
+      out.push({ slot: s, team: this.g.roster.teamOf(R.ids[s]), look: manOf(this.g.roster, R.ids[s]), victim: s === vs, killer: s === ks, aliveT: -Infinity, fell: false });
     }
     return out;
   }
@@ -204,7 +213,7 @@ export class Killcam {
       else if (a.aliveT === -Infinity || !poseAt(R, a.slot, a.aliveT, p)) return;
       else falls = true;
     }
-    const m = this.cast.put(i, p, a.team, this.rec.gunIds[p.gun] || 'ar', dt);
+    const m = this.cast.put(i, p, a.team, this.rec.gunIds[p.gun] || 'ar', dt, a.look);
     // a recorded flag carrier wears the flag; once it falls, the flag lies where it fell (as the rules dropped it)
     if (m && (p.flags & F_FLAG)) this.flags.carry(a.team, p, falls);
     const fell = victim ? P.fell : a.fell;

@@ -9,7 +9,7 @@ import { TAA } from './config_camera.js';
 import { easySee, figureJitter, figureMsaaPad, figurePixelScale, trackFigureMaterial } from './soldier_aa.js';
 import { CLOTH, HIT_REACT, NATURAL_LOOK as N, TEAMS } from './soldier_config.js';
 import { flashDebug } from './soldier_flash_debug.js';
-import { LOOK_LIGHT, LOOK_PAINT, LOOK_PARS } from './soldier_look_shader.js';
+import { LOOK_LIGHT, LOOK_PAINT, LOOK_PARS, LOOK_VERTEX_HIDE, LOOK_VERTEX_PARS, LOOK_VERTEX_UV } from './soldier_look_shader.js';
 
 const SHEEN = CLOTH.sheen.toFixed(3), BLUE_GREEN = TEAMS.blueGreen.toFixed(3);
 const FILL = '0.62';
@@ -128,7 +128,8 @@ export function teamShader(shader) {
   shader.uniforms.uFigureJitter = figureJitter;
   shader.uniforms.uTeamFadeGain = teamFadeGain;
   shader.uniforms.uEasySee = easySee;
-  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFigurePixelScale, uFigureMsaaPad, uTeamFadeGain, uEasySee; uniform vec2 uFigureJitter;\nattribute vec4 team, kit, part;\nattribute vec4 look;\n'+inputs)
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFigurePixelScale, uFigureMsaaPad, uTeamFadeGain, uEasySee; uniform vec2 uFigureJitter;\nattribute vec4 team, kit, part;\nattribute vec4 look;\n'+LOOK_VERTEX_PARS+'\n'+inputs)
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\n'+LOOK_VERTEX_UV)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTeam=team; vKit=kit; vPart=part; vLook=look.xyz;')
     // Keep detailed relief when a scope magnifies a distant rig. Normalize to the match FOV (80°).
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -144,6 +145,7 @@ export function teamShader(shader) {
       #ifdef TAA_FIGURE
         gl_Position.xy -= uFigureJitter * gl_Position.w; // unjittered: the resolve keeps no history for soldiers
       #endif
+      ${LOOK_VERTEX_HIDE}
       vTeamFade=uTeamFadeGain * uEasySee * step(.001, dot(team.rgb, vec3(1.))) * smoothstep(${livery.from}., ${livery.to}., length(mvPosition.xyz));`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
     '#include <common>\n'+inputs+'\nuniform float uHitFlash, uEasySee;\n'+LOOK_PARS)

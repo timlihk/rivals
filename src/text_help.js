@@ -78,9 +78,9 @@ const COACH_ZH = {
 
 const STATIC = {
   en: { 'help.title': 'Controls', 'help.close': 'Close', 'help.action': 'Action', 'help.kb': 'Keyboard + mouse', 'help.touch': 'Touch controls',
-    'help.colon': ': ', 'coach.skip': 'Skip', 'coach.skipAria': 'Skip controls guide', 'coach.replay': 'Replay controls guide' },
+    'help.colon': ': ', 'coach.skip': 'Skip', 'coach.skipDesktop': 'Esc · Skip', 'coach.skipAria': 'Skip controls guide', 'coach.replay': 'Replay controls guide' },
   zh: { 'help.title': '操作说明', 'help.close': '关闭', 'help.action': '动作', 'help.kb': '键盘 + 鼠标', 'help.touch': '触屏操作',
-    'help.colon': '：', 'coach.skip': '跳过', 'coach.skipAria': '跳过操作引导', 'coach.replay': '重看操作引导' },
+    'help.colon': '：', 'coach.skip': '跳过', 'coach.skipDesktop': 'Esc · 跳过', 'coach.skipAria': '跳过操作引导', 'coach.replay': '重看操作引导' },
 };
 
 function build() {

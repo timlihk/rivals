@@ -39,6 +39,7 @@ export class FpBody {
     this.root = new THREE.Group();
     this.root.name = 'fp-body';
     this.root.userData.fpBody = this; // for the screenshot harness
+    this.tune = { elbow: FP_ELBOW, wrist: FP_WRIST }; // ... which tries elbow rests and wrist ranges in place
     parent.add(this.root);
     this.parent = parent;
     this.gloves = {};

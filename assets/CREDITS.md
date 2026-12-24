@@ -36,6 +36,7 @@
 | File | Asset | Source | Author | Licence |
 |---|---|---|---|---|
 | assets/soldier.glb | Microsoft Rocketbox avatar "Military_Male_01" (mesh, skeleton, textures) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Male_01 | Microsoft (Rocketbox Studios library) | MIT, "Copyright (c) 2020 Microsoft" (https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md; README "November 2020 License Update") |
+| assets/soldier_faces.webp | Head colour textures of the Rocketbox avatars Military_Male_02 to _05 and Military_Female_02 (head island only; built by tools/soldier-faces.py) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions | Microsoft (Rocketbox Studios library) | MIT (same repository licence) |
 | assets/soldier.glb (clips Idle, Walk, Run, Sprint) | Rocketbox animations m_idle_neutral_01, m_walk_neutral_01, m_run_neutral, m_run_fast_01 | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Animations | Microsoft (Rocketbox Studios library) | MIT (same repository licence) |
 
 Processing (tools/fetch-soldier.mjs): FBX converted with FBX2glTF (npm `fbx2gltf`), the clips retargeted by bone

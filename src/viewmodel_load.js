@@ -4,8 +4,10 @@
 //   loader      a gun loaded shell by shell (FP_LOAD.ports) gets a carrier the support hand rides: once per shell it
 //               comes up from the belt with a shell lying on the fingers, lays it in the loading port and thumbs it
 //               home. The carrier is a moving part like a magazine (viewmodel.js followArm).
+//   worker      a gun with neither (FP_WORK: crossbow, launchers, energy guns): the support hand goes to the belt and
+//               comes up to the part that is loaded, on a carrier of its own
 import * as THREE from 'three';
-import { FP_LOAD, FP_RELOAD } from './viewmodel_config.js';
+import { FP_LOAD, FP_RELOAD, FP_WORK } from './viewmodel_config.js';
 import { add, compact, lathe } from './weapon_geo.js';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -57,6 +59,10 @@ export function mountLoader(w, M) {
 
 // The carrier back on the gun after its model was replaced by a more detailed one (viewmodel.js rebase).
 export function keepLoader(w) {
+  if (w.worker) {
+    if (w.worker.part.parent !== w.group) w.group.add(w.worker.part);
+    w.parts.worker = w.worker.part;
+  }
   if (!w.loader) return;
   if (w.loader.part.parent !== w.group) w.group.add(w.loader.part);
   w.parts.loader = w.loader.part;
@@ -68,4 +74,42 @@ export function stepLoader(w, f, on) {
   const pushed = loadPath(L.port, on ? f : 0, L.at);
   p.position.set(L.at[0], L.at[1], L.at[2]);
   p.visible = on && f > FP_LOAD.show && pushed < FP_LOAD.gone;
+}
+
+// Where the working hand's carrier is `f` (0..1) through a reload, for a loaded part at `at` (gun space): out =
+// [x, y, z]; returns the share of the support hand that is on the carrier (0: on the fore-end). c: the weapon's FP_WORK
+// entry.
+export function workPath(at, c, f, out = [0, 0, 0]) {
+  const W = FP_WORK, off = c.off || W.off;
+  if (!(f >= 0)) { for (let i = 0; i < 3; i++) out[i] = at[i] + off[i] + W.from[i]; return 0; }
+  const up = smooth((f - W.rise) / (c.home - W.reach - W.rise)), push = smooth((f - c.home + W.reach) / W.reach);
+  for (let i = 0; i < 3; i++) out[i] = at[i] + off[i] + W.from[i] * (1 - up) + W.push[i] * (push - 1);
+  return smooth(f / W.leave) * (1 - smooth((f - c.home - W.stay) / W.back));
+}
+
+const _box = new THREE.Box3(), _mid = new THREE.Vector3(), _inv = new THREE.Matrix4();
+// Gives w its working-hand carrier (before its arms are attached), if FP_WORK has the weapon and it has a support hand.
+export function mountWorker(w) {
+  const c = FP_WORK.weapons[w.holdId];
+  let part = c && !w.serviceId && w.hands && w.hands.l ? w.parts[c.part] : null;
+  if (Array.isArray(part)) part = part[0];
+  if (!part || w.loader || w.parts.mag) return;
+  w.group.updateWorldMatrix(true, true);
+  _box.setFromObject(part).getCenter(_mid).applyMatrix4(_inv.copy(w.group.matrixWorld).invert());
+  const carrier = new THREE.Group();
+  carrier.name = 'worker';
+  w.worker = { part: carrier, cfg: c, at: [_mid.x, _mid.y, Math.max(_mid.z, FP_WORK.near)], pos: [0, 0, 0] };
+  w.follow = { ...w.follow, l: { part: 'worker', pose: FP_LOAD.pose, grip: 'shell' } };
+  keepLoader(w);
+}
+
+// Once a frame: the carrier on its path; f: share of the reload, or -1 when there is none. Returns the hand's share.
+export function stepWorker(w, f) {
+  const K = w.worker, k = workPath(K.at, K.cfg, f, K.pos);
+  K.part.position.set(K.pos[0], K.pos[1], K.pos[2]);
+  if (K.cfg.show && f >= K.cfg.home) {
+    const p = w.parts[K.cfg.part];
+    if (p && !Array.isArray(p)) p.visible = true;
+  }
+  return k;
 }

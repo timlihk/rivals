@@ -74,7 +74,8 @@ export function hut(b, M, x, z, w = 3.2, d = 2.6, h = 2.3, ry = 0, roofMat = nul
       putVis(M.wood, sg);
     }
     const wx = rot ? pz : px, wz = rot ? -px : pz, cw = rot ? pd : pw, cd = rot ? pw : pd;
-    b.collider(x + wx - cw / 2, py - ph / 2, z + wz - cd / 2, x + wx + cw / 2, py + ph / 2, z + wz + cd / 2, { surface: 'wood' });
+    // (shell: the walls of one hut, which explosives bring down together: src/struct_plan.js findShells)
+    b.collider(x + wx - cw / 2, py - ph / 2, z + wz - cd / 2, x + wx + cw / 2, py + ph / 2, z + wz + cd / 2, { surface: 'wood' }).shell = `hut ${x} ${z}`;
   }
   const rMat = roofMat || M.paint(0.3, 0.34, 0.36);
   const slope = Math.tan(L.hutPitch);

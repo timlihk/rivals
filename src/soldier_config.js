@@ -68,6 +68,9 @@ export const LEGS = { contact: 0.035, maxStretch: 0.3, release: 18, backLift: 0.
   stand: { width: 0.045, lead: 0.13, trail: -0.10, drop: 0.045, back: 0.03, lean: 0.07, knee: 0 },
   standBelow: 0.6, standRate: 7, catchLift: 1.0, catchLiftMax: 0.11, landAir: 0.9,
   crouchWalk: 0.3, crouchWalkAt: 1.5,
+  // settling after a stop: once the stance weight is past `stance`, a planted boot further than `gap` (m, model
+  // scale) from its place in the stance steps there, one boot at a time
+  settle: { stance: 0.9, gap: 0.07 },
   // crouched stance (soldier_math.js crouchStance): extra half-width, lead foot ahead / other foot (negative:
   // behind), m at model scale; knee: extra outward pull of the knee pole at full crouch (m)
   crouchStance: { width: 0.05, lead: 0.12, trail: -0.08, knee: 0.3 },

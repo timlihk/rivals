@@ -1,7 +1,7 @@
 // The soldier's weight rules (src/soldier_weight.js): standing stance, catch-up step, stride swing, idle drift.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catchLift, idleShift, standWeight, strideSwing } from '../src/soldier_weight.js';
+import { catchLift, idleShift, settleStep, standWeight, strideSwing } from '../src/soldier_weight.js';
 import { BODY, LEGS, SOLDIER } from '../src/soldier_config.js';
 import { Locomotion } from '../src/soldier_motion.js';
 
@@ -60,4 +60,15 @@ test('moving off from rest starts the stride with the lead foot down', () => {
   const p = l.phase;
   l.update(DT, 0, -3, 0, true, 1);
   assert.ok(l.phase > p, 'and then runs on');
+});
+
+test('a stopped man steps into his stance one boot at a time', () => {
+  const far = LEGS.settle.gap + 0.03;
+  assert.equal(settleStep(1, far, true), true);
+  assert.equal(settleStep(1, far, false), false, 'never while the other boot is in the air');
+  assert.equal(settleStep(LEGS.settle.stance - 0.1, far, true), false, 'not before the stance has come in');
+  assert.equal(settleStep(1, LEGS.settle.gap * 0.5, true), false, 'a boot near its place stays');
+  // the stance's own offsets are far enough to ask for the step, and within a planted foot's reach
+  assert.ok(LEGS.stand.lead > LEGS.settle.gap && -LEGS.stand.trail > LEGS.settle.gap);
+  assert.ok(LEGS.stand.lead < LEGS.maxStretch);
 });

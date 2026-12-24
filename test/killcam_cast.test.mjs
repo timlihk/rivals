@@ -34,3 +34,19 @@ test('a new arena drops the old stand-ins from the old scene', () => {
   assert.equal(g.scene.children.length, 0);
   assert.equal(cast.list.length, 1);
 });
+
+test('a stand-in takes the recorded soldier\'s face and kit, once per change', () => {
+  const calls = [];
+  const man = () => ({ root: new THREE.Group(), revive() {}, setTeam() {}, setGun() {}, update() {},
+    setFaceNumber(f) { calls.push(['face', f]); }, setKind(k) { calls.push(['kind', k]); } });
+  const g = game(), cast = new KillcamCast(g, man);
+  cast.grow(1);
+  const p = { x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, flags: 4, crouch: 0 };
+  cast.put(0, p, 0, 'ar', 0.016, { face: 17, kind: 'heavy' });
+  cast.put(0, p, 0, 'ar', 0.016, { face: 17, kind: 'heavy' });
+  assert.deepEqual(calls, [['face', 17], ['kind', 'heavy']]);
+  cast.put(0, p, 0, 'ar', 0.016, { face: 3, kind: null });
+  assert.equal(calls.length, 4);
+  cast.put(0, p, 0, 'ar', 0.016); // no look given: as before
+  assert.equal(calls.length, 4);
+});

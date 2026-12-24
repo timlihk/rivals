@@ -1,7 +1,7 @@
 // The material of every broken face (src/struct_view.js): one program for the static dressing (hole linings,
 // ruins, lying rubble: vertex colours and a kind per vertex) and one for the flying chunks (instanced, a colour
 // each). The surface is made in the shader from the position, so it costs no texture: brick courses with their
-// mortar, concrete with its stones, wood fibres, a paint or plaster coat, plain broken stone (src/struct_geo.js
+// mortar, concrete with its stones, wood fibres, a paint or plaster coat, fine rubble, plain broken stone (src/struct_geo.js
 // KIND). Compiled with the other destruction materials in match preparation (src/fx.js warm).
 import * as THREE from 'three';
 import { withAO } from './materials.js';
@@ -24,20 +24,22 @@ const SURFACE = [
   '  float tone = sH(vec3(row, floor(al), 1.7));',
   '  sb = mix(sb * (0.7 + 0.45 * tone) * (0.8 + 0.3 * s3), vec3(0.7, 0.68, 0.62) * (0.8 + 0.3 * s2), joint);',
   '} else if (kk < 3.0) {', // concrete: cement with stones showing
-  '  vec3 stone = mix(vec3(0.66, 0.62, 0.56), vec3(0.36, 0.36, 0.37), s2);',
+  '  vec3 stone = mix(vec3(0.44, 0.41, 0.37), vec3(0.2, 0.2, 0.21), s2);',
   '  sb = mix(sb * (0.78 + 0.3 * s1 + 0.14 * s2), stone, smoothstep(0.56, 0.62, s3) * 0.7);',
   '} else if (kk < 4.0) {', // wood: fibres along the height
   '  float fib = sN(vec3(wp.x * 90.0, wp.y * 2.5, wp.z * 90.0));',
   '  sb *= 0.74 + 0.3 * fib + 0.1 * s1;',
   '} else if (kk < 5.0) sb *= 0.8 + 0.4 * s3;', // steel
-  'else sb *= 0.92 + 0.06 * s1 + 0.06 * s3;', // a coat
+  'else if (kk < 6.0) sb *= 0.92 + 0.06 * s1 + 0.06 * s3;', // a coat
+  // fine rubble: grit and dust, greyer than what it came from, with paler and darker grains
+  'else { float g1 = sN(wp * 95.0), g2 = sN(wp * 31.0 + 5.0); sb = mix(sb, vec3(dot(sb, vec3(0.333))), 0.4) * (0.8 + 0.22 * g2 + 0.16 * smoothstep(0.6, 0.7, g1) - 0.14 * smoothstep(0.34, 0.26, g1)); }',
   'diffuseColor.rgb = sb;',
 ].join('\n');
 
 // a broken face is rough: the shading normal is turned by the same noise (least on a coat, on steel not at all)
 const ROUGH = (wp, kk) => `{ vec3 rp = ${wp} * 34.0; float rk = ${kk};
-normal = normalize(normal + (vec3(sN(rp), sN(rp + 11.3), sN(rp + 23.9)) - 0.5) * (rk > 4.0 ? (rk > 5.0 ? 0.25 : 0.0) : 1.1)
-  + (vec3(sN(rp * 0.27), sN(rp * 0.27 + 4.1), sN(rp * 0.27 + 8.7)) - 0.5) * (rk > 4.0 ? 0.0 : 0.8)); }`;
+normal = normalize(normal + (vec3(sN(rp), sN(rp + 11.3), sN(rp + 23.9)) - 0.5) * (rk > 4.0 ? (rk > 6.0 ? 1.3 : rk > 5.0 ? 0.25 : 0.0) : 1.1)
+  + (vec3(sN(rp * 0.27), sN(rp * 0.27 + 4.1), sN(rp * 0.27 + 8.7)) - 0.5) * (rk > 4.0 && rk < 6.0 ? 0.0 : 0.8)); }`;
 
 function base(name) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
@@ -52,7 +54,7 @@ export function breakMaterial() {
   const mat = base('struct break');
   mat.vertexColors = true;
   mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -2; // the spalled coat lies on the wall's face
-  withAO(mat, 'structbreak5', (sh) => {
+  withAO(mat, 'structbreak7', (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;\nvarying float vKind;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = aKind;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKind;\n' + HASH)
@@ -67,7 +69,7 @@ export function breakMaterial() {
 export function chunkMaterial() {
   const mat = base('struct chunk');
   mat.vertexColors = true;
-  withAO(mat, 'structchunk4', (sh) => {
+  withAO(mat, 'structchunk5', (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vChunkP;')
       .replace('vWPosAO = (modelMatrix * vec4(transformed, 1.0)).xyz;', [
         '#ifdef USE_INSTANCING',

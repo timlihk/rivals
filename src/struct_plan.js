@@ -48,7 +48,7 @@ export function wallPoint(w, u, side, out) {
 export function findWalls(solids, physics, nav, bounds) {
   const W = S.wall, out = [];
   solids.forEach((c, id) => {
-    if (!fixed(c)) return;
+    if (!fixed(c) || c.shell !== undefined) return; // (a hut's walls come down together: findBlocks)
     const dx = c.maxX - c.minX, dz = c.maxZ - c.minZ, H = c.maxY - c.minY;
     const ax = dx < dz ? 0 : 2, t = Math.min(dx, dz), L = Math.max(dx, dz);
     if (t < W.thin[0] || t > W.thin[1] || L < W.minLen || H < W.minH) return;
@@ -125,9 +125,9 @@ export function wallBoxes(w, holes) {
 
 // Solid blocks that can collapse.
 export function findBlocks(solids, physics, nav, bounds) {
-  const B = S.block, out = [];
+  const B = S.block, out = [], G = B.ground, mass = (o) => !o.breakable && !o.vehicle && !o.dynamic && !o.bulletPass && o.maxY - o.minY >= G.deep; // (terrain is tagged `parts`)
   solids.forEach((c, id) => {
-    if (!fixed(c) || out.length >= B.maxPerMap) return;
+    if (!fixed(c) || c.shell !== undefined) return;
     const dx = c.maxX - c.minX, dz = c.maxZ - c.minZ, H = c.maxY - c.minY;
     if (Math.min(dx, dz) <= Math.max(B.side[0], S.wall.thin[1]) || Math.max(dx, dz) > B.side[1] || H < B.height[0] || H > B.height[1]) return;
     const low = H <= B.low;
@@ -135,24 +135,29 @@ export function findBlocks(solids, physics, nav, bounds) {
     const cls = wallClass(c, 0);
     if (!cls || !B.classes.includes(cls)) return;
     // nothing rests on it, runs into it or stands inside it, and something carries the ground under it
-    let under = false;
+    let under = false, wide = false; // (wide: taken by one of the wider rules: terrain, a low block's roof)
     for (const o of solids) {
       if (o === c) continue;
       const ox = Math.min(o.maxX, c.maxX) - Math.max(o.minX, c.minX), oz = Math.min(o.maxZ, c.maxZ) - Math.max(o.minZ, c.minZ);
       // (a collider that only touches its side makes it part of a larger building: left alone)
       if (ox <= -0.06 || oz <= -0.06) continue;
-      // (what carries a low block is a floor, far larger than it: not a box it was put on)
-      if (o.maxY <= c.minY + 0.12) { if (o.maxY >= c.minY - 0.12 && ox > dx - 0.1 && oz > dz - 0.1 && (!low || (o.maxX - o.minX) * (o.maxZ - o.minZ) >= B.floor)) under = true; continue; }
+      // (what carries a low block is a floor, far larger than it: not a box it was put on; terrain built of deep
+      // columns may stand a little over the base of what is set into it)
+      if (o.maxY <= c.minY + (G && mass(o) ? G.over : 0.12)) { if (o.maxY > c.minY + 0.12) wide = true; if (o.maxY >= c.minY - 0.12 && ox > dx - 0.1 && oz > dz - 0.1 && (!low || (o.maxX - o.minX) * (o.maxZ - o.minZ) >= B.floor)) under = true; continue; }
       // (a low block may stand against others as low: a row of barriers, each on its own)
       if (o.minY < c.maxY + 0.08 && !(low && fixed(o) && o.maxY <= c.minY + B.low + 0.1 && o.minY >= c.minY - 0.12 && (ox < 0.06 || oz < 0.06))) return;
     }
-    if (!under) return;
     const cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
+    // ... or the terrain's columns carry it between them, each smaller than it
+    if (!under && G) under = wide = [[c.minX + 0.1, c.minZ + 0.1], [c.maxX - 0.1, c.minZ + 0.1], [c.minX + 0.1, c.maxZ - 0.1], [c.maxX - 0.1, c.maxZ - 0.1], [cx, cz]]
+      .every(([x, z]) => solids.some((o) => o !== c && mass(o) && x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && o.maxY <= c.minY + G.over && o.maxY >= c.minY - G.gap));
+    if (!under) return;
     let free = 0;
     for (const [x, z] of [[c.minX - 0.7, cz], [c.maxX + 0.7, cz], [cx, c.minZ - 0.7], [cx, c.maxZ + 0.7]]) if (nav ? floorNear(nav, x, c.minY, z) !== null : physics.boxFree(x, c.minY + 0.1, z, 0.3, 1.6)) free++;
     if (free < (low ? B.lowSides : B.sides)) return;
-    // nobody walks on its roof (a way up to somewhere, a vantage point players rely on)
-    if (nav && floorNear(nav, cx, c.maxY, cz, 0.3) !== null && roofLinked(nav, c)) return;
+    // nobody walks on its roof (a way up to somewhere, a vantage point players rely on); a low block one can
+    // only hop onto and off again is no way to anywhere
+    if (nav && floorNear(nav, cx, c.maxY, cz, 0.3) !== null && roofLinked(nav, c)) { if (!low || !B.lowRoof || roofLinked(nav, c, B.lowRoof)) return; wide = true; }
     // the dressing round it goes with it: the widest margin no other collider reaches into
     const clear = (m, y0, y1) => !solids.some((o) => o !== c && o.maxY > y0 && o.minY < y1 && o.maxX > c.minX - m && o.minX < c.maxX + m && o.maxZ > c.minZ - m && o.minZ < c.maxZ + m);
     const list = low ? B.lowMargin : B.margin;
@@ -161,12 +166,67 @@ export function findBlocks(solids, physics, nav, bounds) {
     // a roof that overhangs: at the top the cut reaches further out, as far as no other collider stands there
     let roof = margin;
     if (!low) for (const m of B.roof) { if (m > roof && clear(m, c.maxY - B.eaves, c.maxY + 1)) roof = m; else if (m > roof) break; }
-    out.push({ id, c, cls, H, margin, roof });
+    out.push({ id, c, cls, H, margin, roof, wide });
   });
+  // within the cap: first what the narrow rules take, then huts, then what only the wider rules take
+  const first = out.filter((b) => !b.wide).slice(0, B.maxPerMap), shells = findShells(solids, nav, physics, bounds, B.maxPerMap - first.length);
+  return first.concat(shells, out.filter((b) => b.wide).slice(0, Math.max(0, B.maxPerMap - first.length - shells.length)));
+}
+// Hollow structures that collapse: the wall colliders one hut was built of (src/prefabs.js tags them `shell`),
+// taken together as a block with nothing inside. Its id is its first wall's.
+function findShells(solids, nav, physics, bounds, room) {
+  const B = S.block, HO = B.hollow, groups = new Map(), out = [];
+  solids.forEach((c, id) => { if (c.shell === undefined) return; let g = groups.get(c.shell); if (!g) groups.set(c.shell, g = { id, members: [] }); g.members.push(c); });
+  for (const g of groups.values()) {
+    const P = g.members;
+    if (out.length >= room || !P.every(fixed)) continue;
+    const c = { minX: Math.min(...P.map((q) => q.minX)), maxX: Math.max(...P.map((q) => q.maxX)), minY: Math.min(...P.map((q) => q.minY)), maxY: Math.max(...P.map((q) => q.maxY)),
+      minZ: Math.min(...P.map((q) => q.minZ)), maxZ: Math.max(...P.map((q) => q.maxZ)), surface: P[0].surface, bulletPass: false };
+    const dx = c.maxX - c.minX, dz = c.maxZ - c.minZ, H = c.maxY - c.minY;
+    if (Math.min(dx, dz) < HO.side[0] || Math.max(dx, dz) > HO.side[1] || H < B.height[0] || H > B.height[1]) continue;
+    if (!inside(bounds, c.minX, c.minZ, 0) || !inside(bounds, c.maxX, c.maxZ, 0)) continue;
+    const cls = wallClass(P[0], 0);
+    if (!cls || !HO.classes.includes(cls)) continue;
+    // nothing else stands in it, on it or against it
+    const reach = (m, y0, y1) => solids.some((o) => !P.includes(o) && o.maxY > y0 && o.minY < y1 && o.maxX > c.minX - m && o.minX < c.maxX + m && o.maxZ > c.minZ - m && o.minZ < c.maxZ + m);
+    if (reach(0.06, c.minY + 0.12, c.maxY + 0.08)) continue;
+    const cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
+    let free = 0;
+    for (const [x, z] of [[c.minX - 0.7, cz], [c.maxX + 0.7, cz], [cx, c.minZ - 0.7], [cx, c.maxZ + 0.7]]) if (nav ? floorNear(nav, x, c.minY, z) !== null : physics.boxFree(x, c.minY + 0.1, z, 0.3, 1.6)) free++;
+    if (free < HO.sides) continue;
+    let margin = HO.margin[0];
+    for (const m of HO.margin) { if (reach(m, c.minY + 0.15, c.maxY + m)) break; margin = m; }
+    out.push({ id: g.id, c, cls, H, margin, roof: margin, members: P, hollow: true, t: Math.min(...P.map((q) => Math.min(q.maxX - q.minX, q.maxZ - q.minZ))) });
+  }
   return out;
 }
-// is a node on the block's roof linked with one that is not on it (a route over it)?
-function roofLinked(nav, c) {
+// A hut's stubs: each wall that stood on the ground in pieces HO.column long, as thick as the wall (a stub is
+// always part of a wall that stood, so the doorway stays open and nothing is added); a wall that hung (the
+// lintel) leaves none. At stage 1 the pieces within HO.breach m of piece b.opens[1] are gone.
+function hollowCols(b, k, m, rnd, cols) {
+  const B = S.block, HO = B.hollow, c = b.c, cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
+  for (const q of b.members) {
+    const alongX = q.maxX - q.minX >= q.maxZ - q.minZ, a0 = alongX ? q.minX : q.minZ, a1 = alongX ? q.maxX : q.maxZ;
+    const sign = (alongX ? (q.minZ + q.maxZ) / 2 < cz : (q.minX + q.maxX) / 2 < cx) ? -1 : 1, ground = q.minY <= c.minY + 0.3;
+    const n = ground ? Math.max(1, Math.round((a1 - a0) / HO.column)) : 1, open = k === 1 ? Math.floor(rnd() * n) : -1;
+    for (let i = 0; i < n; i++) {
+      const p0 = a0 + (a1 - a0) * i / n, p1 = a0 + (a1 - a0) * (i + 1) / n;
+      const share = HO.stub[k][0] + rnd() * (HO.stub[k][1] - HO.stub[k][0]);
+      let h = ground ? Math.min(B.stubMax[k], Math.round(share * b.H * 20) / 20) : 0;
+      if (k === 1 && (rnd() < B.gapShare || i === open)) h = 0;
+      const face = alongX ? { minX: p0, maxX: p1, minZ: q.minZ, maxZ: q.maxZ } : { minX: q.minX, maxX: q.maxX, minZ: p0, maxZ: p1 };
+      const box = alongX ? { ...face, minZ: sign < 0 ? q.minZ - m : q.minZ, maxZ: sign < 0 ? q.maxZ : q.maxZ + m } : { ...face, minX: sign < 0 ? q.minX - m : q.minX, maxX: sign < 0 ? q.maxX : q.maxX + m };
+      cols.push({ h, box, face, n: alongX ? [0, sign] : [sign, 0] });
+    }
+  }
+  const at = k === 0 && b.opens ? cols[b.opens[1]] : null;
+  if (!at) return;
+  const mid = (f) => [(f.minX + f.maxX) / 2, (f.minZ + f.maxZ) / 2], [ox, oz] = mid(at.face);
+  for (const q of cols) { const [x, z] = mid(q.face); if (Math.hypot(x - ox, z - oz) <= HO.breach) q.h = 0; }
+}
+// is a node on the block's roof linked with one that is not on it (a route over it) and stands at least `rise`
+// above the roof (-Infinity: any)?
+function roofLinked(nav, c, rise = -Infinity) {
   const x0 = Math.max(0, Math.floor((c.minX - nav.minX) / nav.cell)), x1 = Math.min(nav.nx - 1, Math.floor((c.maxX - nav.minX) / nav.cell));
   const z0 = Math.max(0, Math.floor((c.minZ - nav.minZ) / nav.cell)), z1 = Math.min(nav.nz - 1, Math.floor((c.maxZ - nav.minZ) / nav.cell));
   const on = (id) => { const x = nav.x(id), z = nav.z(id); return x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && Math.abs(nav.nodeH[id] - c.maxY) < 0.1; };
@@ -174,7 +234,7 @@ function roofLinked(nav, c) {
     const k = iz * nav.nx + ix;
     for (let id = nav.cellLo[k]; id < nav.cellHi[k]; id++) {
       if (!on(id)) continue;
-      for (let l = nav.linkLo[id]; l < nav.linkHi[id]; l++) { const m = nav.linkTo[l]; if (!on(m) && Math.abs(nav.nodeH[m] - c.maxY) <= 1.1) return true; }
+      for (let l = nav.linkLo[id]; l < nav.linkHi[id]; l++) { const m = nav.linkTo[l]; if (!on(m) && Math.abs(nav.nodeH[m] - c.maxY) <= 1.1 && nav.nodeH[m] - c.maxY >= rise) return true; }
     }
   }
   return false;
@@ -183,40 +243,55 @@ function roofLinked(nav, c) {
 // What stands of block b at `stage` (1: roof and upper walls down, 2: rubble): the stub columns round its
 // edge ({ box, h }: box the footprint out to the dressing margin, face the part on the block itself, h its
 // height above the base, 0 when gone), the rubble fill's height, and the colliders. The same on every client.
+// A hollow block (a hut: b.hollow) leaves only what stood: stubs as thick as its walls and only where a wall
+// stood (not across its door), no fill (nothing is ever added where somebody inside could stand); at stage 1
+// the column b.opens[1] and the next are gone too (where it was hit: the host's choice, carried in the record).
 export function blockLayout(b, stage, epoch = 0) {
-  const B = S.block, c = b.c, k = stage - 1, H = b.H, m = b.margin, t = Math.min(B.shell, Math.min(c.maxX - c.minX, c.maxZ - c.minZ) * 0.3);
+  const B = S.block, HO = b.hollow ? B.hollow : null, c = b.c, k = stage - 1, H = b.H, m = b.margin;
+  const t = HO ? b.t : Math.min(B.shell, Math.min(c.maxX - c.minX, c.maxZ - c.minZ) * 0.3), stub = HO ? HO.stub : B.stub;
   const rnd = makeRnd(mixSeed(b.id, stage, epoch) * 7919 + 13);
   const cols = [];
   const strip = (axis, at, sign, a0, a1, ends) => { // a strip of columns along one side (ends: its end columns take the corners' dressing)
-    const n = Math.max(1, Math.round((a1 - a0) / B.column));
+    const n = Math.max(1, Math.round((a1 - a0) / (HO ? HO.column : B.column)));
     // rubble has a way in on every side wide enough for the AI's grid: two columns side by side are gone
     const open = stage === 2 ? Math.floor(rnd() * n) : -1;
     for (let i = 0; i < n; i++) {
       const p0 = a0 + (a1 - a0) * i / n, p1 = a0 + (a1 - a0) * (i + 1) / n;
-      const share = B.stub[k][0] + rnd() * (B.stub[k][1] - B.stub[k][0]);
+      const share = stub[k][0] + rnd() * (stub[k][1] - stub[k][0]);
       let h = Math.min(B.stubMax[k], Math.round(share * H * 20) / 20);
       if (stage === 2 && (rnd() < B.gapShare || i === open || i === (open + 1) % n)) h = 0;
       const inner = at - sign * t, outer = at + sign * m, lo = Math.min(inner, outer), hi = Math.max(inner, outer);
       const fLo = Math.min(inner, at), fHi = Math.max(inner, at);
       const end = (p, edge) => (!ends ? p : Math.abs(p - edge[0]) < 1e-6 ? p - m : Math.abs(p - edge[1]) < 1e-6 ? p + m : p);
       const q0 = end(p0, [a0, a1]), q1 = end(p1, [a0, a1]);
-      cols.push(axis === 'x'
+      const col = axis === 'x'
         ? { h, box: { minX: lo, maxX: hi, minZ: q0, maxZ: q1 }, face: { minX: fLo, maxX: fHi, minZ: p0, maxZ: p1 }, n: [sign, 0] }
-        : { h, box: { minX: q0, maxX: q1, minZ: lo, maxZ: hi }, face: { minX: p0, maxX: p1, minZ: fLo, maxZ: fHi }, n: [0, sign] });
+        : { h, box: { minX: q0, maxX: q1, minZ: lo, maxZ: hi }, face: { minX: p0, maxX: p1, minZ: fLo, maxZ: fHi }, n: [0, sign] };
+      cols.push(col);
     }
   };
   // the two x sides run the whole depth; the z sides fit between them
-  strip('x', c.minX, -1, c.minZ, c.maxZ, true); strip('x', c.maxX, 1, c.minZ, c.maxZ, true);
-  strip('z', c.minZ, -1, c.minX + t, c.maxX - t, false); strip('z', c.maxZ, 1, c.minX + t, c.maxX - t, false);
+  if (!HO) {
+    strip('x', c.minX, -1, c.minZ, c.maxZ, true); strip('x', c.maxX, 1, c.minZ, c.maxZ, true);
+    strip('z', c.minZ, -1, c.minX + t, c.maxX - t, false); strip('z', c.maxZ, 1, c.minX + t, c.maxX - t, false);
+  } else hollowCols(b, k, m, rnd, cols);
   const stand = cols.filter((q) => q.h > 0), lowest = stand.length ? Math.min(...stand.map((q) => q.h)) : 0;
-  const fill = stage === 1 ? Math.max(0.3, lowest - B.fill[0]) : B.fill[1];
+  const fill = HO ? 0 : stage === 1 ? Math.max(0.3, lowest - B.fill[0]) : B.fill[1];
   const top = Math.max(fill, ...cols.map((q) => q.h));
   const inner = { minX: c.minX + t, maxX: c.maxX - t, minZ: c.minZ + t, maxZ: c.maxZ - t };
   const tag = { surface: c.surface, bulletPass: false, structOf: c };
   if (c.impactFinish) tag.impactFinish = c.impactFinish;
   const boxes = stand.filter((q) => q.h > 0.12).map((q) => ({ ...tag, ...q.face, minY: c.minY, maxY: c.minY + q.h }));
-  boxes.push({ ...tag, ...inner, minY: c.minY, maxY: c.minY + fill });
-  return { cols, fill, top, inner, boxes };
+  if (fill > 0) boxes.push({ ...tag, ...inner, minY: c.minY, maxY: c.minY + fill });
+  // a large heap is a mound: its middle stands a step higher than its rim
+  let core = null;
+  const M = B.mound, ix = inner.maxX - inner.minX, iz = inner.maxZ - inner.minZ;
+  if (stage === 2 && !HO && Math.min(ix, iz) >= M.minSide) {
+    const ex = Math.max(M.insetMin, ix * M.inset), ez = Math.max(M.insetMin, iz * M.inset);
+    core = { minX: inner.minX + ex, maxX: inner.maxX - ex, minZ: inner.minZ + ez, maxZ: inner.maxZ - ez, rise: M.rise };
+    boxes.push({ ...tag, minX: core.minX, maxX: core.maxX, minZ: core.minZ, maxZ: core.maxZ, minY: c.minY, maxY: c.minY + fill + M.rise });
+  }
+  return { cols, fill, top, inner, core, boxes };
 }
 
 // ---------------------------------------------------------------- wire

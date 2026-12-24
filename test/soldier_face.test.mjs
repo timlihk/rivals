@@ -126,21 +126,22 @@ test('every co-op kind has kit colours, and ids spread over the faces', () => {
   assert.equal(kindIndex('heavy'), KIT.kinds.indexOf('heavy'));
   const seen = new Set();
   for (let id = 1; id <= 64; id++) { const f = faceOf(id); assert.ok(f >= 0 && f < FACE_COUNT); seen.add(f); }
-  assert.ok(seen.size > FACE_COUNT / 2);
+  assert.ok(seen.size > 32);
+  assert.equal(new Set([...seen].map((f) => f % 6)).size, 6, 'every head turns up');
   assert.equal(faceOf(7), faceOf(7));
   // kinds differ from the ordinary soldier where it shows: cloth or helmet
   for (const kind of KIT.kinds.slice(1)) { const l = KIT.looks[kind]; assert.ok(l.cloth[3] > 0.5 || l.helmet[3] > 0.5, kind); }
 });
 
 test('the look tables and the look attribute reach the soldier program', () => {
-  const chunks = ['common', 'begin_vertex', 'project_vertex', 'color_fragment', 'opaque_fragment',
+  const chunks = ['common', 'uv_vertex', 'begin_vertex', 'project_vertex', 'color_fragment', 'opaque_fragment',
     'dithering_fragment', 'fog_fragment', 'roughnessmap_fragment', 'normal_fragment_maps'];
   const body = chunks.map((c) => `#include <${c}>`).join('\n');
   const s = { uniforms: {}, vertexShader: body, fragmentShader: body };
   teamShader(s); clothShader(s);
   assert.ok(s.vertexShader.includes('attribute vec4 look;') && s.vertexShader.includes('vLook=look.xyz;'));
   assert.ok(s.fragmentShader.includes(LOOK_PARS) && s.fragmentShader.includes(LOOK_PAINT));
-  assert.ok(LOOK_PARS.includes(`KIT_CLOTH[${KIT.kinds.length}]`) && LOOK_PARS.includes(`SKIN_TONE[${SKIN.tones.length}]`));
+  assert.ok(LOOK_PARS.includes(`KIT_CLOTH[${KIT.kinds.length}]`) && !LOOK_PARS.includes('SKIN_TONE'));
   assert.ok(s.fragmentShader.indexOf('lookTex') < s.fragmentShader.indexOf('vec3 ink = diffuseColor.rgb'));
   assert.equal((s.fragmentShader.match(/vec\d kitThread/g) || []).length, 1);
 });

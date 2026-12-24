@@ -168,7 +168,7 @@ export function onAccessSettingApplied(game, k) {
   if (k === 'colorPreset') applyColorPalette(s.colorPreset, game);
   else if (k === 'easySee') setEasySee(s.easySee);
   else if (k === 'hudScale' || k === 'largeText') applyHudScale(s);
-  else if (k === 'reducedMotion') applyReducedMotionClass(s);
+  else if (k === 'reducedMotion') { applyReducedMotionClass(s); game.hud?.syncSettings?.(); } // locks or frees Camera movement
   else if (k === 'crosshairShape' || k === 'crosshairSize' || k === 'crosshairColor' || k === 'crosshairOutline') {
     const ch = typeof document !== 'undefined' ? document.getElementById('crosshair') : null;
     if (ch) applyCrosshairStyle(ch, s, game.hud?._gap ?? 4);

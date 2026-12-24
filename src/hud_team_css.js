@@ -103,8 +103,17 @@ body.touch .rs-key { display: none; }
 .rs-hold-left { font-size: 12px; letter-spacing: 0.16em; color: #c7d6e0; text-align: center; white-space: nowrap; }
 .rs-hold-left.hidden { display: none; }
 /* desktop: grid at the bottom, height-capped, so the spectated teammate stays visible in the middle */
-.rs-pick { pointer-events: auto; margin-top: auto; width: 100%; max-height: 38vh; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px 10px; background: rgba(7,10,14,0.86); border: 1px solid var(--line); }
-#tmRespawn.held .rs-pick { max-height: 34vh; }
+.rs-pick { pointer-events: auto; margin-top: auto; width: 100%; max-height: 34vh; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px 10px; background: rgba(7,10,14,0.86); border: 1px solid var(--line); }
+/* the deploy bar keeps its room while hidden, so the tiles do not move under a click that starts the hold */
+body:not(.touch) .rs-deploy-box.hidden { display: flex !important; visibility: hidden; }
+#tmRespawn.plain .rs-deploy-box { display: none !important; }
+/* a duel's next round, a fallen co-op player: the small card only; the picker is a sheet behind CHANGE WEAPON */
+#tmRespawn.plain .rs-pick { display: none; }
+#tmRespawn.plain .rs-tip, #tmRespawn.plain .rs-keys { display: none !important; }
+body.coop-on:not(.touch) #tmRespawn.plain:not(.sheet) .rs-box { top: 206px; } /* under the wave strip and its last-chance line */
+#tmRespawn.plain .rs-change, #tmRespawn.plain.sheet .rs-close { display: inline-flex; align-items: center; justify-content: center; }
+#tmRespawn.plain.sheet .rs-card { display: none; }
+#tmRespawn.plain.sheet .rs-pick { display: block; max-height: none; flex: 1 1 auto; margin-top: 0; }
 .rs-pick > h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 11px; letter-spacing: 0.34em; color: var(--dim); font-weight: 600; }
 #tmRespawn .lp-fixed, #tmRespawn .lp-info { display: none; }
 #tmRespawn .lp-tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }

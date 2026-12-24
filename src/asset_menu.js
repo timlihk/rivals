@@ -4,6 +4,7 @@
 // he is lit from the still's sun and sky (src/menu_stills.js) and casts his shadow onto it.
 import * as THREE from 'three';
 import { withSoldierAsset } from './soldier_asset.js';
+import { lookGeometry, menuFace } from './soldier_look.js';
 import { embeddedBlob } from './asset_embed.js';
 import { coverCrop, menuLight } from './menu_scene_light.js';
 
@@ -53,6 +54,11 @@ export async function createMenuScene(renderer, initialMap = 'pier') {
   mixer.clipAction(soldier.clips.find(c => c.name === 'Idle')).play();
   mixer.update(0);
   body.rotation.y = -0.28;
+  // each map's still has its own man in front of it
+  const dress = (mapKey) => body.traverse((o) => {
+    if (o.isSkinnedMesh && o.geometry.attributes.look) o.geometry = lookGeometry(o.geometry.userData.lookBase || o.geometry, 0, menuFace(mapKey));
+  });
+  dress(initialMap);
   const casters = [];
   body.traverse((o) => { if (o.isMesh && !o.castShadow) { o.castShadow = true; casters.push(o); } });
   const hemi = new THREE.HemisphereLight(0xf4f4ef, 0x867364, 2);
@@ -86,6 +92,7 @@ export async function createMenuScene(renderer, initialMap = 'pier') {
   const setMap = async (mapKey, force = false) => {
     if (disposed || (!force && mapKey === currentMap)) return;
     currentMap = mapKey;
+    dress(mapKey);
     const seq = ++loadSeq;
     const tex = await loadBackdrop(mapKey).catch(() => null);
     if (!tex) return;

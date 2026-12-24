@@ -31,7 +31,7 @@ const CSS = `
   touch-action: manipulation;
 }
 /* touch, drone flying: below the DRONE CAM plate (src/specials_hud.js #specCall, top-left) instead of over it */
-body.touch.specFlying #coachSkip { top: calc(80px + var(--ui-top, 0px)); }
+body.touch.specFlying #coachSkip { top: calc(112px + var(--ui-top, 0px)); }
 #coachSkip:hover { background: rgba(18, 28, 38, 0.94); border-color: var(--you); }
 #coachSkip:active { transform: translateY(1px); }
 

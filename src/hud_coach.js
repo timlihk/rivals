@@ -94,8 +94,19 @@ export class HudCoach {
     const skip = document.createElement('button');
     skip.id = 'coachSkip';
     skip.type = 'button';
-    tx(skip, 'coach.skip');
+    // Desktop: the mouse is captured in a match, so this chip cannot be clicked there. It names the way (Esc)
+    // and the pause card carries the button while the guide runs (#coachSkipPause below).
+    tx(skip, this.game.touchMode ? 'coach.skip' : 'coach.skipDesktop');
     tAttr(skip, 'aria', 'coach.skipAria');
+    const pauseBtns = document.getElementById('pauseBtns');
+    if (pauseBtns) {
+      const pb = document.createElement('button');
+      pb.id = 'coachSkipPause'; pb.type = 'button'; pb.className = 'ghost'; pb.hidden = true;
+      tx(pb, 'coach.skipAria');
+      pb.addEventListener('click', () => this.skip());
+      pauseBtns.appendChild(pb);
+      this._skipPauseEl = pb;
+    }
     const stop = (e) => e.stopPropagation();
     skip.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); this.skip(); }, { passive: false });
     skip.addEventListener('touchmove', stop, { passive: true });
@@ -174,6 +185,7 @@ export class HudCoach {
       g.audio?.ui();
     }
     skipCoachState(this._state);
+    if (this._skipPauseEl) this._skipPauseEl.hidden = true;
     saveCoachDone(this._storage(), g.settings, true);
     this._releaseGrace();
     this.active = false;
@@ -196,6 +208,7 @@ export class HudCoach {
       }
     } else if (id === 'pause') {
       this._paused = !!v;
+      if (this._skipPauseEl) this._skipPauseEl.hidden = !(v && this.active);
       if (v) {
         this._setVisible(false);
       } else if (this.active && this._canShowNow()) {

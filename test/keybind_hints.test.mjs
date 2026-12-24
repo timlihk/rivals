@@ -153,7 +153,7 @@ test('with default bindings every help row, coach prompt and HUD hint reads exac
   assert.equal(grappleHudHint(true, 'wall', DEFAULT_BINDINGS, false), 'JUMP TO CLIMB');
   const rs = respawnHudHints(DEFAULT_BINDINGS);
   assert.equal(rs.keysLine, 'Arrows / 1-9 · Enter deploy · Esc close');
-  assert.equal(rs.pickTip, 'Press B to pick another weapon. The countdown stops while you choose.');
+  assert.equal(rs.pickTip, 'Click a weapon below, or press B, to change it. The countdown stops while you choose.');
 });
 
 test('Chinese page: help rows, coach and HUD hints are Chinese and keep the bound key names', async () => {

@@ -31,6 +31,7 @@ export const MENU_ZH = {
   sens: '视角灵敏度', adsSens: '瞄准时灵敏度', touchSens: '触屏灵敏度', fov: '视野（水平）', botArcade: '机器人使用特殊武器（冷冻枪、转轮机枪、火箭）',
   aimMode: '右键瞄准方式', aimHold: '按住', aimToggle: '切换',
   cameraMotion: '镜头晃动', camReduced: '减弱', camNatural: '自然', camFull: '完整',
+  camForcedSetting: '已开启“减少动态效果”，镜头晃动保持为“减弱”。', camForcedDevice: '此设备已设为减少动态效果，镜头晃动保持为“减弱”。',
   vol: '音量', quality: '画质', invertY: '上下视角反转', autoLean: '瞄准时在墙角自动侧身',
   autoVault: '奔跑时自动翻越矮墙', leanButtons: '显示侧身按钮', voice: '播报语音',
   lensFx: '屏幕上的雨滴和霜冻', dof: '瞄准时虚化枪身（超高）', batterySaver: '省电模式（30 帧）',

@@ -1,9 +1,9 @@
 // The support hand's reload work and the long guns' carry (src/viewmodel_load.js, src/viewmodel_seat.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPath, loadPort, magPath } from '../src/viewmodel_load.js';
-import { carried, carryHands, carryHip, carryRot } from '../src/viewmodel_seat.js';
-import { FP_CARRY, FP_LOAD, FP_RELOAD, FP_SPRINT } from '../src/viewmodel_config.js';
+import { loadPath, loadPort, magPath, workPath } from '../src/viewmodel_load.js';
+import { carried, carryHands, carryHip, carryRot, supportZ, viewFov } from '../src/viewmodel_seat.js';
+import { FP_CARRY, FP_LOAD, FP_RELOAD, FP_SPRINT, FP_VIEW, FP_WORK } from '../src/viewmodel_config.js';
 
 const MD = [0, -0.24, 0.035];
 const near = (a, b, eps = 1e-9) => a.every((v, i) => Math.abs(v - b[i]) < eps);
@@ -68,14 +68,13 @@ test('carryHands: the trigger hand of a built-in gun goes down its grip axis; se
   const r = [0, -0.05, 0.08, 0.17, -0.34, 0.36, 0, -0.95, 0.3, 1, 0, 0.3], l = [0, 0, -0.27, -0.32, -0.34, 0, 0, 0, 1, -0.25, -1, 0];
   const gun = { hip: [0.11, -0.12, -0.25], hands: { r, l }, grip: { r: 'pistol' }, holdId: 'ar' };
   const got = carryHands(gun);
-  assert.equal(got.l, l);
   assert.notEqual(got.r, r, 'the builder array is not edited');
   assert.deepEqual(r.slice(0, 3), [0, -0.05, 0.08]);
   const d = got.r.slice(0, 3).map((v, i) => v - r[i]);
   assert.ok(Math.abs(Math.hypot(...d) - FP_CARRY.drop) < 1e-9);
   assert.ok(d[1] < 0 && d[2] > 0, 'down and back, as the grip rakes');
   assert.deepEqual(got.r.slice(3), r.slice(3));
-  assert.equal(carryHands({ ...gun, serviceId: 'm4a1' }), gun.hands);
+  assert.equal(carryHands({ ...gun, serviceId: 'm4a1' }).r, r);
   for (const id of FP_CARRY.none) assert.equal(carryHands({ ...gun, holdId: id }).r, r);
 });
 
@@ -83,4 +82,63 @@ test('sprint carry: the long guns swing further across than the other weapons', 
   assert.ok(FP_SPRINT.rot[1] > FP_SPRINT.other.rot[1]);
   assert.equal(FP_SPRINT.pos.length, 3);
   assert.equal(FP_SPRINT.other.rot.length, 3);
+});
+
+test('support hand: brought back to within the span of the trigger hand, never under the magazine, never further out', () => {
+  const r = [0, -0.05, 0.08, 0.17, -0.34, 0.36, 0, -0.95, 0.3, 1, 0, 0.3], l = [0, 0, -0.34, -0.32, -0.34, 0, 0, 0, 1, -0.25, -1, 0];
+  const gun = { hip: [0.11, -0.12, -0.25], hands: { r, l }, grip: { r: 'pistol', l: 'fore' }, holdId: 'ar', parts: {} };
+  assert.ok(Math.abs(supportZ(gun) - (0.08 - FP_CARRY.span)) < 1e-9);
+  const got = carryHands(gun);
+  assert.notEqual(got.l, l, 'the builder array is not edited');
+  assert.equal(l[2], -0.34);
+  assert.ok(Math.abs(got.l[2] - (0.08 - FP_CARRY.span)) < 1e-9);
+  assert.ok(Math.abs((got.l[5] - l[5]) - (got.l[2] - l[2])) < 1e-9, 'the elbow hint goes with the hand');
+  // the front of the magazine is in the way: the hand stops a hand's width ahead of it
+  assert.ok(Math.abs(supportZ(gun, -0.2) - (-0.2 - FP_CARRY.magClear)) < 1e-9);
+  // ... and a magazine far forward never sends the hand further out than the builder had it
+  assert.equal(supportZ(gun, -0.33), -0.34);
+  // a hand already inside the span, a hand on a pump, a post or a side handle, and an opted-out weapon stay
+  assert.equal(supportZ({ ...gun, hands: { r, l: [0, 0, -0.15, 0, 0, 0] } }), -0.15);
+  assert.equal(supportZ({ ...gun, parts: { pump: {} } }), null);
+  assert.equal(supportZ({ ...gun, grip: { r: 'pistol', l: 'vgrip' } }), null);
+  assert.equal(supportZ({ ...gun, hands: { r, l: [-0.11, 0, -0.34, 0, 0, 0] } }), null);
+  for (const [id, o] of Object.entries(FP_CARRY.own)) {
+    if (o.support === false) assert.equal(supportZ({ ...gun, holdId: id }), null);
+    if (typeof o.support === 'number') assert.equal(supportZ({ ...gun, holdId: id }), o.support);
+  }
+  assert.equal(carryHands({ ...gun, holdId: 'disc' }).l, l);
+});
+
+test('viewFov: wider at the hip for a carried long gun only, the aiming field down the sights', () => {
+  assert.equal(viewFov(false, 0), FP_VIEW.aim);
+  assert.equal(viewFov(false, 1), FP_VIEW.aim);
+  assert.equal(viewFov(true, 0), FP_VIEW.carry);
+  assert.equal(viewFov(true, 1), FP_VIEW.aim);
+  assert.equal(viewFov(true, 2), FP_VIEW.aim);
+  assert.equal(viewFov(true, -1), FP_VIEW.carry);
+  assert.ok(FP_VIEW.carry > FP_VIEW.aim);
+  let last = viewFov(true, 0);
+  for (let i = 1; i <= 20; i++) { const f = viewFov(true, i / 20); assert.ok(f <= last); last = f; }
+});
+
+test('workPath: the hand leaves the fore-end, comes up from the belt onto the part and goes back', () => {
+  const at = [0, 0.02, -0.1];
+  for (const [id, c] of Object.entries(FP_WORK.weapons)) {
+    const off = c.off || FP_WORK.off, p = [0, 0, 0];
+    assert.equal(workPath(at, c, -1, p), 0, id);
+    assert.equal(workPath(at, c, 0, p), 0, id);
+    assert.ok(p[1] < at[1] - 0.2, `${id}: starts at the belt`);
+    assert.equal(workPath(at, c, FP_WORK.rise, p), 1, `${id}: off the fore-end before it comes up`);
+    assert.equal(workPath(at, c, c.home, p), 1);
+    assert.ok(p.every((v, i) => Math.abs(v - at[i] - off[i]) < 1e-9), `${id}: on the part at home`);
+    assert.equal(workPath(at, c, 1, p), 0, `${id}: back on the fore-end at the end`);
+    assert.ok(c.home + FP_WORK.stay + FP_WORK.back <= 1, `${id}: back before the reload ends`);
+    assert.ok(c.home - FP_WORK.reach > FP_WORK.rise, id);
+    let last = null;
+    for (let i = 0; i <= 200; i++) {
+      workPath(at, c, i / 200, p);
+      if (last) assert.ok(Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]) < 0.02, `${id} step ${i}`);
+      last = p.slice();
+    }
+  }
 });

@@ -59,11 +59,12 @@ export class Structures {
     this.wallById = new Map(this.walls.map((w) => [w.id, w]));
     this.blockById = new Map(this.blocks.map((b) => [b.id, b]));
     this.stats.findMs = performance.now() - t0;
+    if (this.view) this.view.tints.scan(g.world); // what colour each wall is drawn in: its debris has that colour
     this._clear();
   }
   _clear() {
     for (const w of this.walls) { w.holes = []; w.wounds = []; w.boxes = null; w.depth = null; }
-    for (const b of this.blocks) { b.stage = 0; b.hp = 0; b.boxes = null; b.gone = Infinity; }
+    for (const b of this.blocks) { b.stage = 0; b.hp = 0; b.boxes = null; b.gone = Infinity; b.opens = {}; }
     this.pending = []; this.jobs = []; this.job = null; this.holes = 0; this.dirty = false; this.gone = [];
   }
   // a new round: the collider list and the nav grid are put back by src/destruct.js reset
@@ -147,13 +148,23 @@ export class Structures {
     const hole = { rect, seed: mixSeed(w.id, rect[0], rect[2], this.dx.epoch) & 0x7fff, flat };
     this.jobs.push({ kind: 'hole', w, hole, from: pos, decide: true });
   }
-  _queueStage(b, stage, from) { this.jobs.push({ kind: 'stage', b, stage, from, decide: true }); }
+  _queueStage(b, stage, from) { this.jobs.push({ kind: 'stage', b, stage, from, decide: true, open: this._openAt(b, stage, from) }); }
+  // a hut is blown open where it was hit: the wall stub nearest the burst (its index in blockLayout's columns)
+  _openAt(b, stage, from) {
+    if (!b.hollow || stage !== 1 || !from) return undefined;
+    const cols = blockLayout({ ...b, opens: {} }, 1, 0).cols;
+    let best, bd = Infinity;
+    cols.forEach((q, i) => { const d = Math.hypot((q.face.minX + q.face.maxX) / 2 - from.x, (q.face.minZ + q.face.maxZ) / 2 - from.z); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  // the record field that carries it (0: none)
+  _openCode(b, stage) { const o = b.opens && b.opens[stage]; return Number.isInteger(o) ? o + 1 : 0; }
 
   // ------------------------------------------------------------------ records
   _recs() {
     const out = [];
     for (const w of this.walls) for (const h of w.holes) out.push(...holeRec(w.id, h.rect, h.seed, h.flat));
-    for (const b of this.blocks) if (b.stage) out.push(...stageRec(b.id, b.stage, 0));
+    for (const b of this.blocks) if (b.stage) out.push(...stageRec(b.id, b.stage, this._openCode(b, b.stage)));
     return out;
   }
   onNet(raw, f) {
@@ -186,6 +197,7 @@ export class Structures {
     } else {
       const b = this.blockById.get(r[1]);
       if (!b || r[2] <= b.stage) return;
+      if (r[6] > 0 && r[6] <= 4096) b.opens = { ...b.opens, [r[2]]: r[6] - 1 };
       this._commitStage(b, r[2], silent);
       this.jobs.push({ kind: 'stage', b, stage: r[2], from: null, decide: false, silent, done: true });
     }
@@ -200,7 +212,9 @@ export class Structures {
     this.dirty = true;
     this.mapDue = S.minimap.after;
     this._touch();
+    const t0 = performance.now();
     if (this.dx.nav) this.dx.nav.patch(area, S.navMargin);
+    this.stats.navMs = performance.now() - t0;
   }
   // caches keyed on the collider list's length: the swept-ray grid, the loose-object contacts, each bot's near set
   _touch() {
@@ -220,7 +234,7 @@ export class Structures {
   }
   _commitStage(b, stage, silent = false) {
     const lay = blockLayout(b, stage, 0);
-    this._swap(b.boxes || [b.c], lay.boxes, b.c);
+    this._swap(b.boxes || b.members || [b.c], lay.boxes, b.c);
     b.boxes = lay.boxes; b.stage = stage; b.hp = Math.max(b.hp, S.block.hp[stage - 1]);
     this.stats.stages++;
     const c = b.c, m = b.margin;
@@ -310,41 +324,53 @@ export class Structures {
     const c = w.c, mid0 = ((w.ax === 0 ? c.minX : c.minZ) + (w.ax === 0 ? c.maxX : c.maxZ)) / 2;
     const [d0, d1] = facePlanes(out.removed, ax, mid0, w.ax === 0 ? [c.minX, c.maxX] : [c.minZ, c.maxZ]);
     w.depth = [d0, d1];
+    w.tint ||= this.view.tints.tintOf(out.removed);
     this.view.holeRims('w' + w.id, w, w.holes.map((h) => ({ outline: this._shape(w, h).ring, flat: h.flat, seed: h.seed, v0: h.rect[2] / 100 })), w.depth);
     this._masks();
     for (const d of this.game.fx?.decals || []) if (d.visible && this.removedAt(d.position.x, d.position.y, d.position.z)) d.visible = false; // no scorch mark hangs in the hole
     if (j.silent) return;
+    yield; this.cut.stats.phase = 'effects'; // (what flies and sounds starts in the next slice: the cut and the ruin fill this one)
     const r = hole.rect, u = (r[0] + r[1]) / 200, v = (r[2] + r[3]) / 200, mid = (d0 + d1) / 2, hu = (r[1] - r[0]) / 200, hv = (r[3] - r[2]) / 200;
     const at = w.ax === 0 ? { x: mid, y: c.minY + v, z: w.lo + u } : { x: w.lo + u, y: c.minY + v, z: mid };
     const from = j.from || at, side = (w.ax === 0 ? from.x - mid : from.z - mid) >= 0 ? -1 : 1;
     const n = w.ax === 0 ? { x: side, y: 0, z: 0 } : { x: 0, y: 0, z: side };
     const floor = c.minY + r[2] / 100;
     this.view.throwPieces(out.removed, j.from || { x: at.x - n.x, y: at.y, z: at.z - n.z }, this.view._tier(S.fragments), floor, hole.seed, S.fall.sheet);
-    this.view.burst(at, n, w.cls, Math.sqrt(area / 2), hole.seed, floor, { span: w.ax === 0 ? [(d1 - d0) / 2, hv, hu] : [hu, hv, (d1 - d0) / 2], top: c.minY + r[3] / 100 });
+    this.view.burst(at, n, w.cls, Math.sqrt(area / 2), hole.seed, floor, { span: w.ax === 0 ? [(d1 - d0) / 2, hv, hu] : [hu, hv, (d1 - d0) / 2], top: c.minY + r[3] / 100, tint: w.tint });
     this._sound(S.sound.hole[w.cls] || S.sound.hole.masonry, at);
   }
   *_stageJob(j) {
-    const { b, stage } = j, lay = blockLayout(b, stage, 0), c = b.c, key = 'b' + b.id;
+    const { b, stage } = j;
+    if (j.decide && j.open !== undefined) b.opens = { ...b.opens, [stage]: j.open };
+    const lay = blockLayout(b, stage, 0), c = b.c, key = 'b' + b.id;
     const walls = 2 * ((c.maxX - c.minX) + (c.maxZ - c.minZ)) * (b.H - lay.top);
     const drawn = (out) => out.removed.reduce((s, r) => s + facingArea(r.polys, 0) + facingArea(r.polys, 2), 0);
     const accept = j.decide ? (out) => drawn(out) >= S.cover * Math.max(1, walls) : null;
     const out = yield* this.cut.cut(key, this._blockRegion(b), this._blockPrisms(b, lay), accept);
-    if (out.rejected) { this._refuse(`block ${b.id}: drawn ${drawn(out).toFixed(2)} of ${walls.toFixed(2)} m2`); b.hp = Math.min(b.hp, S.block.hp[stage - 1] - 0.01); return; }
-    if (!j.done) { this._commitStage(b, stage); this._send(stageRec(b.id, stage, 0)); }
+    if (out.rejected) { this._refuse(`block ${b.id}: drawn ${drawn(out).toFixed(2)} of ${walls.toFixed(2)} m2`); b.hp = Math.min(b.hp, S.block.hp[stage - 1] - 0.01); b.opens = {}; return; }
+    const T = this.stats.last = { apply: this.cut.stats.applyMs }; let t = performance.now(); const lap = (k) => { const n = performance.now(); T[k] = n - t; t = n; };
+    if (!j.done) { this._commitStage(b, stage); this._send(stageRec(b.id, stage, this._openCode(b, stage))); }
+    lap('commit');
     if (!this.view) return;
+    b.tint ||= this.view.tints.tintOf(out.removed);
     this.view.blockRuin(key, b, lay, mixSeed(b.id, stage));
+    lap('ruin');
     this.view.chunks.loosen({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, minY: c.minY + lay.fill + 0.1 }, c.minY);
     this._masks();
     if (j.silent) return;
+    yield; this.cut.stats.phase = 'effects'; t = performance.now(); // (as in _holeJob)
     const at = { x: (c.minX + c.maxX) / 2, y: c.minY + Math.min(b.H, lay.top + 0.8), z: (c.minZ + c.maxZ) / 2 };
     // only what came down at this stage flies (the part above the previous stage's stubs went before)
     const prevTop = stage > 1 ? c.minY + blockLayout(b, stage - 1, 0).top : Infinity;
     const fresh = out.removed.map((r) => ({ mesh: r.mesh, polys: r.polys.filter((p) => p.reduce((s, v) => s + v[1], 0) / p.length < prevTop) }));
+    lap('masks');
     this.view.throwPieces(fresh, stage === 1 ? j.from : null, this.view._tier(S.chunks), c.minY, mixSeed(b.id, stage, 7));
+    lap('pieces');
     const size = Math.sqrt((c.maxX - c.minX) * (c.maxZ - c.minZ)) / 2;
     const span = [(c.maxX - c.minX) / 2, Math.max(0.3, (Math.min(b.H, prevTop - c.minY) - lay.fill) / 2), (c.maxZ - c.minZ) / 2];
-    this.view.burst({ x: at.x, y: c.minY + lay.fill + span[1], z: at.z }, null, b.cls, Math.min(2.4, 1.2 + size * 0.45), mixSeed(b.id, stage, 3), c.minY, { span, top: c.minY + lay.top });
-    this._sound(S.sound.collapse, at);
+    this.view.burst({ x: at.x, y: c.minY + lay.fill + span[1], z: at.z }, null, b.cls, Math.min(2.4, 1.2 + size * 0.45), mixSeed(b.id, stage, 3), c.minY, { span, top: c.minY + lay.top, tint: b.tint });
+    lap('burst');
+    this._sound(b.cls === 'wood' ? S.sound.hole.wood : S.sound.collapse, at);
     const p = this.game.player, d = p && p.body ? Math.hypot(p.body.x - at.x, p.body.z - at.z) : 99;
     if (p && d < 18) p.shake = Math.min(0.9, (p.shake || 0) + 0.35 * (1 - d / 18));
   }
@@ -393,9 +419,10 @@ export class Structures {
     const t0 = performance.now();
     let guard = 0;
     while ((this.job || this.jobs.length) && guard++ < 1e7) {
-      if (!this.job) { const j = this.jobs.shift(); this.job = { gen: j.kind === 'hole' ? this._holeJob(j) : this._stageJob(j), t0: performance.now() }; }
-      const s0 = performance.now(), r = this.job.gen.next(), now = performance.now();
+      if (!this.job) { const j = this.jobs.shift(); this.job = { gen: j.kind === 'hole' ? this._holeJob(j) : this._stageJob(j), t0: performance.now() }; this.stats.slices = {}; }
+      const s0 = performance.now(), r = this.job.gen.next(), now = performance.now(), ph = this.cut.stats.phase || 'job';
       if (now - s0 > this.stats.maxSliceMs) this.stats.maxSliceMs = now - s0;
+      if (now - s0 > (this.stats.slices[ph] || 0)) this.stats.slices[ph] = now - s0;
       if (r.done) { this.stats.maxJobMs = Math.max(this.stats.maxJobMs, now - this.job.t0); this.job = null; }
       if (now - t0 >= budget) break;
     }

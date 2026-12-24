@@ -8,9 +8,23 @@ import { onTextureLevel, texScaleNow, textureLevel } from './texture_tier.js';
 import { trackFigureMaterial } from './soldier_aa.js';
 import { teamShader } from './soldier_team_shader.js';
 import { clothShader } from './soldier_cloth_shader.js';
+import { embeddedBlob } from './asset_embed.js';
+import { HEADS } from './soldier_look_config.js';
 
 let asset = null;
 const waiting = [];
+
+// The other men's faces (HEADS.file), decoded once. A page without the sheet, or a failed decode, gives null:
+// every man then has the soldier's own face.
+let facesSheet = null;
+const facesReady = (async () => {
+  try {
+    const blob = typeof document !== 'undefined' && typeof createImageBitmap === 'function' ? embeddedBlob(HEADS.file) : null;
+    if (blob) facesSheet = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  } catch (e) {
+    console.error('Soldier faces failed to decode:', e && e.message ? e.message : e);
+  }
+})();
 
 // The AO-volume hook samples the pre-skinning vertex position; move that sample after skinning so the
 // soldier (and his corpse) pick up the volume where they actually are.
@@ -33,7 +47,7 @@ function applyDetailTier(material, level) {
 
 // The avatar's five primitives become one atlas-textured skinned mesh (soldier_atlas.js): one draw call.
 function prepare(gltf) {
-  const mesh = mergeSoldier(gltf.scene, texScaleNow('soldier'));
+  const mesh = mergeSoldier(gltf.scene, texScaleNow('soldier'), facesSheet);
   applyDetailTier(mesh.material, textureLevel());
   trackFigureMaterial(mesh.material);
   mesh.castShadow = true;
@@ -51,8 +65,14 @@ function glbBuffer() {
 }
 
 function parse() {
-  new GLTFLoader().parse(glbBuffer(), '', (gltf) => {
-    asset = prepare(gltf);
+  new GLTFLoader().parse(glbBuffer(), '', async (gltf) => {
+    await facesReady;
+    try {
+      asset = prepare(gltf);
+    } catch (e) {
+      console.error('Soldier model failed to prepare:', e && e.message ? e.message : e);
+      return;
+    }
     for (const fn of waiting.splice(0)) fn(asset);
   }, (err) => {
     throw new Error('Soldier model failed to load: ' + (err && err.message ? err.message : err));
@@ -78,7 +98,7 @@ function resizeAtlas() {
   new GLTFLoader().parse(glbBuffer(), '', (gltf) => {
     if (job !== rebuilding) return;
     const mats = soldierSourceMaterials(gltf.scene), now = texScaleNow('soldier');
-    swapAtlasCanvases(mat, buildAtlasCanvases(mats, now));
+    swapAtlasCanvases(mat, buildAtlasCanvases(mats, now, facesSheet));
     closeSourceImages(mats);
     mat.userData.atlasScale = now;
   }, (err) => console.error('Soldier atlas rebuild failed:', err && err.message ? err.message : err));

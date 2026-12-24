@@ -12,7 +12,9 @@ import { SAMPLES } from './audio_samples_data.js';
 const LO_SR = 24000;            // sounds without much above 10 kHz are rendered at this rate
 const FX_VARIANTS = 3;
 const CASES = ['rifle', 'r762', 'shell', 'lapua', 'magnum', 'compact', 'heavy'];
-const BREAKS = [['glass', 1], ['glass', 2], ['vglass', 1], ['vglass', 2], ['crate', 1], ['pallet', 1], ['tyre', 1], ['lamp', 1]];  // spent case types (src/config_gunfeel.js CASINGS)
+// (the last three: a wall breached, a timber wall split, a block coming down (src/struct.js). Long buffers: made
+// when first heard, the collapse cost 17-21 ms in the frame the block came down)
+const BREAKS = [['glass', 1], ['glass', 2], ['vglass', 1], ['vglass', 2], ['crate', 1], ['pallet', 1], ['tyre', 1], ['lamp', 1], ['breach', 2], ['timber', 2], ['collapse', 2]];  // spent case types (src/config_gunfeel.js CASINGS)
 
 function b64bytes(s) {
   const bin = atob(s), u = new Uint8Array(bin.length);

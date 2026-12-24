@@ -1,6 +1,7 @@
 // Bots and rubble (src/struct.js over the headless bot simulation): after every collapsible block of a map is
 // down to rubble, a bot put on each heap walks off it, and a bot sent from one side of a ruin to the other gets
-// there. School, The Peak and Town have the tall blocks; Port has the rows of low barriers.
+// there. School, The Peak and Town have the tall blocks; Port has the rows of low barriers; Pier has the huts
+// (hollow: a bot inside the ruin walks out of it), Bridge two low blocks, Nam Wai blocks on terrain.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build, simulation, seedRandom } from './helpers/bot_sim.mjs';
@@ -22,7 +23,7 @@ function drive(bot, g, target, secs) {
 }
 const put = (bot, x, y, z) => { Object.assign(bot.body, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true }); bot.path = null; bot.pi = 0; bot.brain.speed = 5; };
 
-for (const key of ['school', 'peak', 'town', 'port']) {
+for (const key of ['school', 'peak', 'town', 'port', 'pier', 'bridge', 'namwai']) {
   test(`${key}: bots walk off every heap of rubble and past every ruin`, () => {
     const w = build(key);
     seedRandom(11);

@@ -28,7 +28,7 @@ export const FP_BODY = {
 // The forearm runs from there to the wrist as far as the wrist's range allows (FP_WRIST, rad: the palm bending
 // toward / away from the forearm, the hand turning to the little finger / the thumb); past that the elbow gives way.
 export const FP_ELBOW = {
-  base: { r: [0.30, -0.40, 0.04], l: [-0.20, -0.42, -0.22], adsR: [0.28, -0.36, 0.02], adsL: [-0.20, -0.40, -0.18] },
+  base: { r: [0.30, -0.40, 0.04], l: [-0.09, -0.54, -0.24], adsR: [0.28, -0.36, 0.02], adsL: [-0.20, -0.40, -0.18] },
   // the elbow goes with the wrist: share of the wrist's move away from where it rests at the hip that the elbow
   // makes too, so a hand brought back to the body, across it or out to throw keeps its forearm's line
   follow: 0.75,
@@ -42,7 +42,7 @@ export const FP_ELBOW = {
   },
 };
 // give: share of the way past that range the forearm still goes toward a far-off elbow.
-export const FP_WRIST = { flex: 0.45, extend: 0.6, ulnar: 0.5, radial: 0.3, give: 0.35 };
+export const FP_WRIST = { flex: 0.45, extend: 0.6, ulnar: 0.5, radial: 0.3, give: 0.5 };
 // Hip carry of the long guns (trigger hand on a pistol grip), on top of where the builders put it: shift [x, y, z]
 // (m, camera space) and rot [pitch, yaw, roll] (rad). The builders shoulder the gun at its true place, 10-15 cm from
 // the eye, where the trigger hand is below the picture and three times the size of the other one. Carried a forearm's
@@ -52,7 +52,24 @@ export const FP_WRIST = { flex: 0.45, extend: 0.6, ulnar: 0.5, radial: 0.3, give
 // drop: how far down its pistol grip (along the grip axis, m) the trigger hand of a built-in gun sits below where its
 // builder put it: the builders had the fist round the top of the grip with half the grip showing under it. none: the
 // guns with a stock wrist instead of a separate grip. (The service weapons' grip points are in their manifests.)
-export const FP_CARRY = { styles: ['pistol'], shift: [0.03, -0.014, -0.18], rot: [0, -0.03, -0.24], drop: 0.03, none: ['shotgun', 'sniper'] };
+// fov: the view-model camera's field of view (deg, vertical): `aim` down the sights (and for every weapon that is not
+// carried this way), `carry` at the hip. At 50 degrees a hand on a pistol grip 35 cm from the eye is below the
+// picture whatever the carry; the wider hip view has it in, and the aimed picture is the one the sights were set up in.
+export const FP_VIEW = { aim: 50, carry: 60 };
+// builtin: a further shift of the built-in guns (their trigger hand is `drop` lower). span: the furthest a support hand
+// on a fore-end is taken ahead of the trigger hand (m): the builders put it at arm's length, where the arm is straight and
+// the hand small; magClear: ... but no nearer than this ahead of the front of the magazine. own: per weapon, on top:
+// shift / rot of the carry, support: where the support hand goes instead (gun space z, m; false: where the builder put it).
+export const FP_CARRY = {
+  styles: ['pistol'], shift: [0.03, 0.008, -0.18], rot: [-0.06, -0.03, -0.18], drop: 0.03, none: ['shotgun', 'sniper'],
+  builtin: [0, 0.012, -0.03], far: -0.4, span: 0.27, magClear: 0.065, // far: a builder's hip z beyond which `builtin` is not added
+  own: {
+    qbu203: { shift: [0, 0.03, -0.03] },
+    sniper: { shift: [0, 0.01, -0.05], rot: [0, 0.06, 0], support: -0.2 }, // muzzle in, so the butt leaves the picture
+    railgun: { shift: [0, 0.015, 0] }, freeze: { shift: [0, 0.015, 0] }, homing: { shift: [0, 0.015, 0] },
+    shotgun: { rot: [0, 0.06, 0], support: false }, disc: { support: false },
+  },
+};
 // Sprint carry of those guns: offset [x, y, z] (m) and turn [pitch, yaw, roll] (rad) at full sprint, from the hip
 // carry: brought in low across the body, muzzle up and to the left, so the gun lies diagonally over the lower right
 // of the picture with both hands on it and the way ahead is clear. other: every other weapon (as before).
@@ -92,14 +109,14 @@ export const FP_SEAT = {
     support: { roll: [0, 0], yaw: [-0.35, 0.35], rest: [-0.1, 0.6], thumb: 'bore' }, handgun: { roll: [0, 0], yaw: [0, 0], thumb: 'bore' },
   },
   step: 0.0873, rest: [-0.25, 0.1], stiff: [0.3, 0.1], back: 0.065, seat: 0.04,
-  rev: 3, // raise when seating, elbows or grip styles change: baked service-weapon fits of another rev are refitted at run time
+  rev: 4, // raise when seating, elbows or grip styles change: baked service-weapon fits of another rev are refitted at run time
 };
 
 // Reloads: share of each weapon's reload tilt that is applied (the full tilt rolled guns nearly on their
 // side), and how far the magazine travels (share of magDrop) so the support hand stays in view with it.
 export const FP_RELOAD = {
   holdIn: 13, holdOut: 15, // 1/s: how fast a gun loaded shell by shell is carried up to the loading pose, and back
-  tilt: 0.8, lift: 0.045, pull: -0.03, pitch: 0.16, // lift: up, pull: away (m), pitch: muzzle up (rad)
+  tilt: 0.8, lift: 0.025, pull: -0.03, pitch: 0.16, // lift: up, pull: away (m), pitch: muzzle up (rad)
   // the magazine in the support hand (viewmodel_load.js magPath): it goes `clear` of magDrop out of the well over the
   // first clearAt of its travel, then `away` [x, y, z] (gun space, m): down to the belt and out of the picture
   clear: 0.55, clearAt: 0.4, away: [-0.05, -0.2, 0.2],
@@ -125,6 +142,24 @@ export const FP_LOAD = {
   from: [-0.03, -0.2, 0.17], seat: [0, -0.014, 0.05], push: [0, 0.006, -0.055], reach: 0.42, home: 0.62, show: 0.12, gone: 0.8,
   pose: [0.004, -0.016, 0.04, -0.2, -0.3, 0.3, 0.94, 0, -0.34, 0.1, -1, 0.15],
   shell: { r: 0.0098, len: 0.06, head: 0.012, color: 0x7d1a12 },
+};
+// Reloads of the guns with neither a magazine nor a loading port (viewmodel_load.js worker): the support hand leaves
+// the fore-end, goes down to the belt, comes up to the part that is loaded and back to the fore-end. Per weapon:
+// part: the loaded part (weapon builders' names; its middle is the place), home: share of the reload at which the hand
+// is on it, show: the part is drawn from then on (the builders show it only when the reload is over), off: the hand's
+// place from the part's middle (gun space, m). leave / rise: when the hand has left the fore-end and starts up from
+// the belt; push: the last move onto the part; stay / back: how long it stays, and the time it takes back to the fore-end.
+export const FP_WORK = {
+  weapons: {
+    crossbow: { part: 'arrow', home: 0.72, show: true, off: [-0.03, -0.012, 0.1] },
+    disc: { part: 'disc', home: 0.7, show: true, off: [-0.01, -0.03, 0.05] },
+    bazooka: { part: 'rocket', home: 0.7, show: true },
+    homing: { part: 'rockets', home: 0.62 },
+    gl: { part: 'drum', home: 0.62 },
+    tesla: { part: 'glow', home: 0.62 },
+  },
+  off: [-0.03, -0.04, 0.04], from: [-0.05, -0.24, 0.2], push: [0, 0.012, -0.03], near: -0.34,
+  leave: 0.14, rise: 0.3, reach: 0.12, stay: 0.06, back: 0.2,
 };
 // Slide (player.slide 0..1): holder offset (m) and rotation (rad) at full slide; adsKeep = share removed
 // while aiming down sights, so ADS stays on target.

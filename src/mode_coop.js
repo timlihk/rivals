@@ -310,10 +310,21 @@ export class CoopPart {
     if (up) D.rv = m.rv;
     if (!T.dead) return;
     this.spectate.update(sdt);
-    if (!up) return;
+    if (!up) { this._coopDownCard(); return; }
     D.at = { id: c.id, p: this._coopRise(c) };
     this._tdmRespawn();
     if (D.st.phase === PHASE.fight) c.ent.hp = COOP.reviveHp;
+  }
+
+  // down, with nothing to do but watch: the weapon for the next time up can be changed (the team modes' card
+  // without a countdown; _tdmRespawn puts it away and takes the pointer back)
+  _coopDownCard() {
+    this._tdmFreeMouse();
+    const watch = this.spectate.target ? this.tdm.names.get(this.spectate.target) : null;
+    this.hudTeam.respawn({
+      show: true, plain: true, title: t('rs.whileDown'), spectating: watch ? watch.n : null,
+      primary: this._tdmNextWeapon(), thumbs: this.weaponThumbs, onPick: (id) => this._tdmPick(id),
+    });
   }
 
   // the lives this page runs on blue's side: softer hits by difficulty, and health that comes back after a pause

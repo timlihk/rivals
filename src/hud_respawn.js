@@ -2,9 +2,12 @@
 // weapon for the next life and the loadout grid to change it (the menu's picker, src/loadout_picker.js,
 // mounted once). Interacting with the picker holds auto-respawn (up to TEAM.respawnPickMax s) and reveals
 // a Deploy button (Enter on keyboard) plus the remaining auto-deploy timer. Names are set with textContent.
-// Desktop: the pointer is locked while dead, so the card shows a large [B] CHANGE WEAPON key hint; B opens
-// the picker, holds the respawn and frees the mouse; arrows / 1-9 choose, Enter deploys and takes the mouse
-// back (src/respawn_keys.js). The first death of the session makes the hint stand out (class 'first').
+// Desktop: the mouse is free while the card is up (src/mode_tdm_life.js _tdmFreeMouse), so the tiles, CHANGE
+// WEAPON and DEPLOY are clicked like any button; the keys do the same (B, arrows / 1-9, Enter:
+// src/respawn_keys.js). The first death of the session makes the button stand out (class 'first').
+// Closing the picker (Close, B, Esc) deploys a held respawn: nobody waits out the cap behind a shut picker.
+// The card also serves where the mode has no respawn countdown (o.plain: a duel's next round, a fallen co-op
+// player): the weapon and the picker only, no hold and no Deploy.
 import { WEAPONS } from './config.js';
 import { mountLoadoutPicker } from './loadout_picker.js';
 import { weaponTag } from './hud_team_format.js';
@@ -57,7 +60,7 @@ export class RespawnView {
     cur.appendChild(change);
     this.tip = el('div', 'rs-tip'); // filled by syncKeys() with the bound key
     const close = tx(button('rs-close', '', 'tmPickClose'), 'rs.close');
-    close.addEventListener('click', () => { this._sheet(false); this._relock(); });
+    close.addEventListener('click', () => { this._sheet(false); if (this._held) this._deploy(); });
     this.pickBox.firstChild.appendChild(close);
     this.pickBox.addEventListener('pointerdown', (e) => {
       if (e.target !== close && !close.contains(e.target)) this._interact();
@@ -77,7 +80,7 @@ export class RespawnView {
     this.deployLbl = el('span', 'rs-deploy-lbl', t('rs.deploy'));
     this.deployKey = el('kbd', 'rs-key', 'Enter');
     this.deployBtn.append(this.deployLbl, this.deployKey);
-    this.deployBtn.addEventListener('click', () => { this._deploy(); this._relock(); });
+    this.deployBtn.addEventListener('click', () => this._deploy());
     this.holdLeft = el('div', 'rs-hold-left');
     this.holdLeft.id = 'tmHoldLeft';
     this.deployBox.append(this.deployBtn, this.holdLeft);
@@ -91,7 +94,7 @@ export class RespawnView {
     this.onDeploy = null;
     this._held = false;
     this._resettingScroll = false;
-    this._seen = false;
+    this._seen = false; this._plain = false; this._byKey = false;
     this.key = '';
     // capture phase: runs before src/input.js, so a handled key never reaches the game as well
     window.addEventListener('keydown', (e) => this._onKey(e), true);
@@ -111,7 +114,7 @@ export class RespawnView {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const inp = this.game.input || {};
-    const s = { visible: true, touch: !this._desktop, open: this._open, held: this._held, locked: !!inp.locked, quiet: !!inp.quietUnlock };
+    const s = { visible: true, touch: !this._desktop, open: this._open, held: this._held, locked: !!inp.locked, quiet: !!inp.quietUnlock, plain: this._plain };
     const handled = handleRespawnKey(e.code, s, {
       interact: () => this._interact(),
       open: () => this._sheet(true),
@@ -120,8 +123,6 @@ export class RespawnView {
       move: (dir) => this._move(dir),
       pick: (i) => this._pickAt(i),
       pause: () => { if (typeof this.game.pause === 'function') this.game.pause(); },
-      lock: () => this._relock(),
-      unlock: () => { if (!this.game.noLock && inp.unlock) inp.unlock(true); },
     }, this.game.keybinds || inp.bindings);
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }
@@ -138,14 +139,6 @@ export class RespawnView {
     setText(this.keysLine, h.keysLine);
   }
 
-  // take the pointer back on desktop (inside a click / key event, so the browser counts it as a user gesture);
-  // a refused request leaves the mouse free and the view's click-to-capture still works (src/main.js)
-  _relock() {
-    const inp = this.game.input;
-    if (!this._desktop || this.game.noLock || !inp || inp.locked || typeof inp.lock !== 'function') return;
-    inp.lock();
-  }
-
   _tiles() { return this.picker ? [...this.pickBox.querySelectorAll('.lp-tile')] : []; }
 
   _move(dir) {
@@ -159,7 +152,9 @@ export class RespawnView {
 
   _pickTile(t) {
     if (!t) return;
+    this._byKey = true; // a plain card's picker stays open while the arrows walk the tiles
     t.click(); // the picker's own handler: select, then onSelect (holds respawn, stores the pick)
+    this._byKey = false;
     t.focus({ preventScroll: true });
     t.scrollIntoView({ block: 'nearest' });
   }
@@ -190,11 +185,14 @@ export class RespawnView {
     this._allow = allow;
     this.picker = mountLoadoutPicker(this.pickBox, {
       selected: primary, thumbs: thumbs || this.game.weaponThumbs || null, allowSpecials: allow,
-      onSelect: (id) => { const a = this.game.audio; if (a && a.ui) a.ui(); this._cur(id); this._interact(); call(this.onPick, id); },
+      onSelect: (id) => {
+        const a = this.game.audio; if (a && a.ui) a.ui(); this._cur(id); this._interact(); call(this.onPick, id);
+        if (this._plain && !this._byKey) this._sheet(false); // chosen with the mouse or a finger: done
+      },
     });
   }
 
-  // o: { show, seconds, phase, holdSeconds, title (the countdown's label, a mode's own: CTF's next wave), killer, weapon, death, spectating, primary, thumbs, onPick, onInteract, onDeploy }
+  // o: { show, plain (no countdown, no hold: title only), seconds, phase, holdSeconds, title (the countdown's label, a mode's own: CTF's next wave), killer, weapon, death, spectating, primary, thumbs, onPick, onInteract, onDeploy }
   set(o = {}) {
     const fresh = !!o.show && !this.visible;
     setHidden(this.el, !o.show);
@@ -205,7 +203,7 @@ export class RespawnView {
     document.body.classList.toggle('tm-dead', !!o.show);
     if (!o.show) {
       this._held = false;
-      this.el.classList.remove('held', 'deploying', 'mirror', 'first');
+      this.el.classList.remove('held', 'deploying', 'mirror', 'first', 'plain');
       document.body.classList.remove('tm-hold');
       setHidden(this.deployBox, true);
       this._sheet(false);
@@ -214,7 +212,7 @@ export class RespawnView {
     this.onPick = o.onPick || null;
     this.onInteract = o.onInteract || null;
     this.onDeploy = o.onDeploy || null;
-    const phase = o.phase || 'auto';
+    const phase = o.plain ? 'auto' : o.phase || 'auto';
     const held = phase === 'held' || phase === 'deploying';
     const deploying = phase === 'deploying';
     this._held = held;
@@ -226,7 +224,12 @@ export class RespawnView {
     setHidden(this.deployBox, !held);
     const minSec = Number.isFinite(o.seconds) ? Math.max(0, Math.ceil(o.seconds)) : 0;
     const maxSec = Number.isFinite(o.holdSeconds) ? Math.max(0, Math.ceil(o.holdSeconds)) : 0;
-    if (phase === 'auto') {
+    this._plain = !!o.plain;
+    this.el.classList.toggle('plain', this._plain);
+    if (o.plain) {
+      setText(this.title, o.title || '');
+      setText(this.n, '');
+    } else if (phase === 'auto') {
       setText(this.title, minSec > 0 ? o.title || t('rs.in') : t('rs.ready'));
       setText(this.n, minSec > 0 ? String(minSec) : '');
     } else if (phase === 'held') {
@@ -293,10 +296,10 @@ export class RespawnView {
 
   get visible() { return !this.el.classList.contains('hidden'); }
   hide() {
-    this._held = false;
+    this._held = false; this._plain = false;
     this.onPick = this.onInteract = this.onDeploy = null;
     setHidden(this.el, true);
-    this.el.classList.remove('held', 'deploying', 'mirror', 'first');
+    this.el.classList.remove('held', 'deploying', 'mirror', 'first', 'plain');
     setHidden(this.deployBox, true);
     this._sheet(false);
     document.body.classList.remove('tm-dead', 'tm-hold');

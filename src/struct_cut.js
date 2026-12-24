@@ -107,9 +107,11 @@ export class CutWorld {
     const root = this.game.world, t0 = performance.now();
     if (!root || typeof root.traverse !== 'function') return { tris: 0, removed: [], hidden: 0, scanned: 0, none: true };
     const old = this.regions.get(key);
+    this.stats.phase = 'targets';
     if (old) this._arrays(old, true);
     const { list, inst } = targets(root);
     yield;
+    this.stats.phase = 'scan';
     const found = [];
     let scanned = 0;
     // a mesh is searched when its bounds meet what the prisms can reach inside the box
@@ -139,6 +141,7 @@ export class CutWorld {
         if (I) { mark ||= new Uint8Array(t.pos.count); mark[a] = mark[b] = mark[c] = 1; }
       }
       if (!hit.length) continue;
+      this.stats.phase = 'ring';
       // the triangles that share a vertex with them (indexed buffers only)
       const ring = [];
       let bad = false;
@@ -159,12 +162,14 @@ export class CutWorld {
         }
       }
       if (!bad) found.push({ t, hit, ring });
+      this.stats.phase = 'scan';
     }
     // pieces: what is removed and what stays, for the visible meshes (a slice per mesh)
     const removed = [], plans = [];
     let tris = 0;
     for (const f of found) {
       yield;
+      this.stats.phase = 'carve';
       const { t, hit, ring } = f, P = t.pos.array, I = t.index;
       const plan = { t, verts: new Set(), keep: null, names: null, stride: 0 };
       for (const tl of [hit, ring]) for (const i of tl) for (let k = 0; k < 3; k++) plan.verts.add(I ? I[i + k] : i + k);
@@ -186,6 +191,7 @@ export class CutWorld {
       plans.push(plan);
     }
     yield;
+    this.stats.phase = 'inst';
     const hidden = [];
     for (const m of inst) {
       const arr = m.instanceMatrix.array;
@@ -202,6 +208,8 @@ export class CutWorld {
     const out = { tris, removed, hidden: hidden.length, scanned };
     if (accept && !accept(out)) { if (old) this._arrays(old, false); return { ...out, rejected: true }; }
     yield;
+    this.stats.phase = 'apply';
+    const tA = performance.now();
     // apply (one slice: the picture changes in one frame): the old state's buffers go back for good, then the new set is removed
     if (old) {
       for (const s of old.saved) upload(s);
@@ -233,6 +241,7 @@ export class CutWorld {
       m.setMatrixAt(i, ZERO); m.instanceMatrix.needsUpdate = true;
     }
     this.regions.set(key, reg);
+    S.applyMs = performance.now() - tA;
     return out;
   }
 

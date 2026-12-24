@@ -5,8 +5,9 @@
 //                           the feed and the score come from the 'kill' message (_tdmKillEvent).
 // The local player: 1.5 s orbit of its body facing the killer, then third-person follow of a teammate
 // (spectate.js), the respawn screen with the weapon picker; at 0 a new life with protection, full ammo and
-// grenades and the chosen primary. On desktop the respawn card's B key opens the picker and frees the mouse
-// (src/respawn_keys.js, src/hud_respawn.js); the next life asks for the pointer back (_tdmPickRelock).
+// grenades and the chosen primary. On desktop the mouse is free for as long as the player is dead, so the
+// picker is clicked like any menu (_tdmFreeMouse; keys: src/respawn_keys.js); the next life takes the pointer
+// back (_tdmPickRelock).
 // Bots owned here: the same delay and spawn rule; a bot the host is retiring
 // (a human took its place) is removed at that moment instead of respawning.
 import { TEAM } from './config_team.js';
@@ -72,6 +73,7 @@ export class TdmLifePart {
   _tdmLifeFrame(sdt) {
     const T = this.tdm, d = T.dead;
     if (!d || this.state !== 'live') return;
+    this._tdmFreeMouse();
     this.spectate.update(sdt);
     const hold = this._tdmHold(d);
     if (hold.held && !hold.deploy && this.input && typeof this.input.hit === 'function' && this.input.hit('Enter')) {
@@ -84,11 +86,17 @@ export class TdmLifePart {
     this.hudTeam.respawn({
       show: true, seconds: step.minLeft, phase: step.phase, holdSeconds: step.maxLeft, title: d.title || null,
       killer: killer ? killer.n : null, weapon: d.late ? null : d.w, death: d.late ? null : d.report || null,
-      spectating: watch ? watch.n : null, primary: T.pick || this.settings.primary, thumbs: this.weaponThumbs,
+      spectating: watch ? watch.n : null, primary: this._tdmNextWeapon(), thumbs: this.weaponThumbs,
       onPick: (id) => this._tdmPick(id),
       onInteract: () => this._tdmRespawnInteract(),
       onDeploy: () => this._tdmDeploy(),
     });
+  }
+
+  // the weapon the next life starts with, as the arsenal will give it (a special the match has off is the carbine)
+  _tdmNextWeapon() {
+    const id = (this.tdm && this.tdm.pick) || this.settings.primary, a = this.arsenal;
+    return a && typeof a.loadoutOf === 'function' ? a.loadoutOf(id) : id;
   }
 
   // a weapon picked on the respawn screen: used at respawn and kept as the menu's choice
@@ -115,12 +123,20 @@ export class TdmLifePart {
     this._tdmPickRelock();
   }
 
-  // the respawn picker freed the mouse (desktop, src/respawn_keys.js) and the new life started without it
-  // (the 20 s cap, or an early Deploy whose countdown ran out): ask for the pointer again and show the
-  // click-to-capture hint until it comes back (src/main.js _onLock hides it), in case the browser refuses
+  // dead on desktop: the mouse belongs to the respawn card (tiles, Change weapon, Deploy), whatever locked it
+  // again (a click on the view, Resume). Quiet: the game must not pause on it (src/main.js _onLock).
+  _tdmFreeMouse() {
+    const inp = this.input;
+    if (!inp || inp.touch || this.noLock || this.paused || !inp.locked || typeof inp.unlock !== 'function') return;
+    inp.unlock(true);
+  }
+
+  // a new life after the card had the mouse: ask for the pointer again (the browser allows it without a click
+  // after the page's own exitPointerLock) and show the click-to-capture hint until it comes back
+  // (src/main.js _onLock hides it), in case the browser refuses
   _tdmPickRelock() {
     const inp = this.input;
-    if (!inp || inp.touch || this.noLock || inp.locked || !inp.quietUnlock || typeof inp.lock !== 'function') return;
+    if (!inp || inp.touch || this.noLock || this.paused || inp.locked || !inp.quietUnlock || typeof inp.lock !== 'function') return;
     inp.lock();
     const hint = typeof document !== 'undefined' && document.getElementById ? document.getElementById('resumehint') : null;
     if (hint && !inp.locked) hint.classList.remove('hidden');

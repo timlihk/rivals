@@ -2,7 +2,7 @@
 // and between the wall's faces, a class breaks into its own pieces, and the same seed gives the same shape.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { soup, rock, slab, lumpOf, chunkOf, lining, KIND, madeOf } from '../src/struct_geo.js';
+import { soup, rock, slab, plate, chipped, SHAPES, lumpOf, chunkOf, lining, KIND, madeOf } from '../src/struct_geo.js';
 import { holeShape, makeRnd } from '../src/struct_math.js';
 import { STRUCT as S } from '../src/config_struct.js';
 
@@ -17,16 +17,37 @@ const sound = (G) => {
 const bounds = (G) => { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < G.pos.length; i += 3) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], G.pos[i + k]); b[k + 3] = Math.max(b[k + 3], G.pos[i + k]); } return b; };
 const colour = (dark) => [0.3 * dark, 0.3 * dark, 0.3 * dark];
 
-test('rock and slab: closed solids of 24 and 12 hard facets inside their size', () => {
-  const R = soup(), B = soup();
+test('chipped shapes: closed convex solids with broken faces, the same every time', () => {
+  for (const [name, list] of Object.entries(SHAPES)) for (const shape of list) {
+    // closed: every edge is shared by exactly two faces
+    const edges = new Map(), key = (p) => p.map((v) => Math.round(v * 500)).join(',');
+    for (const f of shape) {
+      assert.ok(f.pts.length >= 3);
+      for (let i = 0; i < f.pts.length; i++) { const a = key(f.pts[i]), b = key(f.pts[(i + 1) % f.pts.length]), e = a < b ? a + '|' + b : b + '|' + a; edges.set(e, (edges.get(e) || 0) + 1); }
+      for (const q of f.pts) for (const v of q) assert.ok(Math.abs(v) <= 1 + 1e-6, `${name}: inside its box`);
+    }
+    for (const [e, n] of edges) assert.equal(n, 2, `${name}: edge ${e} belongs to two faces`);
+    if (name !== 'brick') assert.ok(shape.some((f) => f.face < 0), `${name}: has broken faces`);
+    if (name === 'plate') assert.ok(shape.some((f) => f.face === 3) && shape.some((f) => f.face === 2), 'a plate keeps both its faces');
+  }
+  assert.deepEqual(chipped(makeRnd(9), 6), chipped(makeRnd(9), 6));
+  assert.ok(SHAPES.shard.every((s) => s.length >= 9), 'an angular piece is no cube');
+});
+
+test('rock, slab and plate: hard-faceted solids inside their size; a plate carries the wall\'s face', () => {
+  const R = soup(), B = soup(), P = soup();
   rock(R, [5, 1, -3], [0.2, 0.1, 0.15], makeRnd(3), [0.4, 0.4, 0.4]);
   slab(B, [5, 1, -3], [0.2, 0.05, 0.1], makeRnd(3), [0.4, 0.2, 0.1], KIND.lump, 0, 0);
-  assert.equal(R.idx.length / 3, 24); assert.equal(B.idx.length / 3, 12);
-  sound(R); sound(B);
+  plate(P, [5, 1, -3], [0.4, 0.05, 0.3], makeRnd(4), [0.3, 0.3, 0.3], KIND.concrete, 0, 0, [0.5, 0.1, 0.1], KIND.coat);
+  assert.ok(R.idx.length / 3 >= 20 && R.idx.length / 3 <= 48 && B.idx.length / 3 >= 12 && B.idx.length / 3 <= 24);
+  sound(R); sound(B); sound(P);
   const b = bounds(B);
-  assert.ok(Math.abs(b[0] - 4.8) < 1e-9 && Math.abs(b[3] - 5.2) < 1e-9 && Math.abs(b[1] - 0.95) < 1e-9 && Math.abs(b[5] + 2.9) < 1e-9, 'an unturned slab is its box');
+  assert.ok(b[0] >= 4.8 - 1e-9 && b[3] <= 5.2 + 1e-9 && b[1] >= 0.95 - 1e-9 && b[4] <= 1.05 + 1e-9 && b[5] <= -2.9 + 1e-9, 'an unturned slab stays in its box');
+  assert.ok(b[3] - b[0] > 0.3 && b[5] - b[2] > 0.15, 'and is still most of it');
   const r = bounds(R);
-  assert.ok(r[3] - r[0] < 0.2 * 2 * 1.4 * 1.45 && r[4] - r[1] > 0.05, 'a rock stays about its size');
+  assert.ok(r[3] - r[0] < 0.2 * 2 * 1.45 && r[4] - r[1] > 0.05, 'a rock stays about its size');
+  assert.ok(P.kind.includes(KIND.coat) && P.kind.includes(KIND.concrete), 'coat on its face, core on its breaks');
+  for (let i = 0; i < P.kind.length; i++) if (P.kind[i] === KIND.coat) assert.ok(Math.abs(P.pos[i * 3 + 1] - 1.05) < 1e-6, 'the coat is its upper face');
 });
 
 test('a class breaks into its own pieces: bricks from brick and render, boards from wood, stones from concrete', () => {

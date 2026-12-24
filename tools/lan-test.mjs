@@ -5,6 +5,7 @@
 //     [--strafe=0] the victim slides side to side by this many m while being shot (moving-target case)
 //     [--lag=0 --jitter=0 --stall=0 --loss=0] network conditioner (tools/lag-proxy.mjs): player-to-player round
 //       trip ms, extra random ms, ms frozen every 9 s, share of chunks delayed like a TCP retransmit
+//     [--pick] after rounds 1 and 2 the fallen player picks the shotgun on the between-rounds card: both pages must agree
 //     [--one-browser] two independent windows in one Chrome process
 //     [--fx-marks] compare a host rifle mark with the guest's tablet rendering of the same shot
 //     [--port=N] relay port (the lag proxy uses N + 1)
@@ -16,6 +17,8 @@
 //       host's schedule from its shared start (tools/lan-weather-check.mjs)
 //     [--track=1] record both screens and report avatar deviation, peak messages/s and the interpolation delay
 //       in the first second of each round against its steady value (fails above 30 ms; tools/net-track.mjs)
+//     [--underdog] the host wins every round: the guest's own page must shield its player by the steps of
+//       RULES.underdog once it is two rounds behind, and both pages must show whose health bar is shielded
 // Large maps (map.large) must start the players at least LARGE_SEP m apart instead of SMALL_SEP.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -35,6 +38,7 @@ const html = path.resolve(opt('html', path.join(root, 'rivals.html')));
 const weapon = opt('weapon', 'ar'), mapKey = opt('map', ''), rulesKey = opt('rules', ''), droneKey = opt('drone', '');
 const weatherKey = opt('weather', ''); // host's weather choice; the guest picks something else and must end up with the host's
 const [RANGE_MIN, RANGE_MAX] = opt('range', '5,9').split(',').map(Number), STRAFE = +opt('strafe', '0');
+const PICK = args.includes('--pick'); // src/duel_pick.js: a weapon change between rounds, seen by both pages
 const STRAFE_PERIOD = 1.6; // s per side-to-side cycle of the moving victim
 const LAG = { lag: +opt('lag', '0'), jitter: +opt('jitter', '0'), stall: +opt('stall', '0'), loss: +opt('loss', '0') };
 const TRACK = opt('track', '0') === '1', STRAFE_LEAD = TRACK ? 1500 : 0; // tracked runs let the victim move before fire
@@ -253,10 +257,23 @@ try {
       worst: sorted[sorted.length - 1],
     }) + '\n');
   }
-  let rounds = 0, lastScore = [0, 0];
+  // --underdog: every hit a page's own player takes as [round, damage asked, health lost] (the last hit of a life
+  // loses less than its share, so it is left out), and the shield frames of the two health bars as 'you foe'
+  const UNDERDOG = args.includes('--underdog'), UD_STEPS = opt('rules', 'standard') === 'realistic' ? [1] : [1, 1, 0.8, 0.65, 0.55]; // Standard only
+  const UD_WATCH = `(() => { const p = __game.player, d = p.damage.bind(p); window.__ud = [];
+    p.damage = function (a, ...r) { const h = p.hp, out = d(a, ...r); if (p.hp > 0 && p.hp < h) window.__ud.push([__game.round, a, h - p.hp]); return out; }; return 1; })()`;
+  const UD_BARS = "['hpybar', 'hpfbar'].map((id) => (document.getElementById(id).classList.contains('shield') ? 1 : 0)).join('')";
+  let rounds = 0, lastScore = [0, 0], picked = null;
   const maxRounds = opt('rounds', 'all') === 'all' ? 20 : +opt('rounds');
   while (rounds < maxRounds) {
     if (!(await waitFor(host, "__game.state === 'live'", 15000, 'host live')) || !(await waitFor(guest, "__game.state === 'live'", 15000, 'guest live'))) break;
+    if (picked) { // --pick: the weapon chosen between the rounds is in the picker's hands, and the other page shows it
+      const other = picked === host ? guest : host; await sleep(600);
+      const mine = await picked.ev('__game.arsenal.current'), seen = await other.ev('__game.bot.current');
+      console.log(`pick: ${picked.name} holds ${mine}, ${other.name} sees ${seen}`);
+      if (mine !== 'shotgun' || seen !== 'shotgun') fail.push(`pick: ${picked.name} chose the shotgun between rounds, holds ${mine}, ${other.name} sees ${seen}`);
+      picked = null;
+    }
     if (rounds === 0) {
       const [hostMap, guestMap] = await Promise.all([host.ev('__game.mapKey'), guest.ev('__game.mapKey')]);
       console.log('live map', hostMap, large ? '(large)' : '(small)', 'guest', guestMap);
@@ -332,7 +349,13 @@ try {
       if (crate < 0) fail.push('destruct check needs a map with a breakable crate');
       else await waitFor(guest, `__game.destruct.state.level[${crate}] === 1`, 5000, 'guest sees crate broken this round');
     }
-    const shooter = rounds % 2 === 0 ? host : guest, victim = shooter === host ? guest : host;
+    const shooter = UNDERDOG || rounds % 2 === 0 ? host : guest, victim = shooter === host ? guest : host;
+    if (UNDERDOG) {
+      if (rounds === 0) for (const b of [host, guest]) await b.ev(UD_WATCH);
+      const want = UD_STEPS[Math.min(UD_STEPS.length - 1, rounds)] < 1, bars = [await host.ev(UD_BARS), await guest.ev(UD_BARS)];
+      console.log(`underdog round ${rounds + 1}: host bars you/foe ${bars[0]}, guest bars you/foe ${bars[1]}`);
+      if (bars[0] !== (want ? '01' : '00') || bars[1] !== (want ? '10' : '00')) fail.push(`underdog round ${rounds + 1}: shield frames host ${bars[0]} guest ${bars[1]}, want ${want ? '01 / 10' : 'none'}`);
+    }
     // put the shooter 8 m from the victim with a clear line, then open fire
     const v = await victim.ev(STATE);
     await shooter.ev(`(() => { const p = __game.player.body; const n = __game.nav.randomNear(${v.me[0]}, ${v.me[1]}, ${v.me[2]}, ${RANGE_MIN}, ${RANGE_MAX}, 60);
@@ -356,12 +379,27 @@ try {
     if (h2.score[0] !== g2.score[1] || h2.score[1] !== g2.score[0]) fail.push(`round ${hs.round}: scores disagree host ${h2.score} guest ${g2.score}`);
     console.log(`round ${hs.round}: shooter=${shooter.name} host ${h2.score.join('-')} guest ${g2.score.join('-')} states ${h2.state}/${g2.state}`);
     lastScore = h2.score;
+    if (PICK && rounds <= 2) { // the fallen player changes weapon on the card between rounds (src/duel_pick.js): guest first, then host
+      const r = await victim.ev(`(() => { if (document.getElementById('tmRespawn').classList.contains('hidden')) return 'no card';
+        document.getElementById('tmChangeWeapon').click(); const t = document.querySelector('#tmRespawn .lp-tile[data-id="shotgun"]'); if (!t) return 'no tile'; t.click(); return 'ok'; })()`);
+      if (r === 'ok') picked = victim; else fail.push(`pick: ${victim.name} after round ${hs.round}: ${r}`);
+    }
     if (rounds === 1 && lengthKey) {
       const wh = await host.ev('__game.winsNeeded'), wg = await guest.ev('__game.winsNeeded'), want = lengthKey === 'quick' ? 3 : 5;
       console.log(`rounds to win: host ${wh} guest ${wg}`);
       if (wh !== want || wg !== want) fail.push(`length ${lengthKey}: rounds to win host ${wh} guest ${wg}, want ${want}`);
     }
     if (Math.max(...h2.score) >= ((await host.ev('__game.winsNeeded')) || 5)) break;
+  }
+  if (UNDERDOG) {
+    const taken = await guest.ev('window.__ud'), hostTaken = await host.ev('window.__ud');
+    for (let r = 1; r <= rounds; r++) {
+      const rows = taken.filter((x) => x[0] === r), want = UD_STEPS[Math.min(UD_STEPS.length - 1, r - 1)];
+      const worst = rows.reduce((m, x) => Math.max(m, Math.abs(x[2] / x[1] - want)), 0);
+      console.log(`underdog round ${r}: guest took ${rows.length} hits at x${rows.length ? (rows[0][2] / rows[0][1]).toFixed(2) : '?'} (want x${want})`);
+      if (!rows.length || worst > 0.011) fail.push(`underdog round ${r}: the guest's damage share is off by ${worst.toFixed(3)} (want ${want}, ${rows.length} hits)`);
+    }
+    if (hostTaken.length) fail.push('underdog: the host was hit');
   }
   if (opt('rounds', 'all') === 'all') {
     await waitFor(host, "__game.state === 'matchEnd'", 10000, 'host matchEnd');

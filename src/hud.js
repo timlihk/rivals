@@ -1,4 +1,5 @@
 // DOM heads-up display and menus.
+import { holdEndButtons } from './end_guard.js';
 import { teamLike } from './menu_facts.js';
 import { HIT_FEEL } from './config_gunfeel.js';
 import { heartEdge } from './hit_feel.js';
@@ -21,6 +22,7 @@ import { rulesLabel } from './rules_ui.js';
 import { crosshairShown, ammoShown } from './hud_rules.js';
 import { stockFull, stockShown } from './drone_stock.js';
 import { droneTune } from './drone_rules.js';
+import { underdogOf } from './duel_underdog.js';
 import { mountTouchSettings } from './touch_settings.js';
 import { mountKeybindSettings } from './keybind_ui.js';
 import { nadeHudKey } from './keybind_hints.js';
@@ -40,7 +42,7 @@ import { mountSafariNotice } from './browser_notice.js';
 import { injectAccessCss } from './access_css.js';
 import { formatAccessOutput } from './access_settings.js';
 import { updateCrosshairGap } from './access_crosshair.js';
-import { resolveCameraMotion } from './camera_comfort.js';
+import { resolveCameraMotion, cameraMotionForcedBy } from './camera_comfort.js';
 import { motionScreenFlashMul, motionExplosionFlashMul, isReducedMotionSetting } from './access_motion.js';
 import { REDUCED_MOTION } from './config_access.js';
 import { t, onLang, relabel } from './menu_text.js';
@@ -152,7 +154,7 @@ export class HUD {
     home.appendChild(this.settingsEl);
     this.settingsEl.addEventListener('input', (e) => {
       const t = e.target, k = t.dataset.k;
-      if (!k) return;
+      if (!k || t.tagName === 'SELECT') return; // a list fires input and then change: applied once, on change
       g.setSetting(k, t.type === 'checkbox' ? t.checked : t.type === 'range' ? parseFloat(t.value) : t.value);
     });
     this.settingsEl.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT' && e.target.dataset.k) g.setSetting(e.target.dataset.k, e.target.value); });
@@ -212,6 +214,13 @@ export class HUD {
         out.textContent = acc !== null ? acc : k === 'vol' || k === 'voiceVol' ? Math.round(s[k] * 100) + '%' : k === 'fov' ? this._fovText() : k === 'sens' || k === 'adsSens' || k === 'touchSens' ? (+s[k]).toFixed(2) : k === 'quality' && s[k] === 'auto' ? qualityName(this.game.qualityLevel) : '';
       }
     }
+    // Camera movement under Reduced motion: the list is locked on Reduced and a line says why
+    const cam = this.settingsEl.querySelector('select[data-k="cameraMotion"]'), why = this.settingsEl.querySelector('#camForced');
+    if (cam && why) {
+      const by = cameraMotionForcedBy(s), key = by === 'device' ? 'camForcedDevice' : 'camForcedSetting';
+      cam.disabled = !!by; why.hidden = !by;
+      if (by && why.dataset.t !== key) { why.dataset.t = key; why.textContent = tt(key); }
+    }
     this.keybindUi?.sync?.();
     this.help?.refresh?.(this.game.keybinds);
     this._nades = -1;
@@ -248,6 +257,7 @@ export class HUD {
   show(id, v) {
     if (id === 'pause' && v) $('routeGuide').textContent = guideTip(this.game.mapKey);
     if (id === 'menu' && !v) closeAllSheets();
+    if (id === 'end' && v) holdEndButtons($(id), $(id).classList.contains('hidden')); // src/end_guard.js
     $(id).classList.toggle('hidden', !v);
     if (id === 'hud' && !v && this._blur) { this._blur = 0; putStyle($('game'), 'filter', ''); }
     this.coach?.onShow(id, v);
@@ -495,6 +505,8 @@ export class HUD {
     if (barDeci !== this._barDeci) { this._barDeci = barDeci; putStyle(sb.firstElementChild, 'width', (barDeci / 10) + '%'); }
     putClass(sb, 'on', (bar < 0.995 || sf < 0.995) && p.alive);
     putClass(sb, 'out', p.scoped ? br.state === 'exhausted' || sta.exhausted : sta.exhausted);
+    const shield = underdogOf(g); // a duel's underdog shield: a gold frame on the health bar it protects (src/duel_underdog.js)
+    putClass($('hpybar'), 'shield', shield.me < 1); putClass($('hpfbar'), 'shield', shield.foe < 1);
     const t = Math.max(0, Math.ceil(g.roundTime));
     putClass($('timer'), 'hold', g.mode === 'duel' && g.state === 'live' && !!(g._hold && g._hold.held)); // the clock waits for a drone
     if (t !== this._sec) {

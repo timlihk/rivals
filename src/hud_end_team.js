@@ -8,6 +8,7 @@ import { t, tx } from './menu_text.js';
 import { mountSummary, teamSummary } from './hud_summary.js';
 import { mountMatchendView } from './matchend_view.js';
 import { mt } from './matchend_text.js';
+import { holdEndButtons } from './end_guard.js';
 
 const hasExtra = (rows) => (rows || []).some((r) => r && (Number.isFinite(r.dmg) || Number.isFinite(r.heads) || Number.isFinite(r.acc)));
 
@@ -49,6 +50,7 @@ export class EndView {
   // o: { show, win: 0|1|'draw', myTeam, score: [b, r], rows, mvp: id, isHost, onRematch, onLobby, onMenu }
   set(o = {}) {
     this.o = o;
+    holdEndButtons(this.el, !!o.show && this.el.classList.contains('hidden'));
     setHidden(this.el, !o.show);
     if (!o.show) return;
     const head = endTitle(o.win, o.myTeam);

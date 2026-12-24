@@ -1,12 +1,23 @@
 // Who a soldier is, beyond his team: the kind of enemy (kit colours, soldier_look_config.js KIT) and the man
-// himself (skin tone, how faded his cloth is). Both travel as one small per-vertex attribute, `look`
-// (x kind index, y face number, z 1 on the load-bearing vest; bytes), so every soldier still draws with the one
-// shared material in one call. A variant geometry shares every other attribute with the geometry it is made from.
+// himself (which face, how faded his cloth is, whether he wears goggles, his vest and gloves). Both travel as one
+// small per-vertex attribute, `look` (bytes: x kind index, y face number, z 1 on the load-bearing vest, w 1 on the
+// head island and a half on the goggles), so every soldier still draws with the one shared material in one call.
+// A variant geometry shares every other attribute with the geometry it is made from.
 import * as THREE from 'three';
-import { KIT, SKIN, VEST } from './soldier_look_config.js';
+import { GOGGLES, HEADS, KIT, VEST } from './soldier_look_config.js';
 
+// A face number is head + HEAD_COUNT * outfit: which man, and one of 32 outfits (bits 0-1 the cloth shade, bit 2
+// no goggles, bit 3 the second vest colour, bit 4 the plain helmet cover).
+export const HEAD_COUNT = HEADS.slots.length + 1;
 export const FACE_SHADES = 4;
-export const FACE_COUNT = SKIN.tones.length * FACE_SHADES;
+export const OUTFITS = 32;
+export const FACE_COUNT = HEAD_COUNT * OUTFITS;
+export const headOf = (face) => face % HEAD_COUNT;
+export function outfitOf(face) {
+  const o = Math.floor(face / HEAD_COUNT) % OUTFITS;
+  return { shade: o & 3, goggles: !(o & 4), vest: (o >> 3) & 1, helmet: (o >> 4) & 1, gloves: o & 1 };
+}
+export const LOOK_ISLAND = 255, LOOK_GOGGLES = 128; // the w byte
 
 // Index of an enemy kind in KIT.kinds (0, the ordinary soldier, for anything unknown).
 export function kindIndex(kind) {
@@ -18,6 +29,15 @@ export function kindIndex(kind) {
 export function faceOf(id) {
   let h = Math.imul((id | 0) ^ 0x9e3779b9, 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 15), 0xc2b2ae35);
+  return ((h ^ (h >>> 13)) >>> 0) % FACE_COUNT;
+}
+
+// The man the start menu shows in front of a map's still: a different one from map to map.
+const MENU_MIX = 33; // chosen so the maps of today spread over the heads
+export function menuFace(mapKey) {
+  let h = 0;
+  for (const ch of String(mapKey)) h = (Math.imul(h, MENU_MIX) + ch.codePointAt(0)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
   return ((h ^ (h >>> 13)) >>> 0) % FACE_COUNT;
 }
 
@@ -40,9 +60,17 @@ export function islandsInside(index, uv, box) {
   return out;
 }
 
-// The base `look` attribute of one source primitive: kind 0, face 0, and the vest flag on the uniform's vest.
-export function lookAttribute(g, materialName, sheetUV) {
-  const out = new Uint8Array(g.attributes.position.count * 4);
+// The base `look` attribute of one source primitive: kind 0, face 0, the vest flag on the uniform's vest and, on
+// the head's primitive, the head island (its sheet box is HEADS.tile) and the goggles (everything else up high;
+// the model is Z up).
+export function lookAttribute(g, materialName, sheetUV, headMaterial = 'sm002_head') {
+  const pos = g.attributes.position, out = new Uint8Array(pos.count * 4);
+  if (materialName === headMaterial && g.index && sheetUV) {
+    const vMax = HEADS.tile[1] / HEADS.tile[0];
+    // the mouth's small islands start just above the box's lower edge: an island wholly in its last tenth is not the head
+    const island = islandsInside(g.index, sheetUV, [0, 0, 1, vMax]), low = islandsInside(g.index, sheetUV, [0, vMax - 0.1, 1, vMax]);
+    for (let i = 0; i < island.length; i++) out[i * 4 + 3] = island[i] && !low[i] ? LOOK_ISLAND : pos.getZ(i) > GOGGLES.above ? LOOK_GOGGLES : 0;
+  }
   if (materialName === VEST.material && g.index && sheetUV) {
     const vest = islandsInside(g.index, sheetUV, VEST.box);
     for (let i = 0; i < vest.length; i++) out[i * 4 + 2] = vest[i] * 255;

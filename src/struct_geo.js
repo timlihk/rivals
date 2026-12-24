@@ -2,14 +2,16 @@
 //   soup()            an empty triangle soup { pos, col, kind, idx }: positions, linear colours, a material kind
 //                     per vertex (KIND: the break shader draws brick courses, concrete with its stones, wood
 //                     fibres, a paint or plaster coat from it: src/struct_mat.js) and triangle indices
-//   rock / slab       one broken lump: a knocked-about 14-point solid / a box (a brick, a board, a slab)
+//   chipped / SHAPES  a box with corners and edges broken off; the fixed set of such shapes all lumps come from
+//   rock / slab / plate  one broken lump: an angular piece / a brick or board / a flat piece of wall
 //   lumpOf / chunkOf  the lying lump / the flying chunk a wall of a damage class breaks into (bricks, stones, boards)
 //   lining            the broken section round a hole: the coat on both faces, the core between them bulging
 //                     into the opening, the coat spalled off round the outline, bars and splinters
 // Shared vertices give smooth shading (the lining), a vertex per corner gives hard facets (lumps).
 import { STRUCT as S } from './config_struct.js';
+import { splitPoly, makeRnd } from './struct_math.js';
 
-export const KIND = { lump: 0, brick: 1, concrete: 2, wood: 3, steel: 4, coat: 5 };
+export const KIND = { lump: 0, brick: 1, concrete: 2, wood: 3, steel: 4, coat: 5, rubble: 6 };
 // what a wall of each damage class is made of: [core kind, coat kind (its faces) or -1]
 const MADE = { render: [KIND.brick, KIND.coat], brick: [KIND.brick, -1], concrete: [KIND.concrete, KIND.coat], tile: [KIND.concrete, KIND.coat], wood: [KIND.wood, -1] };
 export const madeOf = (cls) => MADE[cls] || MADE.concrete;
@@ -34,53 +36,91 @@ function place(p, h, at, yaw, tilt) {
 // the four corners (bit patterns) of the cube face on axis a, side s, in order round it
 const FACE = (a, s) => { const b = (a + 1) % 3, c = (a + 2) % 3, at = s << a; return [at, at | (1 << b), at | (1 << b) | (1 << c), at | (1 << c)]; };
 
-// A broken stone: a cube's corners pulled in unevenly, its face middles pushed out, shaded smooth (shared
-// vertices) so it reads as a worn lump, not as facets. half: [x, y, z] half sizes.
-export function rock(G, at, half, rnd, col, kind = KIND.lump, yaw = rnd() * 6.283, tilt = (rnd() - 0.5) * 0.9) {
-  const P = [];
-  for (let k = 0; k < 8; k++) { const j = () => 0.5 + rnd() * 0.5; P.push(vert(G, place([(k & 1 ? 1 : -1) * j(), (k & 2 ? 1 : -1) * j(), (k & 4 ? 1 : -1) * j()], half, at, yaw, tilt), shade(col, 0.75 + rnd() * 0.4), kind)); }
-  for (let a = 0; a < 3; a++) for (let s = 0; s < 2; s++) {
-    const m = [(rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6];
-    m[a] = (s ? 1 : -1) * (0.8 + rnd() * 0.45);
-    const mid = vert(G, place(m, half, at, yaw, tilt), shade(col, 0.8 + rnd() * 0.35), kind), f = FACE(a, s);
-    // wound outwards whichever way the face's corners run (s flips it)
-    for (let k = 0; k < 4; k++) { const p = P[f[k]], q = P[f[(k + 1) % 4]]; if (s) G.idx.push(mid, p, q); else G.idx.push(mid, q, p); }
+// A box with corners and edges broken off: the unit cube (corners at +-1) cut by `cuts` planes. flat (0..1)
+// keeps the planes upright, so a plate keeps both its faces; depth [lo, hi]: how far out a plane lies, as a
+// share of the cube's reach along it (lower: more is broken off). Convex polygons { pts, face }: face 0..5 a
+// part of the cube's own face (2a + s: 3 is +y), -1 a broken one.
+export function chipped(rnd, cuts, flat = 0, depth = [0.5, 0.82]) {
+  let polys = [];
+  for (let a = 0; a < 3; a++) for (let s = 0; s < 2; s++) polys.push({ pts: FACE(a, s).map((k) => [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1]), face: a * 2 + s });
+  for (let c = 0; c < cuts; c++) {
+    const n = [rnd() - 0.5, (rnd() - 0.5) * (1 - flat), rnd() - 0.5], l = Math.hypot(n[0], n[1], n[2]) || 1;
+    n[0] /= l; n[1] /= l; n[2] /= l;
+    const d = (Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2])) * (depth[0] + (depth[1] - depth[0]) * rnd());
+    const next = [], cap = [];
+    for (const p of polys) {
+      const ins = splitPoly(p.pts, n[0], n[1], n[2], d)[0];
+      if (!ins) continue;
+      next.push({ pts: ins, face: p.face });
+      for (const q of ins) if (Math.abs(n[0] * q[0] + n[1] * q[1] + n[2] * q[2] - d) < 1e-3 && !cap.some((o) => Math.hypot(o[0] - q[0], o[1] - q[1], o[2] - q[2]) < 1e-3)) cap.push(q);
+    }
+    if (cap.length >= 3) {
+      // the break itself: the points on the plane, in order round its normal
+      const m = [0, 1, 2].map((k) => cap.reduce((t, q) => t + q[k], 0) / cap.length), u = [cap[0][0] - m[0], cap[0][1] - m[1], cap[0][2] - m[2]];
+      const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+      const ang = (q) => Math.atan2((q[0] - m[0]) * v[0] + (q[1] - m[1]) * v[1] + (q[2] - m[2]) * v[2], (q[0] - m[0]) * u[0] + (q[1] - m[1]) * u[1] + (q[2] - m[2]) * u[2]);
+      next.push({ pts: cap.slice().sort((p, q) => ang(p) - ang(q)), face: -1 });
+    }
+    polys = next;
+  }
+  return polys;
+}
+// the broken shapes every lump and chunk is one of (turned, stretched and coloured each time): angular pieces,
+// flat plates with broken edges, bricks and boards with a corner gone
+const family = (n, seed, cuts, flat, depth) => Array.from({ length: n }, (_, i) => chipped(makeRnd(seed + i * 7919), cuts[0] + (i % (cuts[1] - cuts[0] + 1)), flat, depth));
+export const SHAPES = { shard: family(8, 0x51a2, [5, 8], 0, [0.46, 0.8]), plate: family(6, 0x77b1, [4, 6], 0.86, [0.5, 0.86]), brick: family(4, 0x1c3d, [0, 2], 0, [0.82, 0.95]) };
+const pick = (list, rnd) => list[Math.floor(rnd() * list.length) % list.length];
+// one of those shapes with half sizes `half` at `at`: hard facets, its broken faces darker; top / topKind: the
+// colour and kind of its +y face when that is a face of the wall (paint, plaster, mortar)
+export function solid(G, shape, at, half, rnd, col, kind = KIND.lump, yaw = 0, tilt = 0, top = null, topKind = kind) {
+  for (const p of shape) {
+    const own = p.face === 3 && top, c = own ? top : shade(col, p.face < 0 ? 0.68 + rnd() * 0.22 : 0.88 + rnd() * 0.22);
+    const P = p.pts.map((q) => place(q, half, at, yaw, tilt));
+    for (let k = 1; k + 1 < P.length; k++) facet(G, P[0], P[k], P[k + 1], at, c, own ? topKind : kind);
   }
 }
-// A box with hard edges (a brick, a board, a slab). top: the colour of its +y face when it differs (mortar, paint).
+// A broken stone: an angular piece. half: [x, y, z] half sizes.
+export function rock(G, at, half, rnd, col, kind = KIND.lump, yaw = rnd() * 6.283, tilt = (rnd() - 0.5) * 0.9) {
+  solid(G, pick(SHAPES.shard, rnd), at, half, rnd, col, kind, yaw, tilt);
+}
+// A brick, a board: a box, sometimes with a corner gone. top: the colour of its +y face when it differs (mortar, paint).
 export function slab(G, at, half, rnd, col, kind = KIND.lump, yaw = rnd() * 6.283, tilt = (rnd() - 0.5) * 0.5, top = null) {
-  const P = [];
-  for (let k = 0; k < 8; k++) P.push(place([k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1], half, at, yaw, tilt));
-  for (let a = 0; a < 3; a++) for (let s = 0; s < 2; s++) {
-    const f = FACE(a, s), c = top && a === 1 && s ? top : shade(col, 0.8 + rnd() * 0.3);
-    facet(G, P[f[0]], P[f[1]], P[f[2]], at, c, kind); facet(G, P[f[0]], P[f[2]], P[f[3]], at, c, kind);
-  }
+  solid(G, pick(SHAPES.brick, rnd), at, half, rnd, col, kind, yaw, tilt, top);
+}
+// A flat piece of a wall or of its coat, its edges broken. top: the colour of the wall's own face on it.
+export function plate(G, at, half, rnd, col, kind = KIND.lump, yaw = rnd() * 6.283, tilt = (rnd() - 0.5) * 0.5, top = null, topKind = kind) {
+  solid(G, pick(SHAPES.plate, rnd), at, half, rnd, col, kind, yaw, tilt, top, topKind);
 }
 
 const BRICK = [0.1075, 0.0325, 0.051]; // half a brick's size: bricks do not scale
-const MORTAR = [0.4, 0.38, 0.34];
+const MORTAR = [0.3, 0.29, 0.26];
 // The lump a wall of class cls leaves, about `size` across, lying on the ground point `base` (sunk into it by
 // the share `sink` of its height). colour(dark, of): the class's broken colour.
 export function lumpOf(G, cls, base, size, rnd, colour, sink = 0.12) {
   const tilt = (rnd() - 0.5) * 0.3, r = rnd(), on = (h) => [base[0], base[1] + h * (1 - 2 * sink), base[2]];
+  const [core, coat] = madeOf(cls);
   if (cls === 'wood') {
     const h = [size * (0.9 + rnd() * 1.6), 0.009 + rnd() * 0.012, 0.02 + rnd() * 0.05];
-    slab(G, on(h[1]), h, rnd, colour(0.7 + rnd() * 0.5), KIND.lump, rnd() * 6.283, tilt);
+    slab(G, on(h[1]), h, rnd, colour(0.7 + rnd() * 0.5), KIND.wood, rnd() * 6.283, tilt);
   } else if ((cls === 'brick' && r < 0.8) || (cls === 'render' && r < 0.55)) {
     const whole = rnd() < 0.55, h = [BRICK[0] * (whole ? 1 : 0.35 + rnd() * 0.4), BRICK[1], BRICK[2]];
     slab(G, on(h[1]), h, rnd, colour(0.75 + rnd() * 0.45, 'brick'), KIND.lump, rnd() * 6.283, tilt, rnd() < 0.5 ? shade(MORTAR, 0.8 + rnd() * 0.3) : null);
+  } else if (r > 0.72) {
+    // a flat piece of the wall, its own face (paint, plaster, tile) up on half of them
+    const h = [size * (0.7 + rnd() * 0.6), size * (0.1 + rnd() * 0.1), size * (0.5 + rnd() * 0.5)];
+    plate(G, on(h[1]), h, rnd, colour(0.72 + rnd() * 0.4), KIND.lump, rnd() * 6.283, tilt, coat >= 0 && rnd() < 0.6 ? colour(0.85 + rnd() * 0.3, 'coat') : null, KIND.coat);
   } else {
-    // a stone, or (one in four) a flat piece of the wall's coat or of a slab
-    const h = r > 0.75 ? [size * (0.6 + rnd() * 0.5), size * (0.1 + rnd() * 0.1), size * (0.45 + rnd() * 0.5)] : [size * (0.5 + rnd() * 0.5), size * (0.28 + rnd() * 0.3), size * (0.4 + rnd() * 0.5)];
-    rock(G, on(h[1] * 0.8), h, rnd, colour(0.72 + rnd() * 0.45, cls === 'render' && r > 0.75 ? 'coat' : null), KIND.lump, rnd() * 6.283, tilt);
+    const h = [size * (0.5 + rnd() * 0.5), size * (0.3 + rnd() * 0.3), size * (0.4 + rnd() * 0.5)];
+    rock(G, on(h[1] * 0.8), h, rnd, colour(0.72 + rnd() * 0.45), core === KIND.concrete ? KIND.concrete : KIND.lump, rnd() * 6.283, tilt);
   }
 }
-// what a wall of class cls throws: [kind (0 stone, 1 slab), half sizes, colour key] for a chunk about `size` across
+// what a wall of class cls throws: [kind (0 an angular piece, 1 a brick or board, 2 a flat plate), half sizes,
+// colour key] for a chunk about `size` across
 export function chunkOf(cls, size, rnd) {
   const r = rnd();
   if (cls === 'wood') return [1, [size * (1 + rnd() * 1.8), 0.01 + rnd() * 0.012, 0.025 + rnd() * 0.05], null];
   if ((cls === 'brick' && r < 0.75) || (cls === 'render' && r < 0.5)) return [1, [BRICK[0] * (rnd() < 0.5 ? 1 : 0.35 + rnd() * 0.4), BRICK[1], BRICK[2]], 'brick'];
-  if (r > 0.8) return [1, [size * (0.7 + rnd() * 0.6), size * (0.08 + rnd() * 0.08), size * (0.5 + rnd() * 0.5)], cls === 'render' || cls === 'concrete' || cls === 'tile' ? 'coat' : null];
+  if (r > 0.74) return [2, [size * (0.8 + rnd() * 0.8), size * (0.09 + rnd() * 0.1), size * (0.55 + rnd() * 0.6)], cls === 'render' || cls === 'concrete' || cls === 'tile' ? 'coat' : null];
   return [0, [size * (0.5 + rnd() * 0.5), size * (0.3 + rnd() * 0.3), size * (0.4 + rnd() * 0.5)], null];
 }
 
@@ -154,7 +194,7 @@ export function lining(G, ring, o) {
   }
 }
 // a four-sided rod from a to b
-function rod(G, a, b, r, col) {
+export function rod(G, a, b, r, col) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, up = Math.abs(d[1]) > 0.9 * l ? [1, 0, 0] : [0, 1, 0];
   const s = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]], sl = Math.hypot(...s) || 1;
   const t = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]], tl = Math.hypot(...t) || 1;

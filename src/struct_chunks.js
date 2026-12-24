@@ -1,22 +1,24 @@
 // Chunks of a broken wall: thrown out of a breach or shed by a collapsing block, they fall with their weight,
 // strike the ground, bounce once or twice, come to rest lying flat and stay there for the round as the rubble
-// of that break (the oldest go first when a pool is full). Two instanced draws: stones (a knocked-about solid)
-// and slabs (a box: bricks, boards, pieces of a wall's coat). Drawn only: nothing collides with them, and they
+// of that break (the oldest go first when a pool is full). Three instanced draws: angular pieces, bricks and
+// boards (a box with a corner gone), flat plates with broken edges (pieces of a wall and of its coat), all from
+// the shapes of src/struct_geo.js. Drawn only: nothing collides with them, and they
 // are small enough to be walked over. Seeded by the break, so every client throws the same pieces.
 import * as THREE from 'three';
 import { STRUCT as S } from './config_struct.js';
 import { chunkMaterial } from './struct_mat.js';
-import { soup, rock, slab } from './struct_geo.js';
+import { soup, solid, SHAPES } from './struct_geo.js';
 import { makeRnd } from './struct_math.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _dq = new THREE.Quaternion(), _s = new THREE.Vector3(), _ax = new THREE.Vector3(), _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), UP = new THREE.Vector3(0, 1, 0), TILT = new THREE.Vector3(1, 0, 0);
 const FLY = 1, REST = 2, HIT = { t: 0 };
-export const ROCK = 0, SLAB = 1;
+export const ROCK = 0, SLAB = 1, PLATE = 2;
+const FORM = [SHAPES.shard[3], SHAPES.brick[2], SHAPES.plate[1]], NAME = ['struct stones', 'struct slabs', 'struct plates'];
 
 function shape(kind) {
   const G = soup(), rnd = makeRnd(0x5eed + kind);
-  if (kind === ROCK) rock(G, [0, 0, 0], [1, 1, 1], rnd, [1, 1, 1], 0, 0, 0); else slab(G, [0, 0, 0], [1, 1, 1], rnd, [1, 1, 1], 0, 0, 0);
+  solid(G, FORM[kind], [0, 0, 0], [1, 1, 1], rnd, [1, 1, 1]);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.pos), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(G.col), 3));
@@ -29,7 +31,7 @@ class Pool {
   constructor(kind, mat, cap, shadow) {
     this.cap = cap; this.limit = cap; this.next = 0; this.flying = 0; // limit: slots in use at this graphics tier
     const mesh = this.mesh = new THREE.InstancedMesh(shape(kind), mat, cap);
-    mesh.name = kind === ROCK ? 'struct stones' : 'struct slabs';
+    mesh.name = NAME[kind];
     mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.receiveShadow = true;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     Object.assign(mesh.userData, { structOwn: true, noPropCull: true, noAO: true, _sliced: true });
@@ -57,12 +59,12 @@ export class StructChunks {
     this.game = game;
     this.mat = chunkMaterial();
     const cap = Math.max(1, tier(S.chunkPool)), shadow = tier(S.chunkShadow) > 0;
-    this.pools = [new Pool(ROCK, this.mat, cap, shadow), new Pool(SLAB, this.mat, cap, shadow)];
+    this.pools = [ROCK, SLAB, PLATE].map((kind) => new Pool(kind, this.mat, cap, shadow));
     for (const p of this.pools) parent.add(p.mesh);
     this.frame = 0;
     this.stats = { thrown: 0 };
   }
-  get flying() { return this.pools[0].flying + this.pools[1].flying; }
+  get flying() { return this.pools.reduce((n, p) => n + p.flying, 0); }
   get resting() { return this.pools.reduce((n, p) => n + p.state.reduce((k, s) => k + (s === REST ? 1 : 0), 0), 0); }
   reset() { for (const p of this.pools) p.clear(); }
   // the ground in `box` ({minX..maxZ}) changed (a ruin sank lower): what lay there falls again
@@ -78,7 +80,7 @@ export class StructChunks {
     for (const p of this.pools) { if (on) { p.mesh.visible = true; } else if (!p.state.some((s) => s)) p.mesh.visible = false; }
   }
 
-  // one chunk: kind ROCK | SLAB, from pos with velocity vel ({x, y, z}), half sizes [x, y, z] (y the thin one),
+  // one chunk: kind ROCK | SLAB | PLATE, from pos with velocity vel ({x, y, z}), half sizes [x, y, z] (y the thin one),
   // colour [r, g, b], floor (the ground under it now), delay s before it lets go, rnd for its spin
   throw(kind, pos, vel, half, col, floor, delay, rnd) {
     const P = this.pools[kind], i = P.take();

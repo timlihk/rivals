@@ -83,6 +83,9 @@ export const RULES = {
   roundEnd: 2,           // s from the kill to the next spawn (slow motion easing out, the result on screen)
   nextCountdown: 1,      // s held at the spawn before every later round: with roundEnd, 3 s from kill to play
   grenades: 2,
+  // duel, standard rules: a side `from` rounds or more behind takes this share of damage, one step per further
+  // round (src/duel_underdog.js). taken: [] switches the underdog shield off
+  underdog: { from: 2, taken: [0.8, 0.65, 0.55] },
 };
 
 // Loudness of sound events for AI hearing, ~audible radius in m (game.noise). A weapon's own `noise`

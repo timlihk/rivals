@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { loadMaps } from './helpers/map_harness.mjs';
 import { Structures } from '../src/struct.js';
 import { NavPatcher } from '../src/destruct_nav.js';
-import { findWalls, findBlocks } from '../src/struct_plan.js';
+import { findWalls, findBlocks, blockLayout } from '../src/struct_plan.js';
 import { STRUCT as S } from '../src/config_struct.js';
 import { buildFootprint } from '../src/hud_minimap_draw.js';
 
@@ -30,7 +30,7 @@ test('every map: the candidates are the same on every build, masonry only, withi
     assert.deepEqual(ba.map((x) => x.id), bb.map((x) => x.id), key + ' blocks');
     assert.ok(ba.length <= S.block.maxPerMap, key);
     for (const x of wa) { assert.ok(S.wall.classes.includes(x.cls), `${key}: wall class ${x.cls}`); assert.ok(x.t <= S.wall.thin[1] + 1e-9 && x.L >= S.wall.minLen - 1e-9); }
-    for (const x of ba) assert.ok(S.block.classes.includes(x.cls), `${key}: block class ${x.cls}`);
+    for (const x of ba) assert.ok((x.hollow ? S.block.hollow.classes : S.block.classes).includes(x.cls), `${key}: block class ${x.cls}`);
   }
 });
 
@@ -65,7 +65,10 @@ for (const key of ['town', 'school', 'peak']) {
       st.burst(at, { weapon: 'bazooka' }); st.flush();
       assert.equal(b.stage, 2);
       assert.ok(ph.los(c.minX - 1, c.minY + 1.6, (c.minZ + c.maxZ) / 2, c.maxX + 1, c.minY + 1.6, (c.minZ + c.maxZ) / 2), 'sight over the heap');
-      assert.ok(ph.boxFree((c.minX + c.maxX) / 2, c.minY + S.block.fill[1] + 0.02, (c.minZ + c.maxZ) / 2, 0.3, 1.8), 'a body stands on the heap');
+      // (a large block's heap has a core one step higher: src/struct_plan.js blockLayout)
+      const lay = blockLayout(b, 2), top = S.block.fill[1] + (lay.core ? lay.core.rise : 0);
+      assert.ok(top - S.block.fill[1] <= 0.42, 'the core is one step up');
+      assert.ok(ph.boxFree((c.minX + c.maxX) / 2, c.minY + top + 0.02, (c.minZ + c.maxZ) / 2, 0.3, 1.8), 'a body stands on the heap');
     }
     // what src/destruct.js reset does for the colliders and the nav grid, then the module's own reset
     ph.solids.length = 0; for (const s of dx.solids) ph.solids.push(s);

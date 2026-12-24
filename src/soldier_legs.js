@@ -14,7 +14,7 @@ import { LEGS, SOLDIER, TRAVERSE } from './soldier_config.js';
 import { axisQuat, crouchStance, EU, footTargetScratch, FT, plantStepScratch, PL, wrapAngle, quatSlerp, SLERP_T } from './soldier_math.js';
 import { rotateWorld, setWorldQ, worldP, worldQ } from './soldier_rig.js';
 import { emitSoldier } from './soldier_events.js';
-import { catchLift, standWeight } from './soldier_weight.js';
+import { catchLift, settleStep, standWeight } from './soldier_weight.js';
 
 const SIDES = ['l', 'r'];
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -112,6 +112,12 @@ export class Legs {
       let contact = I.ground && air < L.landAir && f.lift < L.contact;
       if (I.stair) contact = stairFoot(I.stair, root.position, _t, si, I.vx, I.vz, this.restY*k, contact);
       const was = f.lock;
+      // stopped: the boots step into the stance one after the other instead of staying where the run left them
+      // (not while the shoulders are still turning: the turn has its own steps)
+      if (was && contact && dt > 0 && !I.pivot && settleStep(stand, Math.hypot(f.L.x - _t.x, f.L.z - _t.z) / k, this.f[lead ? 'r' : 'l'].lock)) {
+        f.lock = false;
+        f.off.set(f.L.x - _t.x, 0, f.L.z - _t.z);
+      }
       PL[0] = L.maxStretch * k; PL[1] = dt; PL[2] = L.release;
       plantStepScratch(f, _t, contact);
       // a foot catching up with the body (moving off, a planted foot left behind) steps over, it does not skate

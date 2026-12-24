@@ -10,6 +10,7 @@ export const MATCH_TEXT = {
     'duel.subWithHead': 'Eliminated with {w} · headshot', 'duel.subBlast': 'Caught in the blast',
     'duel.subFlamer': 'Burned by the flamethrower', 'duel.subTesla': 'Fried by the lightning',
     'duel.subByPlayer': 'Eliminated by the other player', 'duel.subBySoldier': 'Eliminated by the soldier',
+    'duel.shieldYou': 'Underdog shield · you take {n}% less damage', 'duel.shieldFoe': 'Your opponent has the underdog shield · {n}% less damage',
     'hud.fight': 'FIGHT', 'hud.player': 'PLAYER {n}', 'hud.playerOnly': 'PLAYER',
     'say.matchPoint': 'Match point', 'say.round': 'Round {n}', 'say.roundWon': 'Round won', 'say.roundLost': 'Round lost',
     'say.victory': 'Victory', 'say.defeat': 'Defeat', 'say.draw': 'Draw', 'say.fight': 'Fight',
@@ -27,7 +28,7 @@ export const MATCH_TEXT = {
     'col.time': 'TIME', 'col.ms': 'MS', 'col.bot': 'BOT', 'col.none': 'No players', 'feed.fall': 'FALL', 'feed.gun': 'GUN',
     'rs.in': 'Respawn in', 'rs.ready': 'Get ready', 'rs.choosing': 'Choosing weapon', 'rs.deploy': 'Deploy',
     'rs.autoIn': 'Auto-deploy in {n}s', 'rs.deployingIn': 'Deploying in', 'rs.deployingN': 'Deploying in {n}', 'rs.deploying': 'Deploying…',
-    'rs.changeNext': 'Change weapon for your next life',
+    'rs.changeNext': 'Change weapon for your next life', 'rs.whileDown': 'While you wait', 'rs.nextRound': 'Next round',
     'rs.nextWeapon': 'Next weapon ', 'rs.change': 'Change weapon', 'rs.close': 'Close',
    
     'rs.fell': 'You fell', 'rs.killedBy': 'Killed by ', 'rs.watching': 'Watching ', 'rs.tapSwitch': ' · tap to switch',
@@ -65,6 +66,7 @@ export const MATCH_TEXT = {
     'duel.subWithHead': '用 {w} 击倒 · 爆头', 'duel.subBlast': '被炸到了',
     'duel.subFlamer': '被火焰喷射器烧倒', 'duel.subTesla': '被闪电击倒',
     'duel.subByPlayer': '被对方玩家击倒', 'duel.subBySoldier': '被士兵击倒',
+    'duel.shieldYou': '落后护盾 · 你受到的伤害减少 {n}%', 'duel.shieldFoe': '对手有落后护盾 · 受到的伤害减少 {n}%',
     'hud.fight': '开战', 'hud.player': '玩家 {n}', 'hud.playerOnly': '玩家',
     'say.matchPoint': '赛点', 'say.round': '第 {n} 回合', 'say.roundWon': '回合胜利', 'say.roundLost': '回合失败',
     'say.victory': '胜利', 'say.defeat': '失败', 'say.draw': '平局', 'say.fight': '开战',
@@ -82,7 +84,7 @@ export const MATCH_TEXT = {
     'col.time': '时间', 'col.ms': '延迟', 'col.bot': '机器人', 'col.none': '没有玩家', 'feed.fall': '摔落', 'feed.gun': '枪械',
     'rs.in': '重生倒计时', 'rs.ready': '准备', 'rs.choosing': '正在选武器', 'rs.deploy': '出发',
     'rs.autoIn': '{n} 秒后自动出发', 'rs.deployingIn': '即将出发', 'rs.deployingN': '{n} 秒后出发', 'rs.deploying': '正在出发…',
-    'rs.changeNext': '为下一条命更换武器',
+    'rs.changeNext': '为下一条命更换武器', 'rs.whileDown': '等待救援时', 'rs.nextRound': '下一回合',
     'rs.nextWeapon': '下一把武器 ', 'rs.change': '更换武器', 'rs.close': '关闭',
    
     'rs.fell': '你摔死了', 'rs.killedBy': '击杀者：', 'rs.watching': '正在观看 ', 'rs.tapSwitch': ' · 点按切换',
