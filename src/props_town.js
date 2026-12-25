@@ -68,7 +68,7 @@ export function house(b, M, x, z, w, d, o) {
   for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) quoins(b, M, x + sx * (w / 2 + 0.01), z + sz * (d / 2 + 0.01), -sx, -sz, top);
   drainpipe(b, M, x1 + 0.08, z0 + 0.5, top); drainpipe(b, M, x0 - 0.08, z1 - 0.5, top);
   chimney(b, M, o.chimney || o.mat, x + m * (w / 2 - 1.2), z - m * (d / 2 - 1.0), top - par);
-  houseGeo(b, M, { x0, x1, z0, z1, y: top - par, par, m, stairSide });
+  houseGeo(b, M, { x0, x1, z0, z1, y: top - par, par, m, stairSide, mat: o.mat });
 }
 
 // window opening nearest to along-wall position c (balconies sit in front of a real window)

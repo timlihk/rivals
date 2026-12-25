@@ -4,20 +4,27 @@
 // medium and low tiers only the house masts, the pitched-roof kit of the play-area blocks, the kerb gutters and
 // thinner corner leaf drifts (src/town_history.js detailOf).
 import { detailOf } from './town_history.js';
-import { houseRoof, ridgeKit } from './town_geo_roofs.js';
+import { ridgeKit } from './town_geo_roofs.js';
 import { stairWallServices, acUnit } from './town_geo_facade.js';
 import { wallFootDetail } from './town_geo_ground.js';
 import { streetPatches } from './town_geo_street.js';
 import { wallPiers } from './town_geo_walls.js';
-import { GEO_FACADE } from './config_town_geo.js';
+import { roof as tiledRoof } from './town_shapes.js';
+import { GEO_FACADE, GEO_HOUSE_ROOF } from './config_town_geo.js';
 
 export const geoRich = () => detailOf(globalThis.__game?.qualityLevel) > 0.9;
 
 // A playable house (src/props_town.js house): footprint x0..x1, z0..z1, roof surface y, parapet par, mirror m, the
 // stair side ('-x' | '+x', its wall has no ground-floor openings).
 export function houseGeo(b, M, h) {
-  const rich = geoRich();
-  houseRoof(b, M, (h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2, h.x1 - h.x0, h.z1 - h.z0, h.y, h.par, h.m, rich);
+  const rich = geoRich(), R = GEO_HOUSE_ROOF, x = (h.x0 + h.x1) / 2, z = (h.z0 + h.z1) / 2, w = h.x1 - h.x0, d = h.z1 - h.z0;
+  // A clay-tile roof over the parapet (round 4): a hill town's houses end in tiles and eaves, and the eight flat
+  // tops with a cornice were what gave these away from the street. Drawn only, like the closed blocks' roofs (the
+  // slab and parapet under it keep their colliders; nobody reaches them); the flat-roof kit (tank, hatch, felt) is
+  // under it now, so the house gets the pitched roofs' mast or dish.
+  const eaves = h.y + h.par + R.lift, rise = Math.min(R.riseMax, d * R.pitch);
+  tiledRoof(b, M, x, z, w + R.lip * 2, d + R.lip * 2, eaves, rise, true, h.mat || M.plaster);
+  ridgeKit(b, M, x, z, w, d, eaves, eaves + rise, false);
   if (!rich) return;
   // the downpipes stand at (x1, z0) and (x0, z1): on the -x wall at the z1 end, on the +x wall at the z0 end
   if (h.stairSide === '-x') stairWallServices(b, M, '-x', h.x0, h.z0, h.z1, 1);

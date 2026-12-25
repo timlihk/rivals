@@ -16,7 +16,7 @@ const shapes = {
   // modelled vehicles (src/vehicle_models.js): a block in the body colour until the pack brings the model; their
   // glass is in the world from the start (src/vehicle_model_panes.js)
   f4_taxi: ['box', 0x6b1512], f4_minibus: ['box', 0xcfc6a4], f4_bus: ['box', 0x1c5a4b], f4_coach: ['box', 0xcfcfcb],
-  f4_hatch: ['box', 0x7a1d18], f4_hatch_b: ['box', 0xbab296], f4_hatch_c: ['box', 0x3e5c78],
+  f4_hatch: ['box', 0x8a7a66],
 };
 const materials = new Map();
 // The scene pass's small things (src/scene_props.js) stand in nobody's way and have no stand-in: a late pack adds them.

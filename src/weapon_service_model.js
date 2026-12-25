@@ -150,9 +150,15 @@ export function serviceView(asset, sibling, M) {
     const line = new THREE.Vector3().fromArray(g.front).sub(rear);
     w.sightTip = new THREE.Vector3().fromArray(g.front);
     if (g.bead) {
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(g.bead.r, 14, 10), beadMaterial());
+      // light-gathering front sight: a lit red fibre end in a blackened steel hood on a short ramp. The lit end
+      // reads against a dark target, the dark hood against a bright one.
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(g.bead.r, 16, 12), beadMaterial());
       bead.position.fromArray(g.bead.at);
-      w.group.add(bead);
+      const hood = new THREE.Mesh(new THREE.TorusGeometry(g.bead.r * 1.32, g.bead.r * 0.24, 8, 24), hoodMaterial());
+      hood.position.fromArray(g.bead.at);
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(g.bead.r * 1.5, g.bead.r * 1.1, g.bead.r * 6), hood.material);
+      ramp.position.set(g.bead.at[0], g.bead.at[1] - g.bead.r * 1.25, g.bead.at[2] + g.bead.r * 2.4);
+      w.group.add(bead, hood, ramp);
     }
     w.sightY = g.eye ?? w.sightY;
     w.group.rotation.z = g.roll;
@@ -171,11 +177,15 @@ export function serviceView(asset, sibling, M) {
   return w;
 }
 
-// Polished brass that keeps a little light of its own, so the bead reads against a dark barrel and a dark target.
-let bead;
+// The lit end of the fibre: drawn at its own brightness whatever the light, like a real light-gathering rod.
+let bead, hood;
 function beadMaterial() {
-  bead ||= new THREE.MeshStandardMaterial({ name: 'bead', color: 0xe8c56c, metalness: 0.3, roughness: 0.3, emissive: 0x6e5216 });
+  bead ||= new THREE.MeshBasicMaterial({ name: 'bead', color: new THREE.Color(1.9, 0.16, 0.05), toneMapped: false, fog: false });
   return bead;
+}
+function hoodMaterial() {
+  hood ||= new THREE.MeshStandardMaterial({ name: 'beadHood', color: 0x101112, metalness: 0.6, roughness: 0.55 });
+  return hood;
 }
 
 // Moves a part's origin to pivot (gun space) without moving what it shows. The node keeps its own place (a

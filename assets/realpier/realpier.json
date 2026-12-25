@@ -18,15 +18,6 @@
    "page": "https://polyhaven.com/a/rusty_metal_04",
    "checked": "2026-12-23"
   },
-  "metal_plate_02": {
-   "name": "Metal Plate 02",
-   "authors": [
-    "Rob Tuytel"
-   ],
-   "licence": "CC0 1.0",
-   "page": "https://polyhaven.com/a/metal_plate_02",
-   "checked": "2026-12-23"
-  },
   "asphalt_02": {
    "name": "Asphalt 02",
    "authors": [
@@ -53,6 +44,15 @@
    "licence": "CC0 1.0",
    "page": "https://polyhaven.com/a/dirty_concrete",
    "checked": "2026-12-23"
+  },
+  "green_metal_rust": {
+   "name": "Green Metal Rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/green_metal_rust",
+   "checked": "2026-12-25"
   }
  },
  "surfaces": {
@@ -131,12 +131,12 @@
    ]
   },
   "prhull": {
-   "id": "metal_plate_02",
-   "metres": 2,
+   "id": "green_metal_rust",
+   "metres": 1,
    "meanCol": [
-    0.0809,
-    0.0676,
-    0.0559
+    0.0509,
+    0.0575,
+    0.0459
    ],
    "tiers": [
     {
@@ -147,9 +147,9 @@
       "orh": 512
      },
      "bytes": {
-      "col": 766818,
-      "nor": 103828,
-      "orh": 278430
+      "col": 535447,
+      "nor": 89746,
+      "orh": 300577
      }
     },
     {
@@ -160,9 +160,9 @@
       "orh": 256
      },
      "bytes": {
-      "col": 216332,
-      "nor": 31481,
-      "orh": 74520
+      "col": 159940,
+      "nor": 28680,
+      "orh": 71436
      }
     }
    ]

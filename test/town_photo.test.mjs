@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test("Old Town's scanned models ship as a pack and never inside the single-file page", () => {
-  assert.deepEqual([...PACK_ONLY_PROPS], ['town', 'scenekit', 'scenestreet', 'sceneworks', 'f4trees', 'f4near', 'f4peak', 'f4bus', 'f4school', 'f4town', 'f4park']);
+  assert.deepEqual([...PACK_ONLY_PROPS], ['town', 'scenekit', 'scenestreet', 'sceneworks', 'f4trees', 'f4near', 'f4peak', 'f4taxi', 'f4bus', 'f4school', 'f4town', 'f4park', 'village', 'f7peak']);
   assert.equal(MAP_PROPS.town, 'town f4town');
   const files = PROP_GROUPS.town.map((k) => `props/${k}.glb`);
   assert.equal(files.length, 15);

@@ -99,3 +99,60 @@ test('peak geo: fallen branches lie outside the play area and out of the tram go
   assert.ok(rods.length >= 3 && rods.length <= 4);
   for (const r of rods) assert.ok(r[1] >= 1 && r[4] >= 1, 'on the ground');
 });
+
+test('GEO-peak (round 7): slope registration plates sit flat on long wall runs at eye height', async () => {
+  const { slopePlates } = await import('../src/peak_geo_walls.js');
+  const { PEAK_SIGNS } = await import('../src/peak_config.js');
+  assert.ok(PEAK_SIGNS.some(([key]) => key === 'slope') && PEAK_SIGNS.length <= 32, 'the plate has a cell in the 32-cell sign atlas');
+  const plates = slopePlates();
+  assert.ok(plates.length >= 4 && plates.length <= 12, `plate count ${plates.length}`);
+  for (const [x, y, z, n] of plates) {
+    const face = RETAIN_FACES.find((f) => Math.abs(f.z - z) < 0.05 && f.n === n);
+    assert.ok(face, 'a plate belongs to a wall face');
+    assert.ok(Math.abs(z - face.z) <= 0.03, 'and stands no more than 3 cm proud of it');
+    assert.ok(y - face.y0 > 1.2 && y - face.y0 < 1.9 && y + G.plateW / 4 < face.y1, 'at eye height, under the cope');
+    assert.ok(face.runs.some(([x0, x1]) => x - G.plateW / 2 > x0 && x + G.plateW / 2 < x1 && x1 - x0 >= G.plateMinRun), 'inside a long run');
+  }
+});
+
+test('GEO-peak (round 7): scanned boulders lie outside the play area and add no collider', async () => {
+  const { boulderSpots, bouldersLoaded, toeBoulder } = await import('../src/peak_boulders.js');
+  const all = boulderSpots(false), lite = boulderSpots(true);
+  assert.ok(all.length >= 12 && all.length <= 40, `boulder count ${all.length}`);
+  assert.ok(lite.length < all.length && lite.length >= all.length / 2 - 1, 'the lite tiers place about half');
+  for (const [x, z, s] of all) {
+    assert.ok(x < -105 || x > 105 || z < -61.5, `boulder in play at ${x}, ${z}`);
+    assert.ok(!(Math.abs(x) < 18 && z > -75), 'none in front of the lookout deck');
+    assert.ok(s >= G.boulderSize[0] && s <= G.boulderSize[0] + G.boulderSize[1]);
+  }
+  // without the pack nothing is placed and the caller keeps its own block
+  assert.equal(bouldersLoaded(() => false), false);
+  assert.equal(toeBoulder({ add() { throw new Error('placed'); } }, 0, 0, 0, 0.3, 1), false);
+});
+
+test('peak crown (round 7): the crescent under the top deck stays above heads below and under the rail above', async () => {
+  const { CROWN: C, crownGeometry, crownUnderY, crownTopY } = await import('../src/peak_crown.js');
+  const { PEAK_LEVELS: L } = await import('../src/peak_config.js');
+  const g = crownGeometry(), p = g.attributes.position.array;
+  assert.ok(g.index.count / 3 < 400, 'a light shell');
+  assert.deepEqual(Object.keys(g.attributes).sort(), ['normal', 'position', 'uv'], 'merges with the builder\'s boxes');
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < p.length; i += 3) { assert.ok(Number.isFinite(p[i] + p[i + 1] + p[i + 2])); lo = Math.min(lo, p[i + 1]); hi = Math.max(hi, p[i + 1]); }
+  assert.ok(lo >= L.roofY + 2.1, `belly ${lo} clears a standing player on the roof deck`);
+  assert.ok(hi <= L.topDeckY + 0.9, `tips ${hi} stay below the top of the deck's balustrade`);
+  assert.ok(crownUnderY(C.x0) > crownUnderY((C.x0 + C.x1) / 2) + 1.5, 'the ends turn up');
+  for (const x of [-46, -37, -28]) assert.ok(crownTopY(x) <= L.topDeckY, 'inside the deck it never rises through the floor');
+});
+
+test('GEO-peak (round 7): the catch fence stands on the toe wall behind the boundary and collides with nothing', async () => {
+  const { catchFence, catchPosts } = await import('../src/peak_catch_fence.js');
+  const { toeBays, TOE } = await import('../src/peak_geo_ground.js');
+  const posts = catchPosts(0, 11.75);
+  assert.equal(posts[0], 0); assert.equal(posts.at(-1), 11.75);
+  for (let i = 1; i < posts.length; i++) assert.ok(Math.abs(posts[i] - posts[i - 1] - G.catchPost) < 0.4, 'even post spacing');
+  const steel = { userData: {}, clone() { return { userData: {} }; } }, boxes = [], P = { galv: steel, catchMesh: {} };
+  const b = { box: (m, x, y, z, w, h, d, o) => boxes.push({ z, d, y, h, o }), add() {}, collider() { throw new Error('collider'); } };
+  catchFence(b, P, toeBays(), TOE.z + TOE.t / 2, true);
+  assert.ok(boxes.length > toeBays().length * 3);
+  for (const k of boxes) { assert.equal(k.o.collide, false); assert.ok(k.z - k.d / 2 > 74.2, 'behind the boundary'); assert.ok(k.y - k.h / 2 >= 1.6, 'on the cope'); }
+});

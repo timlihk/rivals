@@ -118,7 +118,7 @@ export function buildDiscLauncher(M) {
     grip: { r: 'pistol', l: 'fore' },
     // left hand round the left guide rail, fingers over its top
     hands: { r: [0, -0.062, 0.098, 0.17, -0.34, 0.42, 0, -0.95, 0.3, 1, 0, 0.3], l: [-0.114, DISC_Y, -0.31, -0.36, -0.34, -0.04, 0, 0, 1, -1, -0.5, 0] },
-    hip: [0.12, -0.13, -0.3], hipRot: [0, 0.03, 0], adsZ: -0.24, kick: 0.025,
+    hip: [0.12, -0.142, -0.23], hipRot: [0, 0.06, 0], adsZ: -0.24, kick: 0.025,
     reloadPose: [-0.05, 0.04, -0.05, 0.3, 0.3], flashCol: [3.0, 1.0, 2.6],
   };
 }

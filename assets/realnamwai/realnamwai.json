@@ -1,0 +1,144 @@
+{
+ "sources": {
+  "worn_mossy_plasterwall": {
+   "name": "Worn Mossy Plasterwall",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/worn_mossy_plasterwall",
+   "checked": "2026-12-25"
+  },
+  "leafy_grass": {
+   "name": "Leafy Grass",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/leafy_grass",
+   "checked": "2026-12-25"
+  },
+  "dirty_concrete": {
+   "name": "Dirty Concrete",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/dirty_concrete",
+   "checked": "2026-12-25"
+  }
+ },
+ "surfaces": {
+  "nwrender": {
+   "id": "worn_mossy_plasterwall",
+   "metres": 1.8,
+   "meanCol": [
+    0.2346,
+    0.2206,
+    0.1935
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 925315,
+      "nor": 397214,
+      "orh": 288441
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 263131,
+      "nor": 121236,
+      "orh": 75894
+     }
+    }
+   ]
+  },
+  "nwgrass": {
+   "id": "leafy_grass",
+   "metres": 2,
+   "meanCol": [
+    0.3097,
+    0.2342,
+    0.116
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 1065048,
+      "nor": 463019,
+      "orh": 322046
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 294481,
+      "nor": 147155,
+      "orh": 81712
+     }
+    }
+   ]
+  },
+  "nwconc": {
+   "id": "dirty_concrete",
+   "metres": 3,
+   "meanCol": [
+    0.2424,
+    0.2297,
+    0.2054
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 922248,
+      "nor": 437367,
+      "orh": 249928
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 255965,
+      "nor": 139345,
+      "orh": 63743
+     }
+    }
+   ]
+  }
+ }
+}

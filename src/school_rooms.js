@@ -5,11 +5,13 @@
 import { stairRun } from './school_ground.js';
 import { flatRect, wallQuad, boxAt, railing, sidesBox } from './school_geo.js';
 import { SC_ATRIUM, SC_PAVILION, SC_HALL, SC_SHELL } from './school_config.js';
+import { SC_ROOFLIGHT } from './school_day.js';
 import { FIT, fitPanel } from './school_fit.js';
 import { registryOf } from './destruct_registry.js';
 import { laneRopes } from './school_pool.js';
 import { fanConduit } from './school_steel.js';
 
+export const SC_LAMP_DROP = 0.45; // how far a hall fitting hangs under the roof deck
 export const SC_LAMP_FRAME = 0.03;   // m a ceiling fitting's frame stands below the ceiling
 
 export function buildRooms(b, P, blocks) {
@@ -96,13 +98,17 @@ function pool(b, P) {
 // Ceiling light panels of a room void, on a world grid of 3.2 m (the indoor finishes draw the pool of light
 // under each: school_surface.js POOL).
 function lights(b, P, v) {
-  const [x0, x1, , y1, z0, z1] = v, G = 3.2, w = 1.2, d = 0.6, F = SC_LAMP_FRAME, reg = registryOf(b);
+  const [x0, x1, y0, y1, z0, z1] = v, G = 3.2, w = 1.2, d = 0.6, F = SC_LAMP_FRAME, reg = registryOf(b), hall = y1 - y0 > 6;
   for (let i = Math.ceil(x0 / G - 0.2); (i + 0.5) * G < x1 - 0.7; i++) for (let k = Math.ceil(z0 / G - 0.3); (k + 0.5) * G < z1 - 0.4; k++) {
     const cx = (i + 0.5) * G, cz = (k + 0.5) * G;
     // a recessed louvre fitting: its white frame stands SC_LAMP_FRAME below the tiles, the dark housing shows only when the louvre is shot out
-    sidesBox(b, P.steelIn, cx - w / 2, y1 - F, cz - d / 2, cx + w / 2, y1, cz + d / 2);
-    flatRect(b, P.metalDark, cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, y1 - 0.004, false);
-    const draw = () => b.add(P.fit, fitPanel(FIT.lamp, [cx - w / 2, y1 - F - 0.002, cz - d / 2], [1, 0, 0], [0, 0, 1], w, d)); // the louvre and tubes, lit by its own state (scLampK)
+    // under a hall's deck the fitting is a steel body hung SC_LAMP_DROP down on two rods; in a room it sits in the tiles
+    const [rx0, rx1, rz0, rz1] = SC_ROOFLIGHT.rect, hung = hall && !(y1 === SC_ROOFLIGHT.y && cx > rx0 && cx < rx1 && cz > rz0 && cz < rz1); // none hangs under the rooflight's glass
+    const D = hung ? SC_LAMP_DROP : 0, B = hung ? 0.08 : F, yb = y1 - D;
+    sidesBox(b, P.steelIn, cx - w / 2, yb - B, cz - d / 2, cx + w / 2, yb, cz + d / 2);
+    if (hung) { flatRect(b, P.steelIn, cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, yb); for (const s of [-1, 1]) boxAt(b, P.rail, cx + s * 0.45 - 0.008, yb, cz - 0.008, cx + s * 0.45 + 0.008, y1, cz + 0.008); }
+    flatRect(b, P.metalDark, cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, yb - 0.004, false);
+    const draw = () => b.add(P.fit, fitPanel(FIT.lamp, [cx - w / 2, yb - B - 0.002, cz - d / 2], [1, 0, 0], [0, 0, 1], w, d)); // the louvre and tubes, lit by its own state (scLampK)
     if (reg) reg.decor('lampFit', reg.capture(draw)); else draw();
   }
 }

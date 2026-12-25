@@ -4,7 +4,7 @@
 // near lane always comes from the pedestrian's right). The crossing position is from the data; the lane
 // lines follow the mapped lane counts and kerb lines.
 import { HK_BOUNDS as B, HK_STREET as S, HK_MARK } from './hk_config.js';
-import { StripBatch, flatPaint } from './hk_geo.js';
+import { StripBatch, flatPaint, groundLayer } from './hk_geo.js';
 import { roadText } from './hk_signs.js';
 import { GAUGE } from './hk_tram.js';
 
@@ -46,6 +46,7 @@ export function buildMarkings(b, M) {
   const d = S.dvrc, ih = S.iceHouse, K = HK_MARK, paint = M.roadPaint || ((r, g, b) => flatPaint(M, r, g, b, 0.6)), white = paint(0.86, 0.86, 0.83), yellow = paint(0.88, 0.68, 0.08);
   const wB = new StripBatch(), yB = new StripBatch(), boxB = new StripBatch();
   const boxPaint = M.roadBoxPaint ? M.roadBoxPaint(0.80, 0.65, 0.14) : yellow; // dulled by traffic; the worn family (src/hk_surface.js)
+  for (const m of [white, yellow, boxPaint]) groundLayer(m, 3);
   const [zx0, zx1] = K.zebraX, box = K.boxX;
   // Des Voeux Road Central: lane lines either side of the tram tracks, double yellow at the kerbs
   for (const [x0, x1] of [[box[1] + 1, zx0 - 0.8], [zx1 + 0.8, B.maxX + 14]]) {

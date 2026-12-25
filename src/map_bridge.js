@@ -3,11 +3,12 @@ import { planeGeo, place } from './geo.js';
 import { waterPlane, boundary, guardrail, truss, pylon, car } from './prefabs.js';
 import { container, crate, barrel, catwalk, stairs, lampPost, barrier, block, CONT } from './world.js';
 import { deckDetail, approachDetail, footbridgeDressing, stairDressing, riverBanks, officeBlock, tint } from './props_bridge.js';
-import { stain, tyreMarks } from './props_decals.js';
+import { stain, tyreMarks, paintMaterial } from './props_decals.js';
 import { boxTruckSmart as boxTruck } from './vehicle_real_hook.js';
 import { setSurfaceWaterY } from './surface_detail.js';
 import { SURFACE } from './config_surface.js';
-import { trussMembers, overheadBracing, trussZ } from './bridge_truss.js';
+import { trussMembers, overheadBracing, trussZ, nodeX as tieX, nodeTop } from './bridge_truss.js';
+import { portalSigns, laneArrows } from './bridge_signs.js';
 import { stay, pylonDetail, trussLamps } from './bridge_stays.js';
 import { bridgeScene } from './bridge_scene.js';
 import { topRail, footwayCovers, chordConduit, gussetBolts, asphaltPatches, gutterGrime } from './bridge_deck.js';
@@ -18,6 +19,7 @@ import './bridge_sky.js';
 import { bridgeMaterials } from './bridge_real.js';
 
 export const BRIDGE = { minX: -32, maxX: 32, minZ: -13, maxZ: 13 };
+const TIES = BRIDGE_GEO.ties;
 const BRIDGE_CABLES = Object.freeze({
   pylonX: 37, pylonTopY: 26, legZ: 2.4,
   trussX0: -34, trussX1: 34, trussPanels: 14, archH: 9, archBaseY: 1.2, chordY: 1.0,
@@ -49,10 +51,12 @@ export function buildBridge(b, library, D) {
 
   // kerbs, gutters, expansion joints and worn lane markings
   deckDetail(b, M, D, W, W - 2.2);
+  laneArrows(b, paintMaterial(D, 'white'));
   approachDetail(b, M, D, W, W - 2.2);
 
   // structure above and below the deck: overhead ties, knee braces and plan bracing on the arch nodes
-  overheadBracing(b, M, steel, W);
+  const ties = overheadBracing(b, M, steel, W);
+  for (const i of [ties[0], ties[ties.length - 1]]) portalSigns(b, tieX(i), nodeTop(i) - TIES.size / 2 - TIES.portalDepth, Math.sign(tieX(i)));
   underDeck(b, M, W);
   const C = BRIDGE_CABLES, tSpan = C.trussX1 - C.trussX0;
   const nodeX = (i) => C.trussX0 + tSpan * (i / C.trussPanels);

@@ -14,12 +14,15 @@
 //   books     shelves of book spines 0.48 m apart
 //   lamp      the diffuser of the one corridor fitting that flickers (src/school_light.js SC_FLICKER)
 //   door      a shut classroom door 2.4 m high in a painted frame: veneer, vision panel, kick plate, lever
+//             (the frame, the lever, the glazing bead and the closer are also built: src/school_doorfit.js)
+//   frame     the paint of that built door frame
+//   sheet     an A4 sheet of ruled paper with a heading and a pin (built standing off a pin board: src/school_doorfit.js)
 // The ceiling (kind 7, a material of its own) is a suspended grid of 0.64 m tiles laid out so that every
 // light fitting takes the place of two tiles.
 import * as THREE from 'three';
 import { SC_CEIL_GLSL, SC_TROFFER_GLSL } from './school_ceiling.js';
 
-export const FIT = { board: 4, pin: 5, pane: 6, ceil: 7, locker: 8, books: 9, door: 10, lamp: 11, vend: 12, alu: 13 };
+export const FIT = { board: 4, pin: 5, pane: 6, ceil: 7, locker: 8, books: 9, door: 10, lamp: 11, vend: 12, alu: 13, frame: 14, sheet: 15 };
 // The built frame of a marker board or a pin board: bars SC_FRAME.w wide standing SC_FRAME.d off the wall round
 // the panel (which draws its own face inside them), and under a marker board a pen tray SC_FRAME.tray deep.
 export const SC_FRAME = { w: 0.03, d: 0.032, tray: 0.075 };
@@ -46,13 +49,13 @@ export function wallFit(b, mat, kind, x, y0, z, w, h, n, id = 0, off = 0.012) {
 
 // A box on a wall in the fittings' aluminium, without its back: o the wall point at its lower left, R along the
 // wall, N out of it; u0..u1 along, v0..v1 up, 0..d out.
-function aluBox(b, mat, o, R, N, u0, u1, v0, v1, d) {
+export function aluBox(b, mat, o, R, N, u0, u1, v0, v1, d, kind = FIT.alu) {
   const at = (u, v, e) => [o[0] + R[0] * u + N[0] * e, o[1] + v, o[2] + R[2] * u + N[2] * e], Y = [0, 1, 0], nN = [-N[0], 0, -N[2]];
-  b.add(mat, fitPanel(FIT.alu, at(u0, v0, d), R, Y, u1 - u0, v1 - v0));        // front
-  b.add(mat, fitPanel(FIT.alu, at(u0, v0, 0), R, N, u1 - u0, d));              // underside
-  b.add(mat, fitPanel(FIT.alu, at(u0, v1, 0), N, R, d, u1 - u0));              // top
-  b.add(mat, fitPanel(FIT.alu, at(u0, v0, 0), N, Y, d, v1 - v0));              // left
-  b.add(mat, fitPanel(FIT.alu, at(u1, v0, d), nN, Y, d, v1 - v0));             // right
+  b.add(mat, fitPanel(kind, at(u0, v0, d), R, Y, u1 - u0, v1 - v0));        // front
+  b.add(mat, fitPanel(kind, at(u0, v0, 0), R, N, u1 - u0, d));              // underside
+  b.add(mat, fitPanel(kind, at(u0, v1, 0), N, R, d, u1 - u0));              // top
+  b.add(mat, fitPanel(kind, at(u0, v0, 0), N, Y, d, v1 - v0));              // left
+  b.add(mat, fitPanel(kind, at(u1, v0, d), nN, Y, d, v1 - v0));             // right
 }
 export function fitFrame(b, mat, o, R, N, w, h, tray) {
   const F = SC_FRAME;
@@ -162,4 +165,9 @@ base=mix(base,vec3(.55,.57,.60),key);base=mix(base,vec3(.06,.16,.20),lcd);
 base=mix(base,vec3(.03,.033,.036)*(1.+.45*step(.39,L.y)),chute);
 totalEmissiveRadiance+=(disp*.28+vec3(.16,.22,.26)*gl)*win*mix(1.,scWx.w*.70,scWx.y)+vec3(.10,.32,.38)*lcd*.28;
 nwRough=mix(.38,.10,win);nwRough=mix(nwRough,.75,chute);nwHt=-.003*chute*nwNear;}
-else if(pt<13.5){float br=pn(vec2(nwSt.x*5.,nwPos.y*420.)+nwPos.zx*3.);base=vec3(.60,.61,.62)*(.84+.22*br)*(.9+.14*pf(nwSt*2.1));nwRough=.30+.12*br;nwHt=0.;}`;
+else if(pt<13.5){float br=pn(vec2(nwSt.x*5.,nwPos.y*420.)+nwPos.zx*3.);base=vec3(.60,.61,.62)*(.84+.22*br)*(.9+.14*pf(nwSt*2.1));nwRough=.30+.12*br;nwHt=0.;}
+else if(pt<14.5){base=vec3(.36,.44,.48)*(.9+.2*pf(nwSt*3.));nwRough=.5;nwHt=0.;}
+else if(pt<15.5){float ln=step(.03,L.y)*step(L.y,.235)*step(.02,L.x)*step(L.x,.19)*step(fract(L.y/.0125),.14)*step(ph(vec2(floor(L.y/.0125),sd*91.)),.8);
+float hd=step(.25,L.y)*step(L.y,.268)*step(.02,L.x)*step(L.x,.07+.1*sd);
+base=mix(vec3(.87,.86,.81),.84+.1*cos(6.283*(sd*3.+vec3(0.,.3,.6))),step(.5,fract(sd*7.)))*(.94+.08*pf(L*9.));
+base=mix(base,vec3(.25,.27,.32),ln*.7);base=mix(base,vec3(.2,.22,.3),hd);base=mix(base,vec3(.7,.12,.1),step(length(L-vec2(.105,.285)),.007));nwRough=.8;nwHt=0.;}`;

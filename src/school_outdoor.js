@@ -27,6 +27,8 @@ export function buildOutdoor(b, P, M, foliage) {
   slopePlanting(foliage);
 }
 
+// Road paint of the bus loop: the crossing's x span and bar width, the margin of the bay outline round the bus.
+export const SC_LOOP_PAINT = { zebra: [-8.4, -5.4], bar: 0.45, bay: 0.5 };
 function busLoop(b, P, M, foliage) {
   const L = SC_LOOP, [x0, x1, z0, z1] = L.island;
   // island: low kerbed bed, closed waiting pavilion in the middle, trees either side
@@ -51,6 +53,12 @@ function busLoop(b, P, M, foliage) {
   });
   // painted kerb line and drop-off bay marks on the road
   for (const z of [z1 + 0.15, z1 + SC_LOOP.road - 0.15]) boxAt(b, P.line, x0 - SC_LOOP.road, Y3 + 0.004, z - 0.06, x1 + SC_LOOP.road, Y3 + 0.01, z + 0.06);
+  // a zebra crossing from the island to the entrance canopy, west of the bus bay, and the bay's outline
+  const K = SC_LOOP_PAINT, zr0 = z1 + 0.35, zr1 = z1 + SC_LOOP.road - 0.35;
+  for (let z = zr0; z + K.bar <= zr1 + 1e-6; z += K.bar * 2) boxAt(b, P.line, K.zebra[0], Y3 + 0.004, z, K.zebra[1], Y3 + 0.01, z + K.bar);
+  const bx0 = bx - bl / 2 - K.bay, bx1 = bx + bl / 2 + K.bay, bz0 = bz - bw / 2 - K.bay / 2, bz1 = Math.min(bz + bw / 2 + K.bay / 2, zr1 + 0.2);
+  for (const z of [bz0, bz1]) boxAt(b, P.line, bx0, Y3 + 0.004, z - 0.05, bx1, Y3 + 0.01, z + 0.05);
+  for (const x of [bx0, bx1]) boxAt(b, P.line, x - 0.05, Y3 + 0.004, bz0, x + 0.05, Y3 + 0.01, bz1);
 }
 
 function topPlazas(b, P, M, foliage) {

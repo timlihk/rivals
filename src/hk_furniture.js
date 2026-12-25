@@ -4,7 +4,8 @@
 import { hkData } from './hk_data.js';
 import { HK_BOUNDS as B, HK_STREET as S, HK_FURNITURE } from './hk_config.js';
 import { propMaterials, streetLamp, litterBin, guardrail } from './hk_props.js';
-import { vehicleMaterials, taxi } from './hk_vehicles.js';
+import { vehicleMaterials, taxi, TAXI_LEN } from './hk_vehicles.js';
+import { vehicleModel } from './vehicle_models.js';
 import { centralCar } from './hk_car.js';
 import { centralBench } from './hk_plaza.js';
 import { buildSignals, shelterDress, railFixings } from './hk_signals.js';
@@ -58,7 +59,8 @@ export function buildFurniture(b, M, o = {}) {
 export function buildTaxiVisuals(b, M) {
   // the shared vehicle kit (src/hk_car.js) on the rank and, outside the play area, at the kerbs. The roof sign is a
   // piece of this map's own: only the rank's taxis carry it (those beyond the railings are never seen that close).
-  for (const [x, z, ry, rgb] of HK_FURNITURE.taxis) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb, sign: true });
+  // the rank's taxis are the modelled saloon with its breakable glass where the page has it (packs)
+  for (const [x, z, ry, rgb] of HK_FURNITURE.taxis) if (rgb || !vehicleModel(b, 'f4_taxi', x, 0, z, ry, TAXI_LEN)) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb, sign: true });
   for (const [x, z, ry, rgb] of HK_FURNITURE.cars) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb });
   for (const [x, z, ry, rgb] of HK_FURNITURE.queue) centralCar(b, M, x, z, ry, rgb, { taxi: !rgb, plain: true });
 }

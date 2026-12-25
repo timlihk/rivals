@@ -49,6 +49,11 @@ vec3 pkMicro(vec2 uv,float tile){
 // Hong Kong hillside masonry in wall metres (x along, y up): coursed rock-faced granite blocks with recessed
 // mortar, a weep pipe every 2.6 m with its stain, damp and moss rising from the foot of every 4 m lift.
 export const MASONRY_GLSL = `
+float pkRun(vec2 p,float wd,float seed){
+  float cx=p.x/wd, id=floor(cx), f=fract(cx)-.5;
+  float h=pkH1(vec2(id,seed)), len=mix(.5,3.8,pkH1(vec2(id,seed+7.)))*step(.42,h);
+  return exp(-f*f*mix(14.,70.,pkH1(vec2(id,seed+3.))))*smoothstep(len,0.,p.y)*h;
+}
 vec3 pkMasonry(vec2 p,float wy,float px,vec3 grain){
   float far=smoothstep(.02,.10,px);
   float row=floor(p.y/.42), off=pkH1(vec2(row,3.))*.9;
@@ -70,15 +75,21 @@ vec3 pkMasonry(vec2 p,float wy,float px,vec3 grain){
   c*=.80+.26*smoothstep(0.,.07,edge)+.10*(n2.g-.5)*(1.-far);
   float t=fract(wy/4.);
   float foot=smoothstep(.34,0.,t)*(.5+.5*n1.g);
-  float streak=smoothstep(.5,.82,texture2D(pkNoise,vec2(p.x*.33,p.y*.022)).g);
-  c*=1.-.18*streak; c*=1.-.24*foot;
+  // (round 7b) water runs down a wall in lines, not clouds: each narrow column of the face may carry a run from
+  // the cope, of its own width, strength and length (two widths laid over each other), broken a little by the stone
+  float below=(1.-t)*4.;
+  float streak=clamp(max(pkRun(vec2(p.x,below),.31,1.),pkRun(vec2(p.x+.13,below),.85,2.)*.85)*(.75+.5*n2.g),0.,1.);
+  // (round 7) an old wall is stained from the cope down: black algae runs strongest under the top of each lift,
+  // a dark band right under the cope, and the stone a tone darker overall than the fresh scan
+  c*=.72*(1.-.6*streak)*(1.-.2*smoothstep(.88,1.,t)*(.4+.6*n2.g)); c*=1.-.24*foot;
   float moss=clamp(foot*smoothstep(.35,.6,n2.g+foot*.3)+joint*smoothstep(.5,.75,n1.b)*.8+streak*smoothstep(.62,.84,n2.r)*.3,0.,1.);
   c=mix(c,vec3(.10,.13,.06)*(.8+.5*n2.b),moss*.6);
   c=mix(c,vec3(.29,.28,.26)*(.8+.3*n2.r),joint*(1.-moss)*.8);
   vec2 w=vec2(fract(p.x/2.6+.31)-.5,t-.2)*vec2(2.6,4.);
   float hole=pkAA(length(w),.045,px)*(1.-far);
-  float tear=exp(-w.x*w.x*140.)*smoothstep(0.,-.05,w.y)*smoothstep(-.75,-.05,w.y)*(.6+.4*n2.g);
-  c=mix(c,vec3(.20,.13,.07),tear*.5);
+  // the run below each weep hole reaches most of the way to the foot: rust-brown at the pipe, black algae below
+  float tear=exp(-w.x*w.x*mix(140.,60.,smoothstep(0.,-1.2,w.y)))*smoothstep(0.,-.05,w.y)*smoothstep(-1.9,-.05,w.y)*(.6+.4*n2.g);
+  c=mix(c,mix(vec3(.20,.13,.07),vec3(.06,.065,.05),smoothstep(-.2,-.9,w.y)),tear*.68);
   c=mix(c,vec3(.015),hole);
   pkRough=.86-.18*streak-.16*foot+.08*joint; pkNK=1.15;
   pkMN.xy+=(n2.rg-.5)*.9*(1.-far)-vec2(0.,joint*.4);
@@ -612,7 +623,7 @@ export const FAR_HAZE_GLSL = `
 { vec3 hzRay=vPkFarW-cameraPosition; float hzD=length(hzRay);
   float hzH=max(0.,.5*(vPkFarW.y+cameraPosition.y)-(${hz(PEAK_HILL.harbourY)}));
   float hzT=exp(-hzD*${hz(PEAK_HAZE.density)}*exp(-hzH/${hz(PEAK_HAZE.scaleHeight)}));
-  vec3 hzC=fogColor*${hz(PEAK_HAZE.level)};
+  vec3 hzC=fogColor*vec3(${PEAK_HAZE.tint.map((v) => hz(v * PEAK_HAZE.level)).join(',')});
   #if NUM_DIR_LIGHTS > 0
   hzC+=directionalLights[0].color*(${hz(PEAK_HAZE.sun)}*pow(max(dot(normalize(-vViewPosition),directionalLights[0].direction),0.),4.));
   #endif
@@ -643,10 +654,11 @@ export function harbourWaterMaterial(M) {
   const waves = M.water?.normalMap || null;
   const noiseTex = parkNoise();
   const m = farSurface(new THREE.MeshStandardMaterial({
-    color: srgb(0.06, 0.13, 0.17),
+    color: srgb(0.085, 0.23, 0.33), // round 7: the harbour is blue-green water under a clear sky, not a mirror of the haze
     normalMap: waves,
     roughness: 0.34,
     metalness: 0.06,
+    envMapIntensity: 0.42,
   }), 'harbour', (s) => {
     s.uniforms.pkNoise = { value: noiseTex };
     s.fragmentShader = s.fragmentShader

@@ -73,11 +73,27 @@ function wallWest(cols, z, from) {
   return { at: x, maxY };
 }
 
+function wallNorth(cols, x, from) {
+  let z = -Infinity, maxY = 0;
+  for (const c of cols) if (!c.bulletPass && x > c.minX && x < c.maxX && c.maxY > 9 && c.minY < 5.5 && c.maxZ < from + 0.3 && c.maxZ > z) { z = c.maxZ; maxY = c.maxY; }
+  return { at: z, maxY };
+}
+function wallEast(cols, z, from) {
+  let x = Infinity, maxY = 0;
+  for (const c of cols) if (!c.bulletPass && z > c.minZ && z < c.maxZ && c.maxY > 9 && c.minY < 5.5 && c.minX > from - 0.3 && c.minX < x) { x = c.minX; maxY = c.maxY; }
+  return { at: x, maxY };
+}
+
+// Round 4, the upper walls: what was a sheer plane above the shop line gets the things an older Central block
+// carries. LEDGE: a cast concrete air-conditioner ledge per storey on some service runs (two units stand on it, a
+// drip stain's worth of shadow under it); VENT: a louvred plant-room grille; step: metres between service runs.
+export const HK_DRESS = Object.freeze({ ledge: { w: 2.3, t: 0.09, d: 0.62, share: 0.55 }, vent: { w: 1.5, h: 0.9, share: 0.4 }, storey: 3.3, first: 6.4, storeys: 5, run: 0.75 });
+
 export function buildDressing(b, M) {
   const cols = b.colliders, mat = signMaterial(M), { cells } = tradeSheet();
   // colours no other part of the map uses, so these are meshes of their own that a tier can hide (hkExtra)
-  const steel = M.paint(0.201, 0.211, 0.221), pipe = M.paint(0.461, 0.441, 0.401), unit = M.paint(0.721, 0.721, 0.691), cage = M.paint(0.301, 0.311, 0.321);
-  for (const m of [steel, pipe, unit, cage, mat]) m.userData.hkExtra = true;
+  const steel = M.paint(0.201, 0.211, 0.221), pipe = M.paint(0.461, 0.441, 0.401), unit = M.paint(0.721, 0.721, 0.691), cage = M.paint(0.301, 0.311, 0.321), ledge = M.paint(0.431, 0.426, 0.411);
+  for (const m of [steel, pipe, unit, cage, ledge, mat]) m.userData.hkExtra = true;
   let n = 0;
   // one sign: a 0.24 m box whose two faces read along the street, on two arms from the wall
   const sign = (x, y, z, alongX, out, seed) => {
@@ -96,13 +112,34 @@ export function buildDressing(b, M) {
     const top = Math.min(17 + hash(seed + 1) * 4, maxY - 0.3);
     if (top < 5.5) return;
     b.add(pipe, place(cylGeo(0.055, 0.055, top - 4.9, 7), x + (alongX ? 0 : out * 0.09), 4.9 + (top - 4.9) / 2, z + (alongX ? out * 0.09 : 0)));
-    for (let f = 0; f < 4; f++) {
-      if (hash(seed + f * 3.3) < 0.35) continue;
-      const y = 6.4 + f * 3.3;
+    const D = HK_DRESS, ledged = hash(seed + 7.7) < D.ledge.share;
+    for (let f = 0; f < D.storeys; f++) {
+      if (hash(seed + f * 3.3) < (ledged ? 0.15 : 0.35)) continue;
+      const y = D.first + f * D.storey;
       if (y + 0.4 > maxY) continue;
       const side = hash(seed + f) < 0.5 ? -1 : 1, ux = x + (alongX ? side * 0.75 : out * 0.26), uz = z + (alongX ? out * 0.26 : side * 0.75);
       condenser(b, unit, cage, alongX, out, ux, y, uz);
+      if (!ledged) continue;
+      // the ledge under the unit, a second unit beside it on most, and the bracket shadows the slab gives the wall
+      const L = D.ledge, lx = x + (alongX ? side * 0.2 : out * L.d / 2), lz = z + (alongX ? out * L.d / 2 : side * 0.2), ly = y - 0.32 - L.t / 2;
+      b.add(ledge, place(boxGeo(alongX ? L.w : L.d, L.t, alongX ? L.d : L.w, 0.012), lx, ly, lz));
+      b.add(ledge, place(boxGeo(alongX ? L.w : 0.05, 0.16, alongX ? 0.05 : L.w), x + (alongX ? side * 0.2 : out * (L.d - 0.025)), ly + 0.12, z + (alongX ? out * (L.d - 0.025) : side * 0.2)));
+      if (hash(seed + f * 5.1) < 0.7) condenser(b, unit, cage, alongX, out, ux - (alongX ? side * 1.05 : 0), y, uz - (alongX ? 0 : side * 1.05));
     }
+  };
+  // a louvred grille flat on the wall: a dark recess, its frame and seven blades
+  const vent = (x, y, z, alongX, out, maxY) => {
+    const V = HK_DRESS.vent;
+    if (y + V.h / 2 > maxY - 0.3) return;
+    const o = out * 0.035, cx = x + (alongX ? 0 : o), cz = z + (alongX ? o : 0);
+    b.add(cage, place(boxGeo(alongX ? V.w : 0.07, V.h, alongX ? 0.07 : V.w), cx, y, cz));
+    for (let i = 0; i < 7; i++) b.add(pipe, place(boxGeo(alongX ? V.w - 0.08 : 0.05, 0.035, alongX ? 0.05 : V.w - 0.08), cx + (alongX ? 0 : out * 0.04), y - V.h / 2 + (i + 0.5) * V.h / 7, cz + (alongX ? out * 0.04 : 0), 0, alongX ? out * 0.5 : 0, alongX ? 0 : -out * 0.5));
+  };
+  // a service run with no sign, between the signs: pipe, units, perhaps a grille
+  const run = (x, z, alongX, out, seed, maxY) => {
+    if (hash(seed + 2.2) > HK_DRESS.run) return;
+    services(x, z, alongX, out, seed, maxY);
+    if (hash(seed + 8.8) < HK_DRESS.vent.share) vent(x + (alongX ? 2.2 : 0), HK_DRESS.first + 0.3 + Math.floor(hash(seed + 9.9) * 3) * HK_DRESS.storey, z + (alongX ? 0 : 2.2), alongX, out, maxY);
   };
   // south side of Des Voeux Road Central
   for (let x = B.minX + 3; x < B.maxX - 2; x += 7.5) {
@@ -110,6 +147,18 @@ export function buildDressing(b, M) {
     if (!(w.at < S.dvrc.southKerb + 11)) continue;
     sign(sx, 7.9 + hash(x + 9) * 1.6, w.at, true, -1, x * 1.7);
     if (hash(x + 4) < 0.6) services(sx + 1.6, w.at, true, -1, x * 2.3, w.maxY);
+    const hx = sx + 3.9, h2 = wallSouth(cols, hx, S.dvrc.southKerb);
+    if (h2.at < S.dvrc.southKerb + 11) run(hx, h2.at, true, -1, x * 3.1 + 5, h2.maxY);
+  }
+  // north side of Des Voeux Road Central (service runs and grilles only: the signs hang on the south side)
+  for (let x = B.minX + 5; x < B.maxX - 2; x += 6.5) {
+    const sx = x + (hash(x + 21) - 0.5) * 3, w = wallNorth(cols, sx, S.dvrc.northKerb);
+    if (w.at > S.dvrc.northKerb - 11) run(sx, w.at, true, 1, x * 2.7 + 11, w.maxY);
+  }
+  // east side of Ice House Street
+  for (let z = B.minZ + 7; z < S.dvrc.northKerb - 4; z += 7) {
+    const sz = z + (hash(z + 23) - 0.5) * 3, w = wallEast(cols, sz, S.iceHouse.eastKerb);
+    if (w.at < S.iceHouse.eastKerb + 9) run(w.at, sz, false, -1, z * 3.3 + 13, w.maxY);
   }
   // west side of Ice House Street
   for (let z = B.minZ + 5; z < S.dvrc.northKerb - 4; z += 8.5) {
@@ -117,6 +166,8 @@ export function buildDressing(b, M) {
     if (!(w.at > S.iceHouse.westKerb - 9)) continue;
     sign(w.at, 7.9 + hash(z + 7) * 1.6, sz, false, 1, z * 1.3);
     if (hash(z + 6) < 0.6) services(w.at, sz + 1.6, false, 1, z * 2.9, w.maxY);
+    const hz = sz + 4.2, h2 = wallWest(cols, hz, S.iceHouse.westKerb);
+    if (h2.at > S.iceHouse.westKerb - 9) run(h2.at, hz, false, 1, z * 3.7 + 3, h2.maxY);
   }
   return n;
 }

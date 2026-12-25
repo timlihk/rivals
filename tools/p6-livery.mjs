@@ -3,18 +3,25 @@
 // with a gold line, a green rear quarter, a fleet name between the decks and road dirt along the skirt.
 import { LIVERY_U as U } from './p6-vehicle-lib.mjs';
 
-const GREEN = '#0f5646', DEEP = '#0a3a30', CREAM = '#e9dfc6', GOLD = '#cf9d1c';
+// Three invented fleets, one a row of the livery picture (the game picks a row by shifting v, src/vehicle_models.js):
+// green over cream, deep red over cream, blue over pale grey. GREEN: the main colour; DEEP: the skirt; GOLD: the line.
+const SCHEMES = [
+  { GREEN: '#0f5646', DEEP: '#0a3a30', CREAM: '#e9dfc6', GOLD: '#cf9d1c', name: 'PEAK LINE', cn: '山 頂 線', fleet: 'PL 318' },
+  { GREEN: '#7a1a17', DEEP: '#4c100e', CREAM: '#e6dcc4', GOLD: '#d8d2c2', name: 'ISLAND LINE', cn: '港 島 線', fleet: 'IL 207' },
+  { GREEN: '#1d3f73', DEEP: '#12284a', CREAM: '#dfe2e2', GOLD: '#e3a820', name: 'HARBOUR LINE', cn: '海 港 線', fleet: 'HL 451' },
+];
 
-function busSvg(W, H, L, T, b) {
+function busSvg(W, H, L, T, b, S) {
+  const { GREEN, DEEP, CREAM, GOLD } = S;
   const Y = (y) => (H * (1 - y / T)).toFixed(1), band = (y0, y1, fill, extra = '') => `<rect x="0" y="${Y(y1)}" width="${W}" height="${(H * (y1 - y0) / T).toFixed(1)}" fill="${fill}" ${extra}/>`;
   // x in metres from the tail -> pixels, on the near side (read tail-right) and the off side (tail-left)
   const near = (m) => (U.near[0] + (1 - m / L) * U.near[1]) * W, off = (m) => (U.off[0] + (m / L) * U.off[1]) * W;
   const px = (m) => (m / L) * U.near[1] * W; // a length along the body in pixels
   const quarter = (X) => `<polygon points="${X(0)},${Y(1.4)} ${X(2.9)},${Y(1.4)} ${X(1.15)},${Y(T)} ${X(0)},${Y(T)}" fill="${GREEN}"/>` +
     `<polygon points="${X(2.9)},${Y(1.4)} ${X(3.12)},${Y(1.4)} ${X(1.37)},${Y(T)} ${X(1.15)},${Y(T)}" fill="${GOLD}"/>`;
-  const name = (X, mid) => `<text x="${X(mid)}" y="${Y(2.84)}" font-family="Helvetica Neue, Arial, sans-serif" font-weight="700" font-style="italic" font-size="${(H * 0.42 / T).toFixed(1)}" text-anchor="middle" fill="${GREEN}" textLength="${px(3.9).toFixed(0)}">PEAK LINE</text>` +
-    `<text x="${X(mid) + (X === near ? 1 : -1) * 0}" y="${Y(3.27)}" font-family="PingFang HK, PingFang SC, Heiti SC, sans-serif" font-weight="600" font-size="${(H * 0.2 / T).toFixed(1)}" text-anchor="middle" fill="${GREEN}" textLength="${px(1.7).toFixed(0)}">山 頂 線</text>`;
-  const fleet = (X, at) => `<text x="${X(at)}" y="${Y(1.02)}" font-family="Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="${(H * 0.15 / T).toFixed(1)}" text-anchor="middle" fill="${CREAM}" textLength="${px(0.62).toFixed(0)}">PL 318</text>`;
+  const name = (X, mid) => `<text x="${X(mid)}" y="${Y(2.84)}" font-family="Helvetica Neue, Arial, sans-serif" font-weight="700" font-style="italic" font-size="${(H * 0.42 / T).toFixed(1)}" text-anchor="middle" fill="${GREEN}" textLength="${px(3.9).toFixed(0)}">${S.name}</text>` +
+    `<text x="${X(mid) + (X === near ? 1 : -1) * 0}" y="${Y(3.27)}" font-family="PingFang HK, PingFang SC, Heiti SC, sans-serif" font-weight="600" font-size="${(H * 0.2 / T).toFixed(1)}" text-anchor="middle" fill="${GREEN}" textLength="${px(1.7).toFixed(0)}">${S.cn}</text>`;
+  const fleet = (X, at) => `<text x="${X(at)}" y="${Y(1.02)}" font-family="Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="${(H * 0.15 / T).toFixed(1)}" text-anchor="middle" fill="${CREAM}" textLength="${px(0.62).toFixed(0)}">${S.fleet}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
 <defs>
  <linearGradient id="dirt" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#4a4034" stop-opacity="0.62"/><stop offset="0.45" stop-color="#4a4034" stop-opacity="0.2"/><stop offset="1" stop-color="#4a4034" stop-opacity="0"/></linearGradient>
@@ -61,6 +68,6 @@ async function blind(tex, sharp) {
 }
 
 export const LIVERY = Object.freeze({
-  bus: { from: ['bus_body', 'bus_f'], isPaint: isBeige, svg: busSvg, W: 4096, H: 512,
+  bus: { from: ['bus_body', 'bus_f'], isPaint: isBeige, svg: SCHEMES.map((S) => (W, H, L, T, b) => busSvg(W, H, L, T, b, S)), W: 4096, H: 512,
     tex: { bus_f: async (t, sharp) => { await remap(t, sharp, toCream); await blind(t, sharp); }, bus_body: (t, sharp) => remap(t, sharp, toCream) } },
 });

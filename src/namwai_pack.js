@@ -8,6 +8,7 @@ import { bodies } from './namwai_surface.js';
 import { nwMat } from './namwai_mats.js';
 import { Quads, Tagged } from './namwai_quads.js';
 import { setWetClass } from './weather_surface.js';
+import { NW_RENDER, nwReal } from './namwai_real.js';
 
 const HEAD = (own) => `float nwVar=0.,nwAge=.4;vec4 nwQ=nwP;vec3 nwEmit=V3(0.),nwPc=dC.rgb;
 if(nwK>.5){nwPc=nwCol(nwUV.x);dC.rgb=nwPc;nwVar=floor(nwUV.y+.001);nwAge=nwUV.y-nwVar;nwQ.w=fract(nwUV.x*.01371+nwAge*3.7);${own}}
@@ -19,7 +20,7 @@ const aged = (body) => body.replace(/nwP\b/g, 'nwQ').replace('base*=1.-.6*crack;
 // timber, dark recess), 7 a painted skirting band, 8 cement and cast trim, 9 tinted balcony glass.
 export const VAR = { wall: 0, steel: 1, alu: 2, shutter: 3, plastic: 4, lamp: 5, matte: 6, skirt: 7, cement: 8, bglass: 9 };
 bodies.pkplaster = HEAD('nwQ.x=(nwVar<.5||abs(nwVar-7.)<.5)?mix(.12,.68,nwAge):0.;') +
-  `if(nwK<.5||nwVar<.5||abs(nwVar-7.)<.5){` + aged(bodies.plaster) + `
+  `if(nwK<.5||nwVar<.5||abs(nwVar-7.)<.5){` + aged(bodies.plaster) + NW_RENDER + `
 if(nwK>.5){
 if(nwVar<.5){
 float hiF=ss(2.5,8.,nwAbove)*(.3+.7*max(dot(nwN.xz,normalize(nwSun.xz)),0.))*nwAge;
@@ -124,7 +125,7 @@ export class Batches {
   constructor(legacy, alias) {
     this.legacy = legacy; this.alias = alias; this.Q = {}; this.age = 0.4; this.cell = '@';
     this.mats = {
-      pkplaster: nwMat('pkplaster', [1, 1, 1], [0.7, 0, 1, 0], { k: 1, userData: TONES }),
+      pkplaster: nwReal(nwMat('pkplaster', [1, 1, 1], [0.7, 0, 1, 0], { k: 1, userData: TONES }), 'pkplaster'),
       pktile: nwMat('pktile', [1, 1, 1], [0.1, 0.1, 1, 0], { k: 1, userData: TONES }),
       pkbrick: nwMat('pkbrick', [1, 1, 1], [0, 0, 1, 0], { k: 1, userData: TONES }),
       pkfilm: nwMat('pkfilm', [1, 1, 1], [1, 0, 1, 0], { std: FILM, userData: UNSEEN }),

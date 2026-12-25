@@ -9,9 +9,12 @@ import { lightDecor, registryOf } from './destruct_registry.js';
 import { flowerRail, windowSurround } from './town_stonework.js';
 
 const timberColors = [0x8eab99, 0x788880, 0x9baba9, 0xa2917d];
+export const SHUTTER_GAP = Object.freeze([0.075, 0.085, 0.08]), SHUTTER_SLAT = 0.1; // the gap's tone; slat width (m) on a 0.102 m pitch
 const shutter = lightDecor('shutter', function shutter(F, M, u, y, w, h, paint, close = false) {
   const d = close ? 0.067 : 0.079;
-  F.box(M.darkWood, u, y, d * 0.47, w, h, 0.052);
+  // Behind the louvres is shadow, not a board: the old timber backing showed between the slats as a red-brown
+  // panel in sun and the leaf read as brickwork in a green frame (round 4).
+  F.box(M.paint(...SHUTTER_GAP), u, y, d * 0.47, w, h, 0.052);
   for (const s of [-1, 1]) {
     F.box(paint, u + s * (w / 2 - 0.037), y, d, 0.073, h, 0.041);
     F.box(paint, u, y + s * (h / 2 - 0.032), d, w, 0.064, 0.041);
@@ -19,7 +22,7 @@ const shutter = lightDecor('shutter', function shutter(F, M, u, y, w, h, paint, 
   // Extruded, sloping louvres catch fine highlights at grazing angles.
   const n = Math.floor((h - 0.12) / 0.102);
   for (let i = 0; i < n; i++) {
-    const g = new THREE.PlaneGeometry(w - 0.12, 0.084).rotateX(-0.61);
+    const g = new THREE.PlaneGeometry(w - 0.12, SHUTTER_SLAT).rotateX(-0.61);
     F.add(paint, g, u, y - h / 2 + 0.12 + (i * (h - 0.17)) / n, d * 0.94);
   }
   for (const s of [-1, 1]) F.box(M.iron, u - w * 0.32, y + s * h * 0.33, d + 0.018, 0.071, 0.034, 0.015);

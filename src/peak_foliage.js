@@ -391,13 +391,13 @@ function woodlandScanMaterial(map) {
 export class PeakWoodland {
   constructor() { this.items = new Map(); PEAK_EXTRA_WOODS.length = 0; }
   // far: the light LOD prototype (trees well away from the play area)
-  add(x, y, z, scale = 1, rotY = 0, tintRgb = [0.85, 0.96, 0.82], extra = false, far = false) {
+  add(x, y, z, scale = 1, rotY = 0, tintRgb = [0.85, 0.96, 0.82], extra = false, far = false, tall = 1) {
     const k = Math.abs(Math.round(x * 7 + z * 13)) % 2;
     const sector = Math.atan2(z, x) / (Math.PI / 4);
     // one chunk per eighth (a quarter far out) and prototype; the two prototypes alternate across the chunk
     const key = Math.floor((sector + 4) / (far ? 2 : 1)) + ':' + (far ? 1 : 0);
     if (!this.items.has(key)) this.items.set(key, { far, list: [] });
-    this.items.get(key).list.push({ x, y, z, s: scale, ry: rotY, c: tintRgb, k, extra });
+    this.items.get(key).list.push({ x, y, z, s: scale, ry: rotY, c: tintRgb, k, extra, tall });
   }
   get count() { let n = 0; for (const v of this.items.values()) n += v.list.length; return n; }
   flush(b) {
@@ -415,7 +415,7 @@ export class PeakWoodland {
         const it = list[i];
         pos.set(it.x, it.y, it.z);
         q.setFromAxisAngle(up, it.ry + it.k * 2.1);
-        scl.set(it.s, it.s * (0.9 + 0.2 * ((i * 37) % 10) / 10), it.s);
+        scl.set(it.s, it.s * it.tall, it.s);
         mesh.setMatrixAt(i, m4.compose(pos, q, scl));
         mesh.setColorAt(i, col.setRGB(it.c[0], it.c[1], it.c[2]));
       }

@@ -35,6 +35,9 @@ export const PROPS = [
   { key: 'shrub', id: 'shrub_04', ratio: 0.12, error: 0.01, tex: 512 },
   { key: 'trashbag', id: 'trashbag', ratio: 0.3, error: 0.01, tex: 256 },
   { key: 'rock', id: 'rock_09', ratio: 0.06, error: 0.02, tex: 512 },
+  // Round 7, The Peak: granite boulders for the fallen blocks at the rock toes (pack-only group 'f4peak')
+  { key: 'f7_boulder_a', id: 'namaqualand_boulder_04', ratio: 0.014, error: 0.02, tex: 1024 },
+  { key: 'f7_boulder_b', id: 'namaqualand_boulder_03', ratio: 0.012, error: 0.02, tex: 1024 },
   // Hillside School (photo pass 2026-12-23): classroom furniture and the small things a school leaves about
   { key: 'school_desk', id: 'SchoolDesk_01', ratio: 0.16, error: 0.01, tex: 512 },
   { key: 'school_chair', id: 'SchoolChair_01', ratio: 0.12, error: 0.01, tex: 512 },

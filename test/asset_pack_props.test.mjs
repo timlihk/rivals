@@ -54,14 +54,14 @@ test('school asks for its own prop pack and nothing else', () => {
   assert.deepEqual(propGroups('pier'), [], 'pier fetches no prop pack');
   // the Peak and Headland Park fetch the scanned tree strip (round 4), and only from packs
   for (const map of ['oceanpark', 'peak']) {
-    assert.deepEqual(propGroups(map).map((g) => g.name), map === 'peak' ? ['props-f4trees', 'props-f4peak', 'props-f4bus'] : ['props-f4trees', 'props-f4near', 'props-f4park'], map);
+    assert.deepEqual(propGroups(map).map((g) => g.name), map === 'peak' ? ['props-f4trees', 'props-f4peak', 'props-f4taxi', 'props-f4bus', 'props-f7peak'] : ['props-f4trees', 'props-f4near', 'props-f4park'], map);
     // the single-file page carries a small copy of the strip instead, and a packs build never asks for that copy
     assert.deepEqual(propGroups(map, false).map((g) => g.name), ['props-f4lite'], map);
   }
   // Central and Nam Wai build their furniture in code and add the scene pass's small things from two packs only
   for (const map of ['hkcentral', 'namwai']) {
-    // (Central also takes the modelled double-deck bus for Chater Road)
-    assert.deepEqual(propGroups(map).map((g) => g.name), ['props-scenekit', 'props-scenestreet', ...(map === 'hkcentral' ? ['props-f4bus'] : [])], map);
+    // (Central also takes the modelled taxi and double-deck bus, Nam Wai its village things)
+    assert.deepEqual(propGroups(map).map((g) => g.name), ['props-scenekit', 'props-scenestreet', ...(map === 'hkcentral' ? ['props-f4taxi', 'props-f4bus'] : ['props-village'])], map);
     assert.deepEqual(propGroups(map, false), [], map + ' asks for no prop pack without packs');
   }
   // Old Town's scanned dressing is a pack-only group: fetched by a packs page, never asked for by the single file

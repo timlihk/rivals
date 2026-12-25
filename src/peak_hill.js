@@ -50,6 +50,9 @@ function farField(x, z) {
   const away = Math.max(dN, Math.abs(z - 20) - 60, ax - 110);
   y += land * H.rough * (ridged(x / 75, z / 75, 3) - 0.45) * smooth(30, 160, away) * (1 - 0.7 * smooth(350, 900, away));
   if (z < shoreZ(x)) y = Math.min(y, H.seaFloorY);
+  // (round 7) on the island side of the shore no gully cuts below the waterfront land: the sea showed through as a
+  // blue stream among Central's streets, seen from the tram overpass
+  else if (z < -60 && ax < H.islandHalfW - 500) y = Math.max(y, H.landY);
   return y;
 }
 

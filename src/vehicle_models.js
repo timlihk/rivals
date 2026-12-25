@@ -19,38 +19,42 @@ export const VEHICLE_MODEL = Object.freeze({
   f4_minibus: { length: 6.96, shell: 1.2 },
   f4_bus: { length: 12, scale: [1, 0.915, 0.965], shell: 0.8 },   // the model stands tall and wide for its length
   f4_coach: { length: 11.39, shell: 0.8 },
-  // a short car in the 4.4 m box Old Town collides with: drawn a little long
-  ...Object.fromEntries(['f4_hatch', 'f4_hatch_b', 'f4_hatch_c'].map((k) => [k, { length: 3.49, scale: [1.1, 1, 1.04], shell: 1.6 }])),
+  // drawn 4.3 m long (stretched between the wheels by the prep tool) for the 4.4 m box Old Town collides with
+  f4_hatch: { length: 4.3, shell: 1.6 },
 });
 
-const glassOf = new WeakMap();
-// Dark tinted glass, one material per map build. Named as vehicle glass: an odd-shaped pane opens a hole.
-export function modelGlass(b) {
-  let m = glassOf.get(b);
-  if (!m) {
-    m = withAO(new THREE.MeshStandardMaterial({ color: 0x0a0f12, roughness: 0.04, metalness: 0, envMapIntensity: 1.6, side: THREE.DoubleSide }), 'pbr');
-    m.name = 'Model vehicle glass';
-    Object.assign(m.userData, { seeThroughPane: true, noShadow: true, noMirror: true });
-    glassOf.set(b, m);
+// Dark tinted glass, one material for every modelled vehicle (a map may build part of itself once and keep it,
+// as Central does: a material per builder would split one map's panes over two batches). Named as vehicle
+// glass: an odd-shaped pane opens a hole.
+let glass = null;
+export function modelGlass() {
+  if (!glass) {
+    glass = withAO(new THREE.MeshStandardMaterial({ color: 0x0a0f12, roughness: 0.04, metalness: 0, envMapIntensity: 1.6, side: THREE.DoubleSide }), 'pbr');
+    glass.name = 'Model vehicle glass';
+    Object.assign(glass.userData, { seeThroughPane: true, noShadow: true, noMirror: true });
   }
-  return m;
+  return glass;
 }
 
-// The model `key` with the middle of its body at (x, y, z), nose turned by ry from +x, `len` metres long, and its
-// glass. False when the model is not part of this page: the caller builds its own vehicle.
-// always: also on a map that otherwise builds its props in code (Old Town).
-export function vehicleModel(b, key, x, y, z, ry = 0, len = VEHICLE_MODEL[key]?.length, always = false) {
+// whether vehicleModel will place `key` for this builder (the page asks for the model)
+export const modelPlaced = (b, key, always = false) => !!(VEHICLE_MODEL[key] && modelBox(key) && hasProp(key) && (!b.proceduralProps || always));
+
+export function vehicleModel(b, key, x, y, z, ry = 0, len = VEHICLE_MODEL[key]?.length, o = {}) {
   const V = VEHICLE_MODEL[key], box = modelBox(key);
-  if (!V || !box || !hasProp(key) || (b.proceduralProps && !always)) return false;
+  if (!V || !box || !hasProp(key) || (b.proceduralProps && !o.always)) return false;
   for (const m of propMaterials(key)) if (m) m.userData.noMirror = true; // not drawn again into a planar mirror
   const k = len / V.length, s = (V.scale || [1, 1, 1]).map((v) => v * k);
   // placeProp centres the model's box; the body's middle is the model's origin, a mirror arm off-centre
   const ox = box.mid[0] * s[0], oz = box.mid[2] * s[2], cs = Math.cos(ry), sn = Math.sin(ry);
-  if (placeProp(b, key, x + ox * cs + oz * sn, y, z - ox * sn + oz * cs, { fit: box.size.map((v, i) => v * s[i]), ry }) !== true) return false;
+  if (placeProp(b, key, x + ox * cs + oz * sn, y, z - ox * sn + oz * cs, { fit: box.size.map((v, i) => v * s[i]), ry, ...(o.uvRow ? { uvRow: o.uvRow } : {}), ...(o.uvMat ? { uvMat: o.uvMat } : {}) }) !== true) return false;
   const panes = modelPaneGeometry(key, x, y, z, ry, s);
   if (panes) b.add(modelGlass(b), panes);
   return true;
 }
 
 // marks the collider of a modelled vehicle: bullets that stop on it break the glass just inside
+// the double-deck bus carries three liveries (tools/p6-livery.mjs): the placeProp option for livery k
+export const BUS_LIVERIES = 3;
+export const busLivery = (k) => ({ uvMat: ['livery', 0, (((k % BUS_LIVERIES) + BUS_LIVERIES) % BUS_LIVERIES) / BUS_LIVERIES] });
+
 export const paneShell = (collider, key) => { if (collider && VEHICLE_MODEL[key]) collider.paneShell = VEHICLE_MODEL[key].shell; return collider; };

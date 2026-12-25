@@ -17,6 +17,7 @@ import { mirrorUniforms } from './surface_reflection.js';
 import { wetGround, wetU } from './wet_ground.js';
 import { wetSurfaceHook } from './wet_surfaces.js';
 import { paintDamageGLSL } from './paint_damage.js';
+import { nwReal } from './namwai_real.js';
 
 export const NW_U = { nwTime: WX_UNIFORMS.wxTime, nwSun: { value: NW_SUN }, nwV: NW_VILLAGE, nwWetBase: NW_WET };
 
@@ -185,11 +186,11 @@ const seedOf = (rgb) => (rgb[0] * 7.3 + rgb[1] * 3.1 + rgb[2] * 5.7) % 1;
 export const nwPlaster = (rgb, flake = 0.7) => nwMat('plaster', rgb, [flake, 0, 1, seedOf(rgb)]);
 export const nwTile = (rgb, w = 0.1, h = 0.1) => nwMat('tile', rgb, [w, h, 1, seedOf(rgb)]);
 export const nwBrick = (rgb) => nwMat('brick', rgb, [0, 0, 1, seedOf(rgb)]);
-export const nwConc = (rgb, dirt = 1) => nwMat('conc', rgb, [0, 0, dirt, seedOf(rgb)]);
+export const nwConc = (rgb, dirt = 1) => nwReal(nwMat('conc', rgb, [0, 0, dirt, seedOf(rgb)]), 'conc');
 export const nwRoof = (rgb) => nwMat('roof', rgb, [0, 0, 1, seedOf(rgb)]);
 const noWx = (m) => { setWetClass(m, 0, 0); return m; };
-export const nwGround = () => noWx(nwMat('ground', [0.5, 0.5, 0.5], [0, 0, 1, 0], { key: 'nw' }));
-export const nwLane = (width) => noWx(nwMat('lane', [0.5, 0.5, 0.5], [width / 2, 0, 1, width]));
+export const nwGround = () => nwReal(noWx(nwMat('ground', [0.5, 0.5, 0.5], [0, 0, 1, 0], { key: 'nw' })), 'ground');
+export const nwLane = (width) => nwReal(noWx(nwMat('lane', [0.5, 0.5, 0.5], [width / 2, 0, 1, width])), 'lane');
 export const nwRoad = (width) => noWx(nwMat('road', [0.5, 0.5, 0.5], [width / 2, 0, 1, width]));
 // amp: wave height factor; shallow 0..1 (muddy tidal water against deep water)
 // weirZ, flow: a stream running towards -z with a weir at weirZ (flow 1: the stream, 2: the fall over the weir)

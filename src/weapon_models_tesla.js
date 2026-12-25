@@ -198,7 +198,7 @@ export function buildTesla(M) {
     group: g, muzzle: new THREE.Vector3(0, 0, -0.61), sightY, parts: { glow, spin },
     grip: { r: 'pistol', l: 'fore' },
     hands: { r: [0, -0.062, 0.098, 0.17, -0.34, 0.42, 0, -0.95, 0.3, 1, 0, 0.3], l: [0, -0.071, -0.2, -0.32, -0.38, 0.04, 0, 0, 1, -0.25, -1, 0] },
-    hip: [0.11, -0.115, -0.27], hipRot: [0, 0.03, 0], adsZ: -0.2, kick: 0.006,
+    hip: [0.11, -0.127, -0.2], hipRot: [0, 0.06, 0], adsZ: -0.2, kick: 0.006,
     reloadPose: [-0.06, 0.03, -0.05, 0.4, 0.15], flashCol: [1.4, 1.9, 3.2],
   };
 }

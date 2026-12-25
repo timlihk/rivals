@@ -30,6 +30,7 @@ export class Ragdoll {
     this.h = 0.1; // length of the last sub-step (s)
     this.maxSpeed = 0; this.still = 0; this.impact = 0; this.h = 0;
     this.busy = 0;
+    this.lying = 0; // s the whole body has been slower than cfg.lieSpeed (down, but not yet asleep)
   }
 
   stick(a, b, len, k = 1, mode = EQ) {
@@ -50,7 +51,7 @@ export class Ragdoll {
     q[o] = p[o] - vx * dt; q[o + 1] = p[o + 1] - vy * dt; q[o + 2] = p[o + 2] - vz * dt;
   }
 
-  wake() { this.asleep = false; this.still = 0; }
+  wake() { this.asleep = false; this.still = 0; this.lying = 0; }
 
   // Advance by dt (split into steps of at most cfg.maxStep; faster bodies get shorter steps so they do not
   // tunnel). limits(): optional extra joint limits run inside every iteration.
@@ -65,6 +66,19 @@ export class Ragdoll {
     this.h = h;
     for (let i = 0; i < n; i++) this._sub(solids, limits);
     if (this.maxSpeed < C.sleepSpeed) { this.still += dt; if (this.still > C.sleepTime) this.asleep = true; } else this.still = 0;
+    // A body that is down but kept creeping (filmed in the real game turning flat on a rubble heap at 1 m/s for
+    // more than two seconds, and passed along the heap's boxes) is braked to rest: once it has been slower than
+    // lieSpeed with at least lieShare of its particles resting on something for lieTime, its speed eases to
+    // nothing over lieEase, then it sleeps.
+    if (!(C.lieTime > 0)) return;
+    let down = 0;
+    for (let i = 0; i < this.n; i++) down += this.touch[i];
+    if (this.maxSpeed < C.lieSpeed && down >= this.n * C.lieShare) this.lying += dt; else this.lying = 0;
+    if (this.lying > C.lieTime) {
+      const k = Math.max(0, 1 - (this.lying - C.lieTime) / C.lieEase);
+      this._rescale(k);
+      if (k <= 0) this.asleep = true;
+    }
   }
 
   _rescale(k) {
@@ -134,7 +148,11 @@ export class Ragdoll {
           // centre inside the box: leave through the nearest face (the way it came in when that is clear)
           const ex = Math.min(x - c.minX, c.maxX - x), ey = Math.min(y - c.minY, c.maxY - y), ez = Math.min(z - c.minZ, c.maxZ - z);
           nx = ny = nz = 0;
+          // ... but a centre just under the top of a low box (a step, a piece of a rubble heap) goes up onto it:
+          // sent out sideways it lands inside the next box of the heap and is passed along it for ever
+          const up = c.maxY - y;
           if (ey <= ex && ey <= ez) { ny = y - c.minY < c.maxY - y ? -1 : 1; pen = ey + r; }
+          else if (up <= C.stepUp) { ny = 1; pen = up + r; }
           else if (ex <= ez) { nx = x - c.minX < c.maxX - x ? -1 : 1; pen = ex + r; }
           else { nz = z - c.minZ < c.maxZ - z ? -1 : 1; pen = ez + r; }
         }
@@ -191,6 +209,7 @@ const POOL = [];
 
 function wakePrime(rd) {
   rd.asleep = false;
+  rd.lying = 0;
   rd.still = 0.1;
   rd.impact = 0.1;
   rd.maxSpeed = 0.1;

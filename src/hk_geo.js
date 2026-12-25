@@ -35,6 +35,17 @@ export function flatPoly(pts, y) {
   return g;
 }
 
+// Flat layers lying on the road a few millimetres apart (track bed 6 mm, rail heads 9, paint 11, ground marks up
+// to 16): the depth buffer tells them apart only close by (near plane 0.07 m: about 1 mm of depth at 35 m), so
+// from the drone's height each one came and went from frame to frame. A layer of rank n is drawn n steps
+// nearer in depth-buffer units, which holds the order at any distance; the heights stay as they are.
+// Ranks: 1 track bed, 2 rail heads, 3 paint and road lettering, 4 marks blended over all of them.
+export function groundLayer(mat, rank) {
+  if (!mat) return mat;
+  mat.polygonOffset = true; mat.polygonOffsetFactor = -rank; mat.polygonOffsetUnits = -4 * rank;
+  return mat;
+}
+
 // Flat strip of width w from (ax, az) to (bx, bz) at height y (road markings, rails) — direct quad, no Earcut.
 export function strip(ax, az, bx, bz, w, y) {
   const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;

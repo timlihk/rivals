@@ -10,7 +10,7 @@ import minibus from './vpanes_f4_minibus.js';
 import coach from './vpanes_f4_coach.js';
 import hatch from './vpanes_f4_hatch.js';
 
-export const MODEL_PANES = Object.freeze({ f4_bus: bus, f4_taxi: taxi, f4_minibus: minibus, f4_coach: coach, f4_hatch: hatch, f4_hatch_b: hatch, f4_hatch_c: hatch });
+export const MODEL_PANES = Object.freeze({ f4_bus: bus, f4_taxi: taxi, f4_minibus: minibus, f4_coach: coach, f4_hatch: hatch });
 
 // size [x, y, z] and centre of a model's box in metres
 export function modelBox(key) {

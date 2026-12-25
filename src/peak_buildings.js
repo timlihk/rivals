@@ -1,5 +1,6 @@
 // Multi-storey West Lookout Building (1F/2F/3F/Top Viewing Deck y=16..28), East Tram Terminus &
 // double-height vaulted Tram Shed (1F/2F/Roof y=16..24), and Glazed Plaza Skybridge (y=20).
+import { crownGeometry } from './peak_crown.js';
 import { slab, wallRun } from './prefabs_large.js';
 import { noCast } from './peak_far.js';
 import { addStair } from './peak_terrain.js';
@@ -151,6 +152,7 @@ function buildWestLookout(b, M, P) {
   slab(b, P.pavePlaza, -46.0, L.topDeckY - 0.36, -12.0, -28.0, L.topDeckY, 0.5, { surface: 'stone' });
   // Flared architectural bronze soffit overhang & support piers from 3F (clear of stairs)
   b.box(noCast(P.canopyBronze), -37.0, L.topDeckY - 0.48, -5.75, 20.6, 0.24, 15.0, { collide: false });
+  b.add(noCast(P.canopyBronze), crownGeometry()); // the crescent the deck sits in (src/peak_crown.js)
   for (const px of [-45.4, -28.6]) for (const pz of [-11.4, -0.1]) {
     slab(b, P.stuccoSlate, px - 0.35, L.roofY, pz - 0.35, px + 0.35, L.topDeckY - 0.36, pz + 0.35, { surface: 'metal' });
   }

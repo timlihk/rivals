@@ -5,8 +5,11 @@
 // Preallocated: a blast changes numbers only. The sheet also holds the smoke stills of the particle atlas.
 import * as THREE from 'three';
 import { FIREBALL as F } from './fx_look.js';
+import { PARTICLES } from './config_gunfeel.js';
 import { embeddedBlob } from './asset_embed.js';
 import { decodePhoto } from './asset_image.js';
+
+const LIGHT = PARTICLES.light;
 
 export const KIND = Object.freeze({ bookA: 0, bookB: 1, skirt: 2, shell: 3 });
 export const SHEET = Object.freeze({ cols: 8, rows: 6, frames: 20, smoke: [40, 41], width: 2048, height: 1536, file: 'fx/blast.webp' });
@@ -18,7 +21,7 @@ attribute vec4 iTone;  // dust colour, opacity
 attribute vec3 iHeat;  // flame gain, local openness, floor height (m)
 uniform mat4 uToPrevClip;
 varying vec2 vUvA; varying vec2 vUvB; varying float vMix; varying vec2 vLocal;
-varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise; varying float vNear;
+varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise; varying float vNear; varying float vSunF;
 #include <fog_pars_vertex>
 vec2 cellUv(float cell, vec2 q) {
   return (vec2(mod(cell, ${SHEET.cols}.0), ${SHEET.rows - 1}.0 - floor(cell / ${SHEET.cols}.0)) + q) / vec2(${SHEET.cols}.0, ${SHEET.rows}.0);
@@ -36,7 +39,7 @@ void main() {
   vUvA = cellUv(book + at, q);
   vUvB = cellUv(book + min(at + 1.0, ${SHEET.frames - 1}.0), q);
   vMix = iPlay.y - at;
-  vLocal = position.xy * 2.0; vKind = iPlay.x; vTone = iTone; vHeat = iHeat.xy; vSpin = iPlay.z;
+  vLocal = position.xy * 2.0; vKind = iPlay.x; vTone = iTone; vHeat = vec2(iHeat.x, mod(iHeat.y, 2.0)); vSunF = step(1.5, iHeat.y); vSpin = iPlay.z;
   vSoft = iPlay.x < 1.5 ? 1.0 / clamp(iPos.w * ${F.softShare.toFixed(3)}, 0.2, ${F.softMax.toFixed(2)}) : 0.0;
   // height over the floor in fade bands: an upright card must not end in a straight line on the ground
   vNear = iPlay.x < 1.5 ? smoothstep(iPos.w * 0.12, iPos.w * 0.40, -mvPosition.z) : 1.0;
@@ -49,18 +52,19 @@ const FRAG = /* glsl */`
 uniform sampler2D uMap; uniform sampler2D uDepthTex; uniform float uDepthMode;
 uniform vec3 uAmb; uniform float uSunPower;
 varying vec2 vUvA; varying vec2 vUvB; varying float vMix; varying vec2 vLocal;
-varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise; varying float vNear;
+varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise; varying float vNear; varying float vSunF;
 #include <fog_pars_fragment>
 void main() {
   vec4 t = mix(texture2D(uMap, vUvA), texture2D(uMap, vUvB), vMix);
   vec3 glow = vec3(0.0), body; float a;
-  vec3 light = uAmb * mix(0.62, 1.0, vHeat.y);
+  float sunP = min(1.0, uSunPower);
+  vec3 light = uAmb * mix(0.62, 1.0, vHeat.y) * mix(${LIGHT.shade.toFixed(2)}, 1.0, mix(1.0, vSunF, sunP));
   if (vKind < 1.5) {
     a = t.a * vTone.a * vNear;
     a *= smoothstep(0.0, 1.0, vRise + 0.7 * (t.g - 0.35));
     if (a < 0.004) discard;
     float flame = max(smoothstep(0.03, 0.30, t.r - t.b), smoothstep(0.30, 0.75, t.b));
-    body = (t.rgb * ${F.smokeGain.toFixed(2)} + vTone.rgb * ${F.smokeTint.toFixed(3)}) * light * (1.0 + 0.35 * uSunPower * vHeat.y * (0.5 + 0.5 * vLocal.y)) * (1.0 - flame);
+    body = (t.rgb * ${F.smokeGain.toFixed(2)} + vTone.rgb * ${F.smokeTint.toFixed(3)}) * light * (1.0 + 0.35 * uSunPower * vSunF * (0.5 + 0.5 * vLocal.y)) * (1.0 - flame);
     glow = t.rgb * flame * vHeat.x;
     if (uDepthMode > 0.5 && vPrevClip.w > 0.01) {
       vec2 p = vPrevClip.xy / vPrevClip.w * 0.5 + 0.5;
@@ -98,7 +102,7 @@ void main() {
 
 const NO_FLOOR = -1e4; // a burst in mid-air
 const newBall = () => ({ kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size0: 1, size1: 1, rot: 0, spin: 0, flip: 1,
-  start: 0, heat: 1, alpha: 1, open: 1, floor: NO_FLOOR, r: 1, g: 1, b: 1, flame: 0, drag: F.drag, end: SHEET.frames - 1, cut: F.smokeFrame });
+  start: 0, heat: 1, alpha: 1, open: 1, sun: 1, floor: NO_FLOOR, r: 1, g: 1, b: 1, flame: 0, drag: F.drag, end: SHEET.frames - 1, cut: F.smokeFrame });
 const DEFAULTS = Object.freeze({ kind: 0, size0: 1, delay: 0, rot: 0, spin: 0, flip: 1, start: 0, heat: 1, alpha: 1, open: 1, floor: NO_FLOOR, flame: 0, drag: F.drag, end: SHEET.frames - 1, cut: F.smokeFrame });
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -177,7 +181,7 @@ export class Fireballs {
     b.kind = q.kind; b.x = q.pos.x; b.y = q.pos.y; b.z = q.pos.z;
     b.vx = q.vel?.x || 0; b.vy = q.vel?.y || 0; b.vz = q.vel?.z || 0;
     b.age = -q.delay; b.life = q.life; b.size0 = q.size0; b.size1 = q.size1; b.rot = q.rot; b.spin = q.spin; b.flip = q.flip;
-    b.start = q.start; b.heat = q.heat; b.alpha = q.alpha; b.open = q.open; b.floor = q.floor ?? NO_FLOOR; b.r = q.color.r; b.g = q.color.g; b.b = q.color.b;
+    b.start = q.start; b.heat = q.heat; b.alpha = q.alpha; b.open = q.open; b.sun = q.sun === undefined ? (this.sunAt ? this.sunAt(q.pos, q.size1) : 1) : q.sun; b.floor = q.floor ?? NO_FLOOR; b.r = q.color.r; b.g = q.color.g; b.b = q.color.b;
     b.flame = q.flame > 0 ? q.flame : 0; b.drag = q.drag >= 0 ? q.drag : F.drag; b.end = q.end; b.cut = q.cut;
     return b;
   }
@@ -198,7 +202,7 @@ export class Fireballs {
       play[j] = b.kind; play[j + 1] = !book ? 0 : b.flame > 0 ? timedFrame(b.age, b.life, b.flame, b.start, b.end, b.cut) : bookFrame(t, b.start); play[j + 2] = b.rot + b.spin * t; play[j + 3] = b.flip;
       tone[j] = b.r; tone[j + 1] = b.g; tone[j + 2] = b.b;
       tone[j + 3] = b.age < 0 ? 0 : b.alpha * (book ? 1 - smooth(F.fadeFrom, 1, t) : (1 - t) ** 1.5);
-      heat[w * 3] = b.heat; heat[w * 3 + 1] = b.open; heat[w * 3 + 2] = b.floor;
+      heat[w * 3] = b.heat; heat[w * 3 + 1] = Math.min(0.99, b.open) + (b.sun > 0.5 ? 2 : 0); heat[w * 3 + 2] = b.floor;
       w++;
     }
     const idle = w === 0 && this.n === 0 && this.settled;

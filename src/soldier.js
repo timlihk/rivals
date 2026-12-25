@@ -16,7 +16,7 @@ import { teamControl, TEAM_IDS } from './soldier_team.js';
 import { FACE_COUNT, faceOf, kindIndex } from './soldier_look.js';
 import { FaceRig } from './soldier_face_rig.js';
 import { TRAVERSE } from './soldier_config.js';
-import { foldTorso, leanSpine, traverseWeights } from './soldier_traverse.js';
+import { faceDistance, hangShift, leanSpine, traverseWeights } from './soldier_traverse.js';
 import { Rig } from './soldier_rig.js';
 import { Locomotion } from './soldier_motion.js';
 import { aimUpperBody, placeGun, gripGun, slideLegs } from './soldier_pose.js';
@@ -127,7 +127,9 @@ export function buildSoldier(M, opts = {}) {
       st.rig.detail = detail;
       st.loco.detail = detail;
       const snap = dt === 0;
-      st.aimPitch += (pitch - st.aimPitch) * (snap ? 1 : ease(SOLDIER.aimRate, dt));
+      // the frame a round leaves, the weapon stays on the line it was fired along: the shooter's aim has already
+      // jumped by the game's recoil, and the model follows it from the next frame on (see Handling.fired)
+      st.aimPitch += (pitch - st.aimPitch) * (snap ? 1 : st.handling.shot ? 0 : ease(SOLDIER.aimRate, dt));
       st.crouch += (crouch - st.crouch) * (snap ? 1 : ease(SOLDIER.crouchRate, dt));
       st.air += ((onGround ? 0 : 1) - st.air) * (snap ? 1 : ease(onGround ? SOLDIER.landRate : SOLDIER.airRate, dt));
       st.slide += (slide - st.slide) * (snap ? 1 : ease(SOLDIER.crouchRate * 1.5, dt));
@@ -163,8 +165,12 @@ export function buildSoldier(M, opts = {}) {
       // standing: the weight drifts slowly from one leg to the other over the planted boots
       I.shiftX += idleShift(M.swayT, L.stand * (1 - st.crouch) * stand);
       if (move?.lean) I.shiftX += move.lean * TRAVERSE.hipShare / k;
-      I.travel = travel;
-      if (travel) I.drop += TRAVERSE.hipDrop * travel.tuck * (1 - TRAVERSE.standLift * travel.pull);
+      I.travel = travel; I.fold = travel ? TRAVERSE.fold * travel.fold : 0;
+      if (travel && travel.kind === 'mantle') {
+        travel.shift = hangShift(faceDistance(root, travel.grip), travel.near) / k;
+        I.drop += TRAVERSE.mantle.drop * travel.hang; I.shiftZ -= travel.shift;
+      }
+      else if (travel) I.drop += TRAVERSE.vault.hipDrop * travel.tuck;
       st.react.legs(I);
       L.solve(dt);
       slideLegs(st.rig, st.loco.hip, st.slide);
@@ -180,7 +186,6 @@ export function buildSoldier(M, opts = {}) {
       if (travel) _mod.low = Math.max(_mod.low, travel.plant);
       aimUpperBody(st.rig, carry, st.aimPitch, torso.rotation.x, _mod);
       st.react.upper(st.rig);
-      if (travel) foldTorso(st.rig, travel.fold);
       if (st.wasPeeking) leanSpine(st.rig, move.lean, move.eyeHeight, st.peekBase);
       if (st.flashT > 0 && (st.flashT -= dt) <= 0 && st.body) st.body.material = st.baseMat;
       const carryLow = H.low;

@@ -52,9 +52,16 @@ const FILES = {
   // Round 4 props pass (pack-only groups 'f4peak', 'f4school'): vehicles of src/vehicle_models.js
   f4_tree_a: ['props/f4_tree_a.glb'], f4_tree_b: ['props/f4_tree_b.glb'], f4_palm: ['props/f4_palm.glb'],
   f4_chair: ['props/f4_chair.glb'],
+  // Round 7, The Peak (pack-only group 'f7peak'): granite boulders of src/peak_boulders.js
+  f7_boulder_a: ['props/f7_boulder_a.glb'], f7_boulder_b: ['props/f7_boulder_b.glb'],
   f4_taxi: ['props/f4_taxi.glb'], f4_minibus: ['props/f4_minibus.glb'], f4_bus: ['props/f4_bus.glb'], f4_coach: ['props/f4_coach.glb'],
-  // Round 6 (pack-only group 'f4town'): Old Town's hatchback in three paints
-  f4_hatch: ['props/f4_hatch.glb'], f4_hatch_b: ['props/f4_hatch_b.glb'], f4_hatch_c: ['props/f4_hatch_c.glb'],
+  // Round 6 (pack-only group 'f4town'): Old Town's hatchback (three paints in one atlas)
+  f4_hatch: ['props/f4_hatch.glb'],
+  // Nam Wai's village things (src/namwai_village.js; the pack-only 'village' group): one file with one material
+  // (tools/city/village_pack.sh), a node a thing, so a square of the map draws all of them as one mesh
+  sc_bike: ['props/sc_village.glb', 'bike'], sc_aircon: ['props/sc_village.glb', 'aircon'], sc_aircon_old: ['props/sc_village.glb', 'aircon_old'], sc_cement: ['props/sc_village.glb', 'cement'],
+  sc_bucket: ['props/sc_village.glb', 'bucket'], sc_broom: ['props/sc_village.glb', 'broom'], sc_tyre: ['props/sc_village.glb', 'tyre'], sc_box: ['props/sc_village.glb', 'box'], sc_vcrate: ['props/sc_village.glb', 'vcrate'],
+  sc_vpcrate: ['props/sc_village.glb', 'crate'], sc_vjerry: ['props/sc_village.glb', 'jerry'], sc_vlpg: ['props/sc_village.glb', 'lpg'], sc_vchest: ['props/sc_village.glb', 'toolchest'],
 };
 
 const PROPS = new Map(); // key -> { parts: [{ geo, mat }], box: THREE.Box3 }
@@ -223,7 +230,7 @@ export const hasProp = key => PROPS.has(key) || keep.has(FILES[key]?.[0]);
 export const propMaterials = key => PROPS.get(key)?.parts.map(p => p.mat) || (hasProp(key) ? [previewMaterial(key)].filter(Boolean) : []);
 
 // Places a copy of prop `key` into WorldBuilder b. The model is first turned by o.pre ([rx, ry, rz]),
-// then its bounding box is centred on (x, z) with its base at y, scaled to o.fit = [w, h, d] (or by o.s,
+// (o.uvRow: see below) then its bounding box is centred on (x, z) with its base at y, scaled to o.fit = [w, h, d] (or by o.s,
 // uniform), and finally rotated by o.ry about the vertical axis. Returns false if the prop is missing.
 export function placeProp(b, key, x, y, z, o = {}) {
   const p = PROPS.get(key);
@@ -240,6 +247,15 @@ export function placeProp(b, key, x, y, z, o = {}) {
   _m.premultiply(_t.makeScale(_s.x, _s.y, _s.z));
   _m.premultiply(_t.makeRotationY(o.ry || 0));
   _m.premultiply(_t.makeTranslation(x, y, z));
-  for (const part of p.parts) b.add(part.mat, part.geo.clone().applyMatrix4(_m));
+  for (const part of p.parts) {
+    const geo = part.geo.clone().applyMatrix4(_m);
+    // o.uvRow = [vMax, du]: every corner whose v is under vMax has its u moved by du (a model whose atlas holds
+    // the same part in several paints side by side, tools/p6-atlas.mjs)
+    if (o.uvRow && geo.attributes.uv) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) if (uv.getY(i) < o.uvRow[0]) uv.setX(i, uv.getX(i) + o.uvRow[1]); }
+    // o.uvMat = [material name, du, dv]: the part of that material has its uv moved (a livery picture that holds
+    // several liveries one under another, tools/p6-vehicle-lib.mjs paintLivery)
+    if (o.uvMat && part.mat.name === o.uvMat[0] && geo.attributes.uv) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + o.uvMat[1], uv.getY(i) + o.uvMat[2]); }
+    b.add(part.mat, geo);
+  }
   return true;
 }

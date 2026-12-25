@@ -1,11 +1,13 @@
 // Signs of the Hong Kong Central map: bilingual street name plates with the mapped street names, bus and
 // tram stop flags, a generic station sign and the painted LOOK RIGHT / LOOK LEFT road text. Everything is
 // drawn into one canvas atlas when the map loads (no downloaded images, no brand names or logos).
+import { signFittings } from './sign_fittings.js';
 import * as THREE from 'three';
 import { withAO } from './materials.js';
 import { splitName } from './hk_data.js';
 import { boxGeo, cylGeo, place } from './geo.js';
 import { HK_SIGNS } from './hk_config.js';
+import { groundLayer } from './hk_geo.js';
 import { signFaceGeo } from './sign_geo.js';
 import { lightProp } from './destruct_registry.js';
 
@@ -88,6 +90,7 @@ export const signPost = lightProp('sign', function signPost(b, M, key, x, z, ry,
   b.add(steel, place(cylGeo(0.04, 0.045, y + h / 2, 8), x, (y + h / 2) / 2, z));
   b.add(M.paint(0.2, 0.21, 0.22), place(boxGeo(w + 0.04, h + 0.04, 0.035, 0.005), x, y, z, ry));
   signFace(b, M, key, x, y, z, w, h, ry);
+  signFittings(b, steel, x, 0, z, y + h / 2, 0.045); // the plate is read from both sides: no rails on it
   b.collider(x - 0.06, 0, z - 0.06, x + 0.06, y + h / 2, z + 0.06, { surface: 'metal' });
 });
 
@@ -104,7 +107,7 @@ export function roadText(b, M, key, x, z, w, d, ry = 0) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  b.add(A.mat, g);
+  b.add(groundLayer(A.mat, 3), g); // the atlas material is shared with the upright plates, which a few depth steps do not move
 }
 
 export const signKeys = (M) => [...atlas(M).cells.keys()];

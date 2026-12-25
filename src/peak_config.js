@@ -184,4 +184,6 @@ export const PEAK_SIGNS = Object.freeze([
   ['arcade', '商場', 'ARCADE', '#22262b', '#f2efe4'],
   ['deckup', '觀景台 ↑', 'VIEWING DECK', '#22262b', '#f2efe4'],
   ['gallery', '展覽廊', 'GALLERY', '#22262b', '#f2efe4'],
+  // the registration plate every Hong Kong man-made slope and retaining wall carries (an invented number)
+  ['slope', '斜坡編號', 'SLOPE No. 11SW-X/R 000', '#e8e5da', '#1c3b64'],
 ]);

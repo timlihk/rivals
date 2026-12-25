@@ -18,6 +18,10 @@ export const SC_SIGNS = [
   ['level1', '一樓', 'LEVEL 1', '#e8e4d8', '#22313a'], ['level2', '二樓', 'LEVEL 2', '#e8e4d8', '#22313a'],
   ['level3', '三樓', 'LEVEL 3', '#e8e4d8', '#22313a'], ['level4', '四樓', 'LEVEL 4', '#e8e4d8', '#22313a'],
 ];
+// Room plates beside the teaching level's doors: [key, number, Chinese, English], and the floor directory.
+export const SC_PLATES = [['r301', '301', '課室', 'CLASSROOM'], ['r302', '302', '課室', 'CLASSROOM'], ['r303', '303', '實驗室一', 'LAB 1'], ['r304', '304', '實驗室二', 'LAB 2']];
+export const SC_DIRECTORY = [['4', '正門 · 巴士站', 'MAIN ENTRANCE · BUS'], ['3', '課室 301-302 · 實驗室 303-304 · 食堂', 'CLASSROOMS · LABS · CANTEEN'],
+  ['2', '圖書館 · 美術室 · 音樂室 · 球場', 'LIBRARY · ART · MUSIC · COURT'], ['1', '體育館 · 泳池', 'GYM · POOL']];
 export const SC_NOTICES = ['notice1', 'notice2', 'notice3', 'notice4'];
 const cache = new WeakMap();
 
@@ -116,10 +120,30 @@ function atlas(M) {
   ctx.fillStyle = '#e8e4d8';
   text(ctx, '教學大樓  MAIN BUILDING', SW / 2, 8 * CH + CH / 2, SW - 48, 36, '700');
   cell('name', 0, 8 * CH, SW, CH);
+  SC_PLATES.forEach(([key, no, zh, en], i) => {   // room plates: the number large, the room's name in both languages under a rule
+    const px = (i % 4) * 128, py = 9 * CH;
+    ctx.fillStyle = '#1d4f6e'; ctx.fillRect(px, py, 128, CH);
+    ctx.fillStyle = '#f4f1e6'; text(ctx, no, px + 34, py + CH / 2, 56, 30, '800');
+    ctx.fillRect(px + 64, py + 10, 1.5, CH - 20);
+    text(ctx, zh, px + 96, py + 22, 56, 17, '600'); text(ctx, en, px + 96, py + 45, 56, 10, '700');
+    cell(key, px, py, 128, CH);
+  });
+  { const dy = 10 * CH, dh = 256;                  // the directory: a head and a row a level, top level first
+    ctx.fillStyle = '#e8e4d8'; ctx.fillRect(0, dy, SW, dh);
+    ctx.fillStyle = '#1d4f6e'; ctx.fillRect(0, dy, SW, 46);
+    ctx.fillStyle = '#f4f1e6'; text(ctx, '樓層指南  DIRECTORY', SW / 2, dy + 24, SW - 60, 26, '700');
+    SC_DIRECTORY.forEach(([lv, zh, en], i) => {
+      const ry = dy + 46 + i * 52;
+      if (i % 2) { ctx.fillStyle = 'rgba(29,79,110,0.07)'; ctx.fillRect(0, ry, SW, 52); }
+      ctx.fillStyle = '#1d4f6e'; ctx.fillRect(14, ry + 8, 40, 36);
+      ctx.fillStyle = '#f4f1e6'; text(ctx, lv, 34, ry + 27, 30, 26, '800');
+      ctx.fillStyle = '#22313a'; text(ctx, zh, 68 + 215, ry + 18, 430, 19, '600'); text(ctx, en, 68 + 215, ry + 39, 430, 12, '700');
+    });
+    cell('directory', 0, dy, SW, dh); }
   SC_NOTICES.forEach((key, i) => { const ny = i * NH; notice(ctx, SW, ny, SW, NH, 17 + i * 37); cell(key, SW, ny, SW, NH); });   // the right half of the atlas
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const mat = withAO(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.02 }), 'simple');
+  const mat = withAO(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.02, emissiveMap: tex, emissive: new THREE.Color(SC_SIGN_LAMP, SC_SIGN_LAMP * 0.93, SC_SIGN_LAMP * 0.8) }), 'simple');
   const out = { cells, mat };
   cache.set(M, out);
   return out;
@@ -139,6 +163,9 @@ export function signFace(b, M, key, x, y, z, w, h, ry = 0, t = 0.02, mat = null)
 // One-sided plate on a wall: (x, z) on the wall surface, n = outward normal [nx, nz].
 // With P (the school's materials) the plate is the face of a folded steel tray SC_SIGN.d deep whose rim shows
 // SC_SIGN.rim round the print, hung SC_SIGN.gap off the wall on two rails (drawn only).
+// Signs carry a share of their print as lamp light, as the room finishes do (school_look.js LAMP): without it the
+// indoor ones are black on the low tier, which has no light indoors to show them by.
+export const SC_SIGN_LAMP = 0.24;
 export const SC_SIGN = { d: 0.03, rim: 0.022, gap: 0.012 };
 export function wallSign(b, M, key, x, y, z, w, h, n, P = null) {
   const ry = Math.atan2(n[0], n[1]);

@@ -21,6 +21,7 @@ import { canopyHillMaterial, cityFacadeMaterial } from './peak_far_mats.js';
 import { addIndoorLamps } from './peak_indoor.js';
 import { stonePanel, ceilingTile, interiorStone, platformTile, boardSoffit, rooflight, glazing, shopRoom, ironwork, tactilePaving, settPaving } from './peak_arch_mats.js';
 import { signMaterial } from './peak_signs.js';
+import { catchMesh } from './peak_catch_fence.js';
 import { peakPosterMaterial } from './peak_interior.js';
 
 const caches = new WeakMap();
@@ -59,6 +60,7 @@ export function peakMaterials(M) {
     rockCut: rockCutMaterial(M),
     rockFar: rockCutMaterial(M, true),
     slopeNet: slopeNettingMaterial(M),
+    catchMesh: catchMesh(),
     tileLookout: stonePanel(M, 0.80, 0.76, 0.68, 'stone-lookout'),
     tileTerminus: stonePanel(M, 0.63, 0.61, 0.57, 'stone-terminus'),
     canopyMetal: canopyMetal(M, 0.30, 0.34, 0.38, 'canopy-zinc'),

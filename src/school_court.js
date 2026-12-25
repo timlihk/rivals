@@ -12,6 +12,9 @@ const f = (v) => v.toFixed(2);
 export const SC_COURT_PLAY = { hx: (x1 - x0) / 2 - 1, hz: (z1 - z0) / 2 - 1, zc: (z0 + z1) / 2 };
 const { hx: HX, hz: HZ, zc: ZC } = SC_COURT_PLAY, [GL, GW] = M.ghost, FX = HX - M.keyL;
 
+// The same fills for the tiers compiled without the markings (their lines are geometry): 1 inside a key or the
+// centre circle of the court at world xz q, as one expression.
+export const SC_COURT_FILL_EXPR = `max(step(max(abs(abs(q.x)-${f(FX + M.keyL / 2)})-${f(M.keyL / 2)},abs(q.y-${f(ZC)})-${f(M.keyW)}),0.),step(length(vec2(q.x,q.y-${f(ZC)})),${f(M.centre)}))`;
 export const SC_COURT_MARKS_GLSL = `
 // cover of a line of half width hw, d from its centre, by a pixel of half width pix
 float scCov(float d,float hw,float pix){return clamp((min(hw,d+pix)-max(-hw,d-pix))/(2.*pix),0.,1.);}

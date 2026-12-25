@@ -3,6 +3,7 @@
 // with counters, canopies and generic bilingual menu boards, queue corrals with shade canopies, direction
 // signs, and breakable maintenance supply crates.
 // Map data (c) OpenStreetMap contributors (ODbL).
+import { hutWalls, roofAndEaves, cornerBoards, battens, serviceDoor, louvre, conduit, awning } from './oceanpark_kiosk.js';
 import { guardrail, streetLamp, litterBin } from './hk_props.js';
 import { crate } from './world.js';
 import { oceanparkGround } from './oceanpark_ground.js';
@@ -61,11 +62,20 @@ function kioskBooth(b, M, P, x, y, z, ry, signKey, ci) {
   const canopy = opPaint(M, OP_PAINT.canopy, ci);
   const trim = opPaint(M, OP_PAINT.ride, (ci + 2) % OP_PAINT.ride.length);
   const fz = Math.cos(ry) >= 0 ? 1 : -1; // front direction along +z or -z
-  // Main closed kiosk volume + plinth + overhanging roof
+  const W = hutWalls(x, z, w, d, fz), front = z + fz * d / 2;
+  // Main closed kiosk volume + plinth; the roof, eaves, boards and awning are dressing (src/oceanpark_kiosk.js)
   b.box(P.kerb, x, y + 0.14, z, w + 0.2, 0.28, d + 0.2, { collide: false });
   b.box(body, x, y + h / 2, z, w, h, d, { surface: 'concrete', c: 0.03 });
-  b.box(canopy, x, y + h + 0.06, z + fz * 0.45, w + 1.1, 0.28, d + 1.5, { collide: false, c: 0.03 });
-  b.box(trim, x, y + h - 0.1, z + fz * (d / 2 + 1.18), w + 1.12, 0.26, 0.08, { collide: false });
+  roofAndEaves(b, P, trim, x, y, z, w, d, h, fz);
+  cornerBoards(b, trim, x, y + 0.28, z, w, d, h - 0.28);
+  const doorAt = z - fz * 0.35;
+  battens(b, body, W.left, z - d / 2, z + d / 2, y + 0.28, y + h - 0.2, [doorAt - 0.62, doorAt + 0.62]);
+  battens(b, body, W.right, z - d / 2, z + d / 2, y + 0.28, y + h - 0.2);
+  battens(b, body, W.back, x - w / 2, x + w / 2, y + 0.28, y + h - 0.2);
+  serviceDoor(b, P, trim, W.left, doorAt, y + 0.28);
+  louvre(b, P, W.right, z - fz * 0.5, y + 2.5);
+  conduit(b, P, W.right, z + fz * 0.85, y, h - 0.2);
+  awning(b, P, canopy, trim, x, y + h - 0.24, front, fz, w + 0.5);
   // Service counter + countertop projecting on the front face
   b.box(P.kerb, x, y + 1.02, z + fz * (d / 2 + 0.24), w - 0.4, 0.1, 0.56, { collide: false });
   b.box(trim, x, y + 0.5, z + fz * (d / 2 + 0.14), w - 0.55, 0.98, 0.32, { collide: false });
@@ -74,9 +84,11 @@ function kioskBooth(b, M, P, x, y, z, ry, signKey, ci) {
   b.box(P.shutterCorr, x, y + 1.78, z + fz * (d / 2 + 0.07), w - 0.82, 1.32, 0.06, { collide: false });
   b.box(P.galv, x, y + 1.18, z + fz * (d / 2 + 0.11), w - 0.86, 0.07, 0.06, { collide: false });
   b.box(P.dark, x, y + 2.55, z + fz * (d / 2 + 0.14), w - 0.55, 0.22, 0.24, { collide: false });
-  // Generic bilingual menu fascia board mounted cleanly above the canopy trim
-  b.box(P.dark, x, y + h + 0.58, z + fz * (d / 2 + 0.65), 3.1, 0.78, 0.1, { collide: false });
-  signFace(b, M, signKey, x, y + h + 0.58, z + fz * (d / 2 + 0.71), 2.95, 0.68, 0);
+  // Generic bilingual menu fascia board standing on the roof's front edge on two angle legs
+  const sz = z + fz * (d / 2 - 0.12);
+  for (const s of [-1, 1]) b.box(P.galv, x + s * 1.2, y + h + 0.14, sz - fz * 0.07, 0.05, 0.2, 0.05, { collide: false });
+  b.box(P.dark, x, y + h + 0.58, sz, 3.1, 0.78, 0.1, { collide: false });
+  signFace(b, M, signKey, x, y + h + 0.58, sz + fz * 0.06, 2.95, 0.68, 0);
 }
 
 // Switchback queue corral with overhead shade canopy (used at station entrance & ride queues).

@@ -70,3 +70,38 @@ test('town geo: Old Town keeps its colliders (the detail pass adds none) and the
   assert.ok(before > 0);
   for (const g of added) { g.computeBoundingBox(); assert.ok(g.boundingBox.max.y < 0.8, `piece top ${g.boundingBox.max.y}`); }
 });
+
+test('town geo: a playable house gets a drawn tiled roof over its parapet: both slopes, eaves past the walls, nothing solid', async () => {
+  const { houseGeo } = await import('../src/town_geo.js');
+  const { GEO_HOUSE_ROOF: R } = await import('../src/config_town_geo.js');
+  const mat = (name) => ({ name }), M = { roof: mat('roof'), darkWood: mat('wood'), plaster: mat('plaster'), iron: mat('iron'), tileEdge: mat('edge'), dressed: mat('dressed'), paint: () => mat('paint'), surface: () => mat('surface') };
+  const added = [], solid = [];
+  const b = { add: (m, g) => { added.push([m, g]); return g; }, box: (...a) => { solid.push(a); } };
+  houseGeo(b, M, { x0: -6, x1: 6, z0: -4, z1: 4, y: 6.4, par: 0.9, m: 1, stairSide: '-x', mat: M.plaster });
+  const slopes = added.filter(([m, g]) => m === M.roof && g.attributes.position.count > 100); // the two pitched planes (the tile mouths are small)
+  assert.equal(slopes.length, 2);
+  let minY = Infinity, maxY = -Infinity, maxZ = -Infinity, maxX = -Infinity;
+  for (const [, g] of slopes) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { minY = Math.min(minY, p.getY(i)); maxY = Math.max(maxY, p.getY(i)); maxZ = Math.max(maxZ, p.getZ(i)); maxX = Math.max(maxX, p.getX(i)); }
+  }
+  assert.ok(minY >= 6.4 + 0.9, 'the roof starts above the parapet: ' + minY);
+  assert.ok(maxY <= 6.4 + 0.9 + R.lift + R.riseMax + 0.1 && maxY > minY + 1);
+  assert.ok(Math.abs(maxZ - (4 + R.lip)) < 0.05 && Math.abs(maxX - (6 + R.lip)) < 0.05, 'eaves overhang the walls');
+  assert.ok(solid.every((a) => a.at(-1)?.collide === false), 'no collider');
+});
+
+test('town geo: sandbag walls keep the shared collider; sacks stay inside it bar a small sag; sign posts keep theirs', async () => {
+  const { townSandbags, sackGeo, TOWN_BAG } = await import('../src/town_sandbags.js');
+  const g = sackGeo(0.56, 0.2, 0.6); g.computeBoundingBox();
+  assert.ok(Math.abs(g.boundingBox.max.x - 0.28) < 1e-6 && Math.abs(g.boundingBox.max.z - 0.3) < 0.031 && g.boundingBox.max.y <= 0.1 + 1e-6);
+  const cols = [], geos = [], mat = {};
+  const b = { add: (m, geo) => geos.push(geo), collider: (...a) => cols.push(a) };
+  townSandbags(b, { surface: () => mat }, 10, -4, 3.4, 'x');
+  assert.deepEqual(cols, [[10 - 1.7, 0, -4 - TOWN_BAG.t / 2, 10 + 1.7, TOWN_BAG.h, -4 + TOWN_BAG.t / 2, { surface: 'sand' }]]);
+  assert.ok(geos.length >= 35 && geos.length <= 45, 'bags ' + geos.length);
+  for (const geo of geos) { geo.computeBoundingBox(); assert.ok(geo.boundingBox.min.y > -0.04 && geo.boundingBox.max.y < TOWN_BAG.h + 0.04 && Math.abs(geo.boundingBox.max.x - 10) < 1.8); }
+  const { townSignPost, TOWN_SIGN } = await import('../src/town_signpost.js');
+  assert.ok(TOWN_SIGN.w / TOWN_SIGN.h > 3 && TOWN_SIGN.w / TOWN_SIGN.h < 3.4, 'the plaque keeps the lettering cell shape (512 x 160)');
+  assert.equal(typeof townSignPost, 'function');
+});

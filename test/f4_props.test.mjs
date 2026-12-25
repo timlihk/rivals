@@ -44,11 +44,11 @@ test('the tree queue takes trees up to its triangle budget, only on the full tie
 });
 
 test('model trees and vehicles travel as packs; the single-file page embeds only the small tree strip', () => {
-  for (const g of ['f4near', 'f4peak', 'f4bus', 'f4school', 'f4trees']) assert.ok(PACK_ONLY_PROPS.includes(g), g);
+  for (const g of ['f4near', 'f4peak', 'f4taxi', 'f4bus', 'f4school', 'f4trees']) assert.ok(PACK_ONLY_PROPS.includes(g), g);
   assert.deepEqual([...SINGLE_ONLY_PROPS], ['f4lite']);
   assert.equal(activePropGroups().includes('f4lite'), false, 'no pack is built for the single-file copy');
   assert.ok(activePropFiles().includes('props/f4_canopy_lite.glb'));
-  for (const key of [...PROP_GROUPS.f4near, ...PROP_GROUPS.f4peak, ...PROP_GROUPS.f4bus, ...PROP_GROUPS.f4school]) {
+  for (const key of [...PROP_GROUPS.f4near, ...PROP_GROUPS.f4peak, ...PROP_GROUPS.f4taxi, ...PROP_GROUPS.f4bus, ...PROP_GROUPS.f4school]) {
     assert.equal(activePropFiles().includes('props/' + key + '.glb'), false, key);
     assert.ok(size(key) < 1_400_000, key + ' stays a small download');
   }
@@ -59,7 +59,7 @@ test('model trees and vehicles travel as packs; the single-file page embeds only
   for (const map of ['school', 'oceanpark']) assert.ok(propGroups(map).some((g) => g.name === 'props-f4near'), map);
   assert.equal(propGroups('peak').some((g) => g.name === 'props-f4near'), false, 'the Peak keeps its own trees');
   for (const m of TREE_MODELS.broad.concat(TREE_MODELS.palm)) assert.ok(PROP_GROUPS.f4near.includes(m.key));
-  for (const key of Object.keys(VEHICLE_MODEL)) assert.ok([...PROP_GROUPS.f4peak, ...PROP_GROUPS.f4bus, ...PROP_GROUPS.f4school, ...PROP_GROUPS.f4town].includes(key), key);
+  for (const key of Object.keys(VEHICLE_MODEL)) assert.ok([...PROP_GROUPS.f4peak, ...PROP_GROUPS.f4taxi, ...PROP_GROUPS.f4bus, ...PROP_GROUPS.f4school, ...PROP_GROUPS.f4town].includes(key), key);
 });
 
 // a builder that records what is drawn and would record colliders

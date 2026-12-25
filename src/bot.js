@@ -271,7 +271,9 @@ export class Bot {
     view.stair = flight;
     this.movePose.stair = onFlight(flight, b.x, b.z) && !this.sliding ? flight : null;
     view.feet = b.y; view.dt = dt; view.target = target;
-    followHeightInto(view, b.onGround);
+    // the frame a vault or a mantle ends, the support under the capsule is still the one it left: following it
+    // pulled the model a hand's width into the ledge for a few frames (move.kind is last frame's here)
+    followHeightInto(view, b.onGround && !this.movePose.kind);
     m.root.position.set(b.x, view.y, b.z);
     const t = animDt(this, dt, this._lod());
     const t0 = clock();

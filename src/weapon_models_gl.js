@@ -8,6 +8,7 @@ import { FIN, R, hd } from './weapon_kit.js';
 import { picatinny, pistolGrip, redDot, triggerGroup } from './weapon_parts.js';
 import { lobedOutline, polar, capsulePts } from './weapon_hw_math.js';
 import { circlePts, rbx, screw, shapeOf, hexBolt } from './weapon_hw.js';
+import { warnPlate } from './weapon_hardware.js';
 
 const DRUM_Y = -0.052, DRUM_Z = -0.1; // drum axis: the top chamber lines up with the bore (y = 0)
 const RC = 0.052, TUBE = 0.0255, MOUTH = 0.0205; // chamber circle, chamber tube outer / bore radius
@@ -47,7 +48,9 @@ function drum(M) {
     for (const [x, y] of polar(6, 0.024, Math.PI / 6)) screw(d, M, x, y, -0.07, '-z', 0.0022);
     for (const [x, y] of polar(6, 0.0235, Math.PI / 6)) add(d, box(0.0016, 0.0012, 0.12), M.black, x, y, 0);
   }
-  add(d, lathe([[0.0095, 0.07], [0.022, 0.07], [0.022, 0.076], [0.0095, 0.076]], 6), M.park);
+  add(d, lathe([[0.0095, 0.07], [0.022, 0.07], [0.022, 0.076], [0.0095, 0.076]], 6), M.stainless);
+  const band = lathe([[TUBE - 0.0006, 0.03], [TUBE + 0.0004, 0.031], [TUBE + 0.0004, 0.037], [TUBE - 0.0006, 0.038]], R(32));
+  for (const [x, y] of polar(6, RC)) add(d, band, M.stainless, x, y, 0);
   d.position.set(0, DRUM_Y, DRUM_Z);
   return compact(d);
 }
@@ -125,6 +128,14 @@ function glReceiver(g, M) {
     add(g, cyl(0.005, 0.005, 0.003, R(14), 'x'), M.park, sx * 0.0255, -0.012, 0.07);
     add(g, side([[0.07, -0.009], [0.088, -0.006, 0.002], [0.09, -0.012, 0.002], [0.07, -0.015]], 0.002, 0.0006), M.park, sx * 0.0272, 0, 0);
   }
+  // trunnion block behind the recoil shield, data plate, loading warning plates, drum latch housing
+  add(g, side([[-0.012, 0.046, 0.003], [0.02, 0.046, 0.003], [0.024, 0.03], [0.024, -0.03], [0.012, -0.05, 0.004], [-0.012, -0.05, 0.004]], 0.056, 0.0025), M.park);
+  for (const sx of [-1, 1]) warnPlate(g, M, sx * 0.0248, 0.014, 0.058, 0.03, 0.012, sx);
+  add(g, box(0.0006, 0.008, 0.026), M.stainless, 0.0246, -0.012, 0.05);
+  if (hd()) {
+    for (const sx of [-1, 1]) for (const y of [0.034, -0.036]) screw(g, M, sx * 0.0282, y, 0.006, sx > 0 ? 'x' : '-x', 0.0026);
+    add(g, side([[0.03, -0.044], [0.07, -0.05], [0.07, -0.054], [0.03, -0.05]], 0.05, 0.001), M.park);
+  }
   pistolGrip(g, M, M.fde, 0.046, -0.056);
   triggerGroup(g, M, M.anod, 0.036, -0.058, 0.072);
 }
@@ -161,7 +172,7 @@ export function buildGrenadeLauncher(M) {
     group: g, muzzle: new THREE.Vector3(0, 0, -0.453), sightY, parts: { drum: dr },
     grip: { r: 'pistol', l: 'vgrip' },
     hands: { r: [0, -0.072, 0.084, 0.17, -0.34, 0.4, 0, -0.95, 0.3, 1, 0, 0.3], l: [0, -0.095, -0.2495, -0.3, -0.34, -0.02, 0, -0.995, 0.1, -1, 0, 0.2] },
-    hip: [0.13, -0.125, -0.3], hipRot: [0, 0.03, 0], adsZ: -0.15, kick: 0.07,
+    hip: [0.13, -0.137, -0.23], hipRot: [0, 0.06, 0], adsZ: -0.15, kick: 0.07,
     reloadPose: [-0.06, 0.03, -0.06, 0.6, 0.15], flashCol: [3.0, 2.0, 1.0],
   };
 }

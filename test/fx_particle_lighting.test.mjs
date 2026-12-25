@@ -93,7 +93,9 @@ test('particles store local openness in Uint8 iLight sampled once at +0.4 m per 
 
   fx.particles.update(1 / 60);
   assert.ok(fx.particles.normal.n > 0);
-  assert.ok(aLight.array[0] <= 30, `sheltered particle openness byte=${aLight.array[0]} <= 30`);
+  // the byte carries the sky openness in its high four bits and the direct sun in the low four (src/fx_particles.js)
+  assert.ok((aLight.array[0] >> 4) <= 2, `sheltered particle openness nibble=${aLight.array[0] >> 4} <= 2`);
+  assert.equal(aLight.array[0] & 15, 15, 'no shadow world in this test: counted as sunlit');
 
   // Outdoor impact samples GI once at y + 0.4 m
   fx.particles.clear();

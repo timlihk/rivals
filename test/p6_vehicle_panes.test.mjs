@@ -15,7 +15,7 @@ test('every modelled vehicle has a pane list, and each pane is a separate breaka
   for (const key of Object.keys(MODEL_PANES)) {
     const pieces = glassPieces(modelPaneGeometry(key, 3, 1, -2, 0.7, [1.1, 0.9, 1]));
     assert.equal(pieces.length, MODEL_PANES[key].panes.length, key + ': one piece per pane');
-    assert.ok(pieces.length >= 5, key + ': at least screens and side windows');
+    assert.ok(pieces.length >= 6, key + ': at least screens and side windows');
     for (const p of pieces) assert.ok(p && p.runs, key + ': a piece the registry can break');
     const box = modelBox(key);
     assert.ok(Math.abs(box.size[0] - VEHICLE_MODEL[key].length) < 0.05, key + ': the listed length is the model\'s');
@@ -34,9 +34,9 @@ test('panes follow the placement: turned, scaled and moved with the model', () =
 
 test('where the models are placed (the page with packs) each map registers their panes inside a marked box', async () => {
   const { build } = await loadMaps();
-  const files = [...PROP_GROUPS.f4peak, ...PROP_GROUPS.f4bus, ...PROP_GROUPS.f4school, ...PROP_GROUPS.f4town].map((k) => 'props/' + k + '.glb');
+  const files = [...PROP_GROUPS.f4peak, ...PROP_GROUPS.f4taxi, ...PROP_GROUPS.f4bus, ...PROP_GROUPS.f4school, ...PROP_GROUPS.f4town].map((k) => 'props/' + k + '.glb');
   const hatches = Array(10).fill('f4_hatch'); // five parked hatchbacks a half, any paint (one pane list)
-  const want = { peak: ['f4_bus', 'f4_minibus', 'f4_taxi', 'f4_taxi'], school: ['f4_coach'], hkcentral: ['f4_bus', 'f4_bus', 'f4_bus'], town: hatches };
+  const want = { peak: ['f4_bus', 'f4_minibus', 'f4_taxi', 'f4_taxi'], school: ['f4_coach'], hkcentral: ['f4_bus', 'f4_bus', 'f4_bus', 'f4_taxi', 'f4_taxi'], town: hatches };
   try {
     selectPropFiles(files);
     for (const [map, keys] of Object.entries(want)) {

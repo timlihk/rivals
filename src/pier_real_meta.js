@@ -18,11 +18,11 @@ export const PIER_REAL_META = {
    ]
   },
   "prhull": {
-   "metres": 2,
+   "metres": 1,
    "meanCol": [
-    0.0809,
-    0.0676,
-    0.0559
+    0.0509,
+    0.0575,
+    0.0459
    ]
   },
   "prdeck": {

@@ -7,9 +7,10 @@ import * as THREE from 'three';
 import { add, box, compact, cyl, finish, lathe, section, side } from './weapon_geo.js';
 import { FIN, R, hd } from './weapon_kit.js';
 import { picatinny, pistolGrip, redDot, triggerGroup } from './weapon_parts.js';
+import { buttstock } from './weapon_energy_common.js';
 import { gadgetMats } from './weapon_models_ammo2.js';
 import { glowMat } from './weapon_models_energy.js';
-import { cable, circlePts, connector, filletShape, rbx, rrectPts, screw, shapeOf } from './weapon_hw.js';
+import { cable, circlePts, connector, rbx, rrectPts, screw, shapeOf } from './weapon_hw.js';
 import { buildPodRockets, display, bcu } from './weapon_models_homing2.js';
 
 const TUBE_R = 0.028, TUBE_D = 0.033; // tube bore radius, tube centre offset from the axis (x and y)
@@ -87,13 +88,12 @@ function rear(g, M) {
   pistolGrip(g, M, M.polymer, 0.06, -W - 0.024);
   triggerGroup(g, M, M.anod, 0.03, -W - 0.026, 0.074);
   add(g, rbx(0.008, 0.01, 0.018, 0.003), M.redShell, 0.0, -W - 0.018, 0.012);
-  const spine = [[-0.03, 0.03, 0.01], [0.24, 0.03, 0.01], [0.25, 0.03], [0.25, -0.09, 0.006], [0.23, -0.092, 0.006], [0.15, -0.06, 0.02], [0.05, -W, 0.01], [-0.03, -W]];
-  const cut = [[0.07, 0.016, 0.008], [0.2, 0.016, 0.008], [0.2, -0.05, 0.012], [0.15, -0.042, 0.016], [0.07, -0.012, 0.008]];
-  add(g, side(filletShape(spine, [cut]), 0.044, 0.007, hd() ? 3 : 2), M.polymer);
-  add(g, side([[0.02, 0.03, 0.008], [0.24, 0.03, 0.008], [0.24, 0.022], [0.02, 0.022]], 0.05, 0.003, 2), M.rubber);
-  add(g, side([[0.249, 0.029, 0.004], [0.263, 0.029, 0.004], [0.263, -0.091, 0.004], [0.249, -0.091, 0.004]], 0.046, 0.003), M.rubber);
-  if (hd()) for (let i = 0; i < 7; i++) add(g, box(0.0465, 0.0016, 0.003), M.black, 0, 0.02 - i * 0.016, 0.2625);
-  add(g, cyl(0.0035, 0.0035, 0.05, R(10), 'x'), M.park, 0, -0.07, 0.226);
+  // rear block joining the pod, the grip frame and the stock: machined housing with a blast shield lip,
+  // bolted side covers and the firing-unit cover
+  add(g, side([[-0.036, 0.046, 0.004], [0.004, 0.046, 0.008], [0.052, 0.03, 0.006], [0.052, -0.036, 0.006], [0.13, -W + 0.004, 0.004], [0.13, -W - 0.004], [-0.036, -W - 0.004]], 0.048, 0.004, hd() ? 2 : 1), M.anod);
+  add(g, side([[-0.02, 0.03, 0.004], [0.03, 0.022, 0.004], [0.036, -0.03, 0.004], [-0.02, -0.05, 0.004]], 0.052, 0.0015), M.park);
+  if (hd()) for (const sx of [-1, 1]) for (const [z, y] of [[-0.012, 0.022], [0.026, 0.014], [0.028, -0.024], [-0.012, -0.042]]) screw(g, M, sx * 0.0262, y, z, sx > 0 ? 'x' : '-x', 0.0022);
+  buttstock(g, M, 0.05);
 }
 
 export function buildHoming(M) {

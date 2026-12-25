@@ -28,7 +28,16 @@ export const IMPACT_LOOK = Object.freeze({
 // Another shooter's muzzle flash (src/fx_shot.js). gain: x the first-person colour for the gas; core: x for the hot
 // centre, coreSize: its size against the flash; farSize: m per m of distance it is at least (about 8 px at 720p),
 // up to farRange m.
-export const FLASH_SEEN = Object.freeze({ gain: 1.9, core: 6, coreSize: 0.55, farSize: 0.017, farRange: 80 });
+export const FLASH_SEEN = Object.freeze({ gain: 1.9, core: 6, coreSize: 0.55, farSize: 0.017, farRange: 80, near: 1.5 }); // near: m inside which the eye is on the gun (a drone's camera): the plain flash
+
+// A drone's downwash and its wreck (src/fx_drone.js). wash: dust blown out under a hover within `reach` m of the
+// ground (puffs a second by tier); wreck: the shot-down airframe's fall (carry: share of its speed kept; spin rad/s;
+// rate: smoke puffs a second; lie / smoulder: s it stays on the ground and smokes).
+export const DRONE_FX = Object.freeze({
+  wash: { reach: 2.4, rate: { low: 0, tablet: 8, medium: 12, high: 22, ultra: 26 }, ring: [0.15, 0.35], speed: 2.6, drag: 1.6, life: [0.7, 0.6], size: [0.25, 1.3], alpha: 0.6, lift: 0.18, tone: [0.70, 0.65, 0.57] },
+  wreck: { pool: 2, match: 4, carry: 0.6, gravity: 9.81, drag: 0.5, spin: 7, rate: { low: 10, tablet: 16, medium: 22, high: 34, ultra: 40 }, life: [1.3, 0.9], size: [0.10, 0.75],
+    alpha: 0.55, smoke: [0.11, 0.105, 0.10], sparks: 0.25, rest: 0.07, maxFall: 8, lean: 0.5, bits: 6, puffs: 5, lie: 6, smoulder: 3.5 },
+});
 
 // The thread of gas behind a 40 mm round (src/grenades.js): it thins out over `fade` s of flight.
 export const NADE_TRAIL = Object.freeze({ life: 0.55, size: [0.04, 0.24], alpha: 0.3, tone: [0.72, 0.72, 0.71], fade: 0.7, glow: 0.45 }); // glow: x the old marker light on the round
@@ -86,10 +95,13 @@ export const FLAME_JET = Object.freeze({
 // Fuel burning where the stream landed (src/fx_burn.js). pool: patches by tier; rate: flame cards a second per patch.
 export const GROUND_FIRE = Object.freeze({
   pool: { low: 3, tablet: 5, medium: 6, high: 10, ultra: 12 }, rate: { low: 4, tablet: 6, medium: 7, high: 10, ultra: 12 },
-  merge: 0.8, radius: 0.6, burn: 4.2, perHit: 0.9, dieDown: 1.4, smoulder: 5.5, scorch: 2.2,
+  merge: 0.8, radius: 0.6, catch: 0.25, buoyancy: -0.05, burn: 4.2, perHit: 0.9, dieDown: 1.4, smoulder: 5.5, scorch: 2.2,
   size: [1.0, 0.7], life: [0.42, 0.26], rise: 1.5, frames: [3, 8, 11], heat: 2.1, tone: [0.20, 0.19, 0.18],
-  dark: [0.10, 0.095, 0.09], darkRate: 2.2, darkAlpha: 0.5, pale: [0.74, 0.73, 0.71], paleRate: 4.5, paleAlpha: 0.42,
+  dark: [0.10, 0.095, 0.09], darkRate: 5, darkAlpha: 0.7, pale: [0.74, 0.73, 0.71], paleRate: 4.5, paleAlpha: 0.42,
   smokeLife: [2.2, 1.4], smokeSize: [0.35, 1.7],
+  // the flames themselves (src/fx_burn_flames.js): quads a patch, their size (m), how far apart, shader grain
+  flames: { per: 3, width: 1.5, height: 0.85, spread: 0.55, grain: [2.4, 2.2], climb: 2.1, tongues: 2.6, flicker: 1.7, heat: 1.9, cover: 0.9, order: 2.5,
+    base: { size: 3.0, heat: 1.7, glow: 0.7, cover: 0.85, lift: 0.03 } } // the pool under the tongues: m across (pool about 0.45 of it, the glow the rest), brightness, glow, opacity, m above the ground,
 });
 
 // Rocket motor trail (src/projectiles.js): puffs are laid by distance flown so they join into one cord of smoke.

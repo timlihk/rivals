@@ -326,6 +326,20 @@ function fittings(b, P) {
 
 // Sports hall: wall bars flat on the south wall, a scoreboard and a wall clock high on the west wall; pool
 // hall: depth marks band, a ring and a pole on brackets. All within 0.15 m of a wall.
+// A plate for each teaching-level room on its corridor side: at door-head height past where the open leaf folds
+// back against the wall (beside the door it would be behind the leaf, or behind the lockers), and the floor
+// directory on the lift core's west face in the atrium.
+export const SC_PLATE = { y: 2.1, w: 0.5, h: 0.25, x: [30.45, 41.38] };
+function roomPlates(b, P, M) {
+  const K = SC_PLATE, y = SC_Y.mid + K.y;
+  for (const s of [-1, 1]) {
+    wallSign(b, M, s < 0 ? 'r301' : 'r303', s * K.x[0], y, -20, K.w, K.h, [0, 1], P);
+    wallSign(b, M, s < 0 ? 'r302' : 'r304', s * K.x[1], y, -16, K.w, K.h, [0, -1], P);
+  }
+  const [c0, , cz0, cz1] = SC_ATRIUM.core;
+  wallSign(b, M, 'directory', c0, SC_Y.mid + 1.75, (cz0 + cz1) / 2, 1.7, 0.85, [-1, 0], P);
+}
+
 function hallKit(b, P, M) {
   const z = 45 - T;
   for (const x0 of [-44, -40.5, -26.5, -23]) {
@@ -342,6 +356,7 @@ function hallKit(b, P, M) {
   boxAt(b, P.rail, ex - 0.09, Y0 + 2.1, 30, ex - 0.06, Y0 + 2.13, 34.5);
   b.add(P.chairA, place(cylGeo(0.36, 0.36, 0.09, 18), ex - 0.06, Y0 + 1.9, 37, 0, 0, Math.PI / 2));
   wallSign(b, M, 'gym', -32, Y0 + 3.5, 23 + T, 3.2, 0.8, [0, 1], P);
+  roomPlates(b, P, M);
   wallSign(b, M, 'pool', 32, Y0 + 3.5, 23 + T, 3.2, 0.8, [0, 1], P);
   const [px0, px1, pz0, pz1] = SC_HALL.pool.rect; // backstroke flags over both ends of the pool, lane numbers on the end wall
   for (const x of [px0 + 4, px1 - 4]) {

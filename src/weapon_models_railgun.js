@@ -7,6 +7,7 @@
 // parts.mag: power cell with charge window. Muzzle at z = -0.8.
 import * as THREE from 'three';
 import { add, box, compact, cyl, finish, lathe, section, side } from './weapon_geo.js';
+import { buttstock } from './weapon_energy_common.js';
 import { FIN, R, hd } from './weapon_kit.js';
 import { picatinny, pistolGrip, rifleScope, triggerGroup } from './weapon_parts.js';
 import { capScrew, cbox, finBank, hoseRun, rb, seam, spaced, ventRow, warnPlate } from './weapon_hardware.js';
@@ -96,9 +97,7 @@ function coolant(g, M) {
 function stockAndGrip(g, M) {
   pistolGrip(g, M, M.polymer, 0.06, -0.045);
   triggerGroup(g, M, M.anod, 0.03, -0.047, 0.074);
-  add(g, side([[0.15, 0.02], [0.4, 0.03, 0.01], [0.41, 0.03], [0.41, -0.09, 0.006], [0.39, -0.092, 0.006], [0.3, -0.04, 0.02], [0.15, -0.035]], 0.032, 0.005, hd() ? 3 : 1), M.anod);
-  add(g, side([[0.22, 0.01, 0.01], [0.37, 0.018, 0.01], [0.33, -0.03, 0.012], [0.25, -0.022, 0.01]], 0.036, 0.004), M.black);
-  add(g, finish(side([[0.41, 0.03, 0.004], [0.424, 0.03, 0.004], [0.424, -0.09, 0.004], [0.41, -0.09, 0.004]], 0.036, 0.003), FIN.ribs, 'p'), M.rubber);
+  buttstock(g, M, 0.148);
 }
 
 function powerCell(M) {
@@ -129,6 +128,6 @@ export function buildRailgun(M) {
     grip: { r: 'pistol', l: 'fore' },
     hands: { r: [0, -0.06, 0.098, 0.17, -0.34, 0.42, 0, -0.95, 0.3, 1, 0, 0.3], l: [0, -0.004, -0.347, -0.32, -0.34, -0.06, 0, 0, 1, -0.25, -1, 0] },
     follow: { l: { part: 'mag', pose: [-0.003, -0.05, 0.0, -0.22, -0.32, 0.1, 0, -1, 0.1, -1, 0, 0.15] } },
-    hip: [0.11, -0.12, -0.25], hipRot: [0, 0.03, 0], adsZ: -0.172, kick: 0.09, flashCol: [1.2, 1.9, 3.2],
+    hip: [0.11, -0.132, -0.18], hipRot: [0, 0.06, 0], adsZ: -0.172, kick: 0.09, flashCol: [1.2, 1.9, 3.2],
   };
 }

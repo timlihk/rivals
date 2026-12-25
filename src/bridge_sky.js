@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { PLATE_LOOKS } from './sky.js';
 import { LOOK_FX } from './namwai_fx.js';
+import { BRIDGE_SUN_DIR } from './config_bridge_geo.js';
 
-export const BRIDGE_SUN = new THREE.Vector3(0.76, 0.24, -0.60).normalize();
+export const BRIDGE_SUN = new THREE.Vector3(...BRIDGE_SUN_DIR).normalize();
 
 export const BRIDGE_LOOK = {
   sunColor: [1.0, 0.71, 0.43], sunIntensity: 10.4,

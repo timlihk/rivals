@@ -1,15 +1,15 @@
 // TEMPEST MINIGUN: M134 pattern six-barrel rotary gun cut down to a hand-held. Spinning group (parts.spin,
 // origin on the rotation axis, turns about z): six barrels with breech collars and crowned muzzles, bolted
-// front and mid clamps, the rotor with its bolt tracks and spindle. Static: phosphated gun housing with
-// bearing collar, access cover, rear cover plate and clearing knob; drive motor with cooling ribs, end
+// front and mid clamps, the phosphated rotor with its bolt tracks and spindle. Static: ribbed gun housing with
+// bolted bearing flange, access cover, rear cover plate and clearing knob; drive motor with cooling ribs, end
 // bell and power cable with strain reliefs; feeder / delinker with sprocket window; spent-case chute;
 // pistol grip and trigger frame, front grip, carry handle and red dot. parts.mag: belt box with lid and
 // latches, a segmented flexible feed chute and the linked 7.62 mm belt running up into the delinker.
 import * as THREE from 'three';
-import { add, box, compact, cyl, finish, lathe, rbox, side } from './weapon_geo.js';
+import { add, box, compact, cyl, finish, lathe, rbox, section, side } from './weapon_geo.js';
 import { FIN, R, hd } from './weapon_kit.js';
 import { picatinny, pistolGrip, redDot, triggerGroup } from './weapon_parts.js';
-import { capScrew, hoseRun, ringXY, spaced } from './weapon_hardware.js';
+import { capScrew, hazardMat, hose, hoseRun, ringXY, spaced, warnPlate } from './weapon_hardware.js';
 
 const CLUSTER_R = 0.03;
 
@@ -40,48 +40,73 @@ function barrelCluster(M) {
   clamp(spin, M, -0.38, 0.016, 0.026);
   add(spin, lathe([[0, -0.61], [0.0065, -0.608], [0.0065, -0.13], [0, -0.13]], R(14)), M.stainless);
   // rotor: drum with the six bolt tracks (black grooves) and a front flange
-  add(spin, lathe([[0.008, -0.148], [0.043, -0.148], [0.046, -0.145], [0.046, -0.09], [0.0435, -0.088], [0.008, -0.088]], R(40)), M.stainless);
+  add(spin, lathe([[0.008, -0.148], [0.043, -0.148], [0.046, -0.145], [0.046, -0.09], [0.0435, -0.088], [0.008, -0.088]], R(40)), M.park);
   add(spin, lathe([[0.0108, -0.152], [0.04, -0.152], [0.04, -0.148]], R(40)), M.anod);
-  for (const [x, y, a] of ringXY(6, 0.0455, 1 / 12)) add(spin, box(0.006, 0.003, 0.056), M.anod, x, y, -0.118, 0, 0, a + Math.PI / 2);
+  add(spin, lathe([[0.046, -0.1], [0.0468, -0.099], [0.0468, -0.093], [0.046, -0.092]], R(40)), M.stainless);
+  for (const [x, y, a] of ringXY(6, 0.0455, 1 / 12)) add(spin, box(0.006, 0.003, 0.04), M.anod, x, y, -0.124, 0, 0, a + Math.PI / 2);
   return compact(spin);
 }
 
-// Gun housing, bearing collar, access cover, rear plate, clearing knob.
+// Gun housing: stepped casting with stiffening ribs, bolted front bearing flange, banded joints, access
+// cover, rear cover plate and clearing knob.
 function housing(g, M) {
-  add(g, lathe([[0.03, -0.09], [0.0505, -0.09], [0.0545, -0.086], [0.0545, 0.112], [0.051, 0.118], [0.047, 0.124]], R(56)), M.odGreen);
-  add(g, lathe([[0.0475, -0.098], [0.0575, -0.096], [0.059, -0.092], [0.059, -0.074], [0.0545, -0.07]], R(56)), M.anod);
-  add(g, lathe([[0.047, 0.122], [0.0505, 0.124], [0.0505, 0.136], [0.046, 0.14], [0.02, 0.143], [0.0, 0.143]], R(48)), M.odGreen);
-  for (const z of [-0.035, 0.065]) add(g, lathe([[0.0545, z - 0.004], [0.0556, z - 0.003], [0.0556, z + 0.003], [0.0545, z + 0.004]], R(56)), M.anod);
+  add(g, lathe([[0.03, -0.09], [0.049, -0.09], [0.0518, -0.087], [0.0518, -0.03], [0.0545, -0.027], [0.0545, 0.06], [0.0518, 0.063], [0.0518, 0.112], [0.0495, 0.118], [0.047, 0.124]], R(56)), M.anod);
+  add(g, lathe([[0.0475, -0.1], [0.058, -0.098], [0.0596, -0.094], [0.0596, -0.082], [0.056, -0.078], [0.0518, -0.078]], R(56)), M.park);
+  add(g, lathe([[0.047, 0.122], [0.0505, 0.124], [0.0505, 0.136], [0.046, 0.14], [0.02, 0.143], [0.0, 0.143]], R(48)), M.park);
+  for (const z of [-0.03, 0.062]) add(g, lathe([[0.0545, z - 0.005], [0.0562, z - 0.004], [0.0562, z + 0.004], [0.0545, z + 0.005]], R(56)), M.park);
+  // cam-path ribs along the centre section, lightening flutes front and rear
+  const rib = rbox(0.007, 0.0035, 0.076, 0.0012), flute = box(0.009, 0.0012, 0.036);
+  for (const [x, y, a] of ringXY(hd() ? 10 : 5, 0.0548, 0.05)) add(g, rib, M.anod, x, y, 0.016, 0, 0, a + Math.PI / 2);
+  if (hd()) for (const [x, y, a] of ringXY(10, 0.0516, 0.05)) for (const z of [-0.057, 0.088]) add(g, flute, M.black, x, y, z, 0, 0, a + Math.PI / 2);
+  for (const [x, y] of ringXY(12, 0.0556, 1 / 24)) capScrew(g, M, x, y, -0.0992, 'z', -1, 0.0021);
   // access cover on the left with screws, rear plate bolts, clearing knob
-  add(g, side([[-0.02, 0.022, 0.004], [0.05, 0.022, 0.004], [0.05, -0.022, 0.004], [-0.02, -0.022, 0.004]], 0.006, 0.0015), M.odGreen, -0.052, 0, 0);
+  add(g, side([[-0.02, 0.022, 0.004], [0.05, 0.022, 0.004], [0.05, -0.022, 0.004], [-0.02, -0.022, 0.004]], 0.006, 0.0015), M.park, -0.0535, 0, 0);
   add(g, lathe([[0.024, 0.142], [0.034, 0.1425], [0.035, 0.146], [0.033, 0.149], [0.024, 0.149]], R(40)), M.anod);
   for (const [x, y] of ringXY(6, 0.042, 1 / 12)) capScrew(g, M, x, y, 0.1405, 'z', 1, 0.0034);
-  add(g, finish(cyl(0.0135, 0.0135, 0.014, R(32), 'z'), FIN.knurl, 'z'), M.anod, 0, 0, 0.152);
+  add(g, finish(cyl(0.0135, 0.0135, 0.014, R(32), 'z'), FIN.knurl, 'z'), M.park, 0, 0, 0.152);
   if (!hd()) return;
-  for (const [z, y] of [[-0.016, 0.018], [0.046, 0.018], [-0.016, -0.018], [0.046, -0.018]]) capScrew(g, M, -0.055, y, z, 'x', -1, 0.0018);
+  for (const [z, y] of [[-0.016, 0.018], [0.046, 0.018], [-0.016, -0.018], [0.046, -0.018]]) capScrew(g, M, -0.0565, y, z, 'x', -1, 0.0018);
   add(g, rbox(0.006, 0.036, 0.006, 0.0015), M.anod, 0, 0, 0.161);
   add(g, box(0.022, 0.012, 0.0008), M.park, 0, -0.03, 0.1418);
 }
 
-// Drive motor upper left: can with ribs, end bell, connector and cable to the battery in the belt box.
+// Drive motor upper left: painted can with ribs, end bell, gear case onto the housing, connector and the
+// cable to the battery in the belt box.
 function motor(g, M) {
-  const x = -0.052, y = 0.03;
-  add(g, lathe([[0, -0.078], [0.012, -0.077], [0.016, -0.072], [0.0175, -0.06], [0.0175, 0.05], [0.0195, 0.055], [0.0195, 0.072], [0.016, 0.078], [0, 0.079]], R(36)), M.anod, x, y, 0);
-  for (const z of spaced(hd() ? 7 : 3, -0.052, 0.04)) add(g, lathe([[0.0175, z - 0.003], [0.0205, z - 0.0022], [0.0205, z + 0.0022], [0.0175, z + 0.003]], R(36)), M.anod, x, y, 0);
+  const x = -0.052, y = 0.032;
+  add(g, lathe([[0, -0.078], [0.012, -0.077], [0.016, -0.072], [0.0175, -0.06], [0.0175, 0.05]], R(36)), M.odGreen, x, y, 0);
+  add(g, lathe([[0.0175, 0.048], [0.0198, 0.052], [0.0198, 0.072], [0.016, 0.078], [0, 0.079]], R(36)), M.park, x, y, 0);
+  for (const z of spaced(hd() ? 7 : 3, -0.052, 0.036)) add(g, lathe([[0.0175, z - 0.003], [0.0203, z - 0.0022], [0.0203, z + 0.0022], [0.0175, z + 0.003]], R(36)), M.odGreen, x, y, 0);
   add(g, side([[-0.06, 0.0], [0.06, 0.0], [0.05, -0.02, 0.004], [-0.05, -0.02, 0.004]], 0.012, 0.0015), M.anod, -0.044, y + 0.004, 0, 0, 0, -0.6);
-  add(g, cyl(0.0068, 0.0068, 0.012, R(20), 'z'), M.anod, x, y, 0.084);
-  hoseRun(g, M.polymer, M.anod, [[x, y, 0.094], [x - 0.006, y - 0.012, 0.118], [-0.07, -0.04, 0.11], [-0.05, -0.09, 0.07], [-0.036, -0.11, 0.05]], 0.0042, 24);
+  // gear case from the end bell down to the rear of the housing
+  add(g, section([[-0.074, 0.05, 0.012], [-0.03, 0.058, 0.012], [-0.012, 0.03, 0.01], [-0.03, 0.004, 0.012], [-0.07, 0.012, 0.012]], 0.082, 0.1, 0.002), M.park);
+  if (hd()) {
+    for (const [dx, dy] of [[-0.067, 0.044], [-0.034, 0.05], [-0.022, 0.03], [-0.036, 0.011]]) capScrew(g, M, dx, dy, 0.1005, 'z', 1, 0.002);
+    add(g, box(0.0006, 0.011, 0.026), M.park, x - 0.0176, y, 0.012);
+  }
+  add(g, cyl(0.0068, 0.0068, 0.012, R(20), 'z'), M.park, x, y, 0.106);
+  hoseRun(g, M.polymer, M.anod, [[x, y, 0.112], [x - 0.008, y - 0.014, 0.132], [-0.074, -0.04, 0.118], [-0.052, -0.09, 0.074], [-0.036, -0.11, 0.05]], 0.0042, 24);
 }
 
-// Feeder / delinker on the right of the housing, spent-case chute under the left side.
+// Feeder / delinker on the right of the housing: cast body, sprocket drum with bolted end caps, hinged top
+// cover with its latch, feed mouth for the chute, quick-release pin; spent-case chute under the left side.
 function feeder(g, M) {
-  add(g, side([[-0.05, 0.012, 0.004], [0.07, 0.012, 0.004], [0.07, -0.05, 0.006], [0.0, -0.062, 0.004], [-0.05, -0.05, 0.004]], 0.034, 0.002), M.odGreen, 0.06, 0, 0);
-  add(g, rbox(0.002, 0.034, 0.05, 0.001), M.black, 0.0772, -0.022, 0.01);
-  add(g, cyl(0.014, 0.014, 0.003, R(24), 'x'), M.park, 0.0778, -0.022, 0.01);
-  if (hd()) for (const [y, z] of ringXY(8, 0.0105).map((p) => [p[0] - 0.022, p[1] + 0.01])) add(g, cyl(0.0022, 0.0022, 0.004, 8, 'x'), M.park, 0.079, y, z);
-  add(g, rbox(0.036, 0.004, 0.11, 0.0015), M.anod, 0.06, 0.014, 0.01);
-  if (hd()) for (const z of [-0.035, 0.055]) capScrew(g, M, 0.06, 0.016, z, 'y', 1, 0.002);
-  add(g, side([[-0.01, -0.036], [0.05, -0.036], [0.058, -0.059, 0.004], [0.0, -0.059, 0.004]], 0.028, 0.002), M.anod, -0.034, 0, 0);
+  const x = 0.064;
+  add(g, side([[-0.047, 0.014, 0.005], [0.066, 0.014, 0.005], [0.07, -0.03, 0.008], [0.046, -0.054, 0.008], [-0.032, -0.054, 0.008], [-0.051, -0.03, 0.008]], 0.032, 0.0028), M.park, x, 0, 0);
+  add(g, lathe([[0, -0.052], [0.0185, -0.052], [0.021, -0.049], [0.021, 0.026], [0.0185, 0.029], [0, 0.029]], R(30)), M.anod, x + 0.009, -0.016, 0);
+  add(g, lathe([[0, -0.056], [0.0075, -0.056], [0.0085, -0.054], [0.0085, -0.052]], R(16)), M.park, x + 0.009, -0.016, 0);
+  for (const [dx, dy] of ringXY(6, 0.015)) capScrew(g, M, x + 0.009 + dx, -0.016 + dy, -0.0525, 'z', -1, 0.0019);
+  add(g, rbox(0.036, 0.0045, 0.116, 0.0016), M.anod, x, 0.0165, 0.01);
+  add(g, cyl(0.003, 0.003, 0.118, R(12), 'z'), M.park, x - 0.018, 0.0175, 0.01);
+  add(g, rbox(0.012, 0.007, 0.02, 0.002), M.park, x + 0.014, 0.0185, 0.03);
+  add(g, rbox(0.03, 0.012, 0.094, 0.003), M.anod, x, -0.057, 0.038);
+  warnPlate(g, M, x + 0.0166, -0.012, 0.049, 0.026, 0.016, 1);
+  if (hd()) {
+    add(g, cyl(0.0024, 0.0024, 0.044, 10, 'x'), M.park, x, -0.04, 0.056);
+    add(g, lathe([[0.0052, -0.0008], [0.0068, 0], [0.0052, 0.0008]], 16), M.park, x + 0.024, -0.04, 0.056);
+    for (const z of [-0.035, 0.058]) capScrew(g, M, x, 0.0188, z, 'y', 1, 0.002);
+  }
+  add(g, side([[-0.01, -0.036], [0.05, -0.036], [0.058, -0.059, 0.004], [0.0, -0.059, 0.004]], 0.028, 0.002), M.park, -0.034, 0, 0);
   add(g, rbox(0.02, 0.002, 0.04, 0.0008), M.black, -0.034, -0.0595, 0.03);
 }
 
@@ -94,7 +119,8 @@ function gripsAndTop(g, M) {
   add(g, finish(side(p, 0.032, 0.006, hd() ? 3 : 1), FIN.stipple, 'p'), M.polymer);
   // carry handle on two posts, rail and red dot
   for (const z of [-0.09, -0.005]) add(g, side([[z - 0.01, 0.05], [z + 0.01, 0.05], [z + 0.007, 0.07, 0.003], [z - 0.007, 0.07, 0.003]], 0.016, 0.002), M.anod);
-  add(g, finish(rbox(0.022, 0.014, 0.11, 0.006), FIN.ribs, 'p'), M.polymer, 0, 0.076, -0.0475);
+  add(g, cyl(0.0068, 0.0068, 0.124, R(16), 'z'), M.park, 0, 0.076, -0.0475);
+  add(g, finish(lathe([[0.0075, -0.046], [0.0098, -0.043], [0.0098, 0.043], [0.0075, 0.046]], R(20)), FIN.ribs, 'z'), M.polymer, 0, 0.076, -0.0475);
   const railTop = picatinny(g, M, M.anod, 0.052, 0.15, 0.03);
   return redDot(g, M, railTop, 0.104, 0.095);
 }
@@ -121,6 +147,9 @@ function beltBox(M) {
   add(mag, rbox(0.088, 0.01, 0.104, 0.003), M.odGreen, 0, -0.002, 0);
   for (const sx of [-1, 1]) add(mag, rbox(0.004, 0.022, 0.014, 0.0015), M.park, sx * 0.043, -0.016, 0.0);
   for (const y of [-0.03, -0.055, -0.08]) add(mag, rbox(0.0865, 0.004, 0.1025, 0.0015), M.odGreen, 0, y, 0);
+  add(mag, box(0.0846, 0.012, 0.1006), hazardMat(M), 0, -0.0925, 0);
+  add(mag, cyl(0.0028, 0.0028, 0.1, R(10), 'z'), M.park, -0.044, -0.004, 0);
+  if (hd()) add(mag, hose([[0, -0.03, -0.051], [0, -0.03, -0.062], [0, -0.07, -0.062], [0, -0.07, -0.051]], 0.0022, 12, 8).geo, M.park);
   // belt path (box space): out of the feed mouth on the right wall, up into the delinker
   const path = new THREE.CatmullRomCurve3([[0.03, -0.024, 0.03], [0.05, -0.014, 0.03], [0.063, 0.006, 0.03], [0.067, 0.028, 0.03], [0.062, 0.046, 0.03]].map((p) => new THREE.Vector3(...p)));
   add(mag, rbox(0.012, 0.034, 0.092, 0.003), M.odGreen, 0.044, -0.026, 0.03);

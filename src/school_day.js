@@ -55,9 +55,12 @@ ${scWalls().filter((r) => (halls ? HALLS.includes(r.name) : r.name === 'atrium' 
     + walls.map((k) => (r[k] ? `${k}=vec3(${[r[k].at, ...r[k].gap].map(f).join(',')});${k}b=${v4(r[k].band)};` : '')).join('')
     + (halls ? `lo=vec3(${[r.box[0], r.box[2] - 0.05, r.box[4]].map(f).join(',')});hi=vec3(${[r.box[1], r.box[3] + 0.05, r.box[5]].map(f).join(',')});` : '') + (r.name === 'atrium' ? 'hall=true;' : '') + '}').join('\nelse ')}
 else return ${out};`;
+// The rooflight is obscured wired glass: it spreads the sun, so what falls through it has a soft edge
+// (SC_ROOF_SOFT m a metre of fall, against a clear pane's sharp one) and the glazing bars are lost in it.
+export const SC_ROOF_SOFT = 0.03;
 const roofGlsl = (sunOnly) => {
   const R = SC_ROOFLIGHT, A = SC_ATRIUM, g = A.gallery;
-  return `{float t=(${f(R.y - 0.05)}-p.y)/max(d.y,.01);vec3 h=p+d*t;float e=.004+k*t;vec2 g=abs(fract(h.xz/${f(R.bar)}+.5)-.5)*${f(R.bar)};
+  return `{float t=(${f(R.y - 0.05)}-p.y)/max(d.y,.01);vec3 h=p+d*t;float e=.02+max(k,${f(SC_ROOF_SOFT)})*t;vec2 g=abs(fract(h.xz/${f(R.bar)}+.5)-.5)*${f(R.bar)};
 m+=step(.02,d.y)*scBx(h.x,${f(R.rect[0])},${f(R.rect[1])},e)*scBx(h.z,${f(R.rect[2])},${f(R.rect[3])},e)*smoothstep(.02-e,.03+e,min(g.x,g.y));
 ${sunOnly ? `float tc=(${f((A.core[2] + A.core[3]) / 2)}-p.z)/max(d.z,.01),tg=(${f(g.y - g.t / 2)}-p.y)/max(d.y,.01);
 if(p.z<${f(A.core[2])}+.1&&abs(p.x+d.x*tc)<${f(A.core[1])})m=0.;if(p.y<${f(g.y - g.t)}&&p.z+d.z*tg<${f(g.z1)})m=0.;` : ''}}`;

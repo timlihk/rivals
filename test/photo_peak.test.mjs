@@ -19,7 +19,8 @@ test('photo peak: the far haze is a height-bounded transmittance inside the fog 
   assert.ok(PEAK_HAZE.scaleHeight > 200);
   // the city centre (about 1.6 km out, near sea level) keeps a visible share of its own colour
   const through = Math.exp(-1600 * PEAK_HAZE.density);
-  assert.ok(through > 0.4 && through < 0.85, `transmittance at the city ${through}`);
+  // (round 7b: a clear day, as in the reference photographs, so the upper bound rose from 0.85; some haze must remain)
+  assert.ok(through > 0.4 && through < 0.95, `transmittance at the city ${through}`);
   assert.ok(FAR_HAZE_GLSL.includes('#ifdef USE_FOG') && FAR_HAZE_GLSL.includes('fogColor'));
 });
 

@@ -6,11 +6,11 @@
 //     school puts round a post beside a court (to SC_STEEL.pad above the ground, strapped twice), and a cap plate
 //     with stiffeners under the roof; its roof beams get flanges (so they read as rolled sections, not bars),
 //     end plates on the walls, cleats where the purlins cross, and rod bracing in the two end bays.
-import { beamGeo } from './geo.js';
+import { beamGeo, cylGeo, place } from './geo.js';
 import { boxAt } from './school_geo.js';
 import { SC_Y, SC_STAIRS, SC_STAIR, SC_COURT } from './school_config.js';
 
-export const SC_STEEL = { rail: 0.9, off: 0.075, tube: 0.042, bracket: 1.07, pad: 1.8, padT: 0.03, post: 0.25, lining: 0.06, padW: 1.4, saddle: 0.9 };
+export const SC_STEEL = { rail: 0.9, off: 0.075, tube: 0.042, bracket: 1.07, pad: 1.8, padT: 0.03, post: 0.25, lining: 0.06, padW: 1.4, saddle: 0.9, padZ: [29.4, 40.6], boardZ: [30.3, 38.9], rim: 3.05, conduit: 0.0125 };
 const S = SC_STEEL;
 
 // The handrails of a flight between cheeks: [x centre, bottom z, y0, y1, width].
@@ -60,7 +60,7 @@ function courtRoof(b, P) {
 // round the edge, a spine and ribs), a gutter lip at the front and the wall flashing behind. y: the slab's underside.
 export function entranceSoffit(b, P, x0, x1, y, z0, z1) {
   const L = y - SC_STEEL.lining;
-  for (let x = x0 + 0.08; x < x1 - 0.09; x += 0.3) boxAt(b, P.steelIn, x + 0.006, L, z0 + 0.08, Math.min(x + 0.294, x1 - 0.08), L + 0.02, z1 - 0.03);   // planks, shadow gaps between
+  for (let x = x0 + 0.08; x < x1 - 0.09; x += 0.3) boxAt(b, P.soffit0, x + 0.006, L, z0 + 0.08, Math.min(x + 0.294, x1 - 0.08), L + 0.02, z1 - 0.03);   // planks, shadow gaps between
   boxAt(b, P.metalDark, x0 + 0.08, L + 0.02, z0 + 0.08, x1 - 0.08, L + 0.03, z1 - 0.03);                                           // the dark of the void in the gaps
   for (const [a, c, d, e] of [[x0, x1, z0, z0 + 0.08], [x0, x0 + 0.08, z0 + 0.08, z1], [x1 - 0.08, x1, z0 + 0.08, z1]]) boxAt(b, P.rail, a, L - 0.03, d, c, y, e);   // channel frame
   for (const x of [(2 * x0 + x1) / 3, (x0 + 2 * x1) / 3]) boxAt(b, P.rail, x - 0.03, L - 0.012, z0 + 0.08, x + 0.03, L, z1 - 0.03);        // ribs over the plank ends
@@ -71,24 +71,40 @@ export function entranceSoffit(b, P, x0, x1, y, z0, z1) {
 // rail, a gap of shadow between neighbours (drawn only, SC_STEEL.padT off the wall).
 export function gymPads(b, P, wx) {
   const S = SC_STEEL;
-  for (let z = 27; z < 41 - 0.01; z += S.padW) boxAt(b, P.mat, wx, 0.14, z + 0.008, wx + S.padT + 0.02, 1.94, z + S.padW - 0.008);
-  boxAt(b, P.timber, wx, 1.94, 27, wx + 0.03, 2.02, 41);
-  boxAt(b, P.metalDark, wx, 0.14, 27, wx + 0.012, 1.94, 41);
+  const [z0, z1] = S.padZ; // clear of the west door
+  for (let z = z0; z < z1 - 0.01; z += S.padW) boxAt(b, P.mat, wx, 0.14, z + 0.008, wx + S.padT + 0.02, 1.94, z + S.padW - 0.008);
+  boxAt(b, P.timber, wx, 1.94, z0, wx + 0.03, 2.02, z1);
+  boxAt(b, P.metalDark, wx, 0.14, z0, wx + 0.012, 1.94, z1);
+  for (const z of S.boardZ) backboard(b, P, wx, z);
+}
+
+// A practice backboard on the gym wall: a steel frame SC_STEEL.reach off the wall carrying a white board with its
+// target square, the ring at SC_STEEL.rim on a plate, overhead and drawn only.
+function backboard(b, P, wx, z) {
+  const R = 1.15, y = SC_STEEL.rim, f = wx + R;
+  for (const dz of [-0.5, 0.5]) for (const yy of [y + 0.1, y + 0.75]) boxAt(b, P.rail, wx, yy - 0.025, z + dz - 0.025, f, yy + 0.025, z + dz + 0.025);
+  for (const dz of [-0.5, 0.5]) b.add(P.rail, beamGeo(wx, y + 1.5, z + dz, f - 0.02, y + 0.78, z + dz, 0.035));
+  boxAt(b, P.rail, wx, y + 0.05, z - 0.56, wx + 0.012, y + 0.8, z + 0.56);
+  boxAt(b, P.steelIn, f, y - 0.15, z - 0.9, f + 0.035, y + 0.9, z + 0.9);
+  const e = f + 0.035, t = 0.025;
+  for (const [a, c, d, g] of [[y + 0.15, y + 0.15 + t, -0.295, 0.295], [y + 0.6 - t, y + 0.6, -0.295, 0.295], [y + 0.15, y + 0.6, -0.295, -0.295 + t], [y + 0.15, y + 0.6, 0.295 - t, 0.295]]) boxAt(b, P.metalDark, e, a, z + d, e + 0.003, c, z + g);
+  boxAt(b, P.chairA, e, y - 0.06, z - 0.07, e + 0.14, y + 0.012, z + 0.07);
+  b.add(P.chairA, place(cylGeo(0.235, 0.235, 0.022, 16, true), e + 0.14 + 0.225, y, z));
 }
 
 // Surface wiring of a classroom or lab: conduit from one ceiling fan to the other and on to the west wall, along
 // the head of that wall to the north corner and down it to the fans' regulator, saddled every SC_STEEL.saddle.
 // v: the room [x0, x1, y0, y1, z0, z1]; fx: the two fans' x, fz their z (src/school_models.js).
 export function fanConduit(b, P, [x0, , y0, y1, z0], fx, fz) {
-  const r = 0.011, c = y1 - 0.016, wxc = x0 + 0.016, zc = z0 + 0.22, sd = SC_STEEL.saddle;
-  boxAt(b, P.steelIn, x0, c - r, fz - r, Math.max(...fx), c + r, fz + r);
-  boxAt(b, P.steelIn, wxc - r, c - r, zc, wxc + r, c + r, fz);
-  boxAt(b, P.steelIn, wxc - r, y0 + 1.5, zc - r, wxc + r, c, zc + r);
-  boxAt(b, P.steelIn, x0, y0 + 1.34, zc - 0.045, x0 + 0.04, y0 + 1.5, zc + 0.045);                       // regulator
+  const r = SC_STEEL.conduit, c = y1 - r - 0.004, wxc = x0 + r + 0.004, zc = z0 + 0.22, sd = SC_STEEL.saddle;
+  boxAt(b, P.rail, x0, c - r, fz - r, Math.max(...fx), c + r, fz + r);
+  boxAt(b, P.rail, wxc - r, c - r, zc, wxc + r, c + r, fz);
+  boxAt(b, P.rail, wxc - r, y0 + 1.5, zc - r, wxc + r, c, zc + r);
+  boxAt(b, P.rail, x0, y0 + 1.34, zc - 0.045, x0 + 0.04, y0 + 1.5, zc + 0.045);                       // regulator
   boxAt(b, P.metalDark, x0 + 0.04, y0 + 1.40, zc - 0.018, x0 + 0.052, y0 + 1.44, zc + 0.018);           // its knob
-  for (const x of fx) boxAt(b, P.steelIn, x - 0.045, c - 0.022, fz - 0.045, x + 0.045, y1, fz + 0.045);  // ceiling boxes over the fans
-  for (let x = x0 + 0.5; x < Math.max(...fx) - 0.2; x += sd) boxAt(b, P.rail, x - 0.012, c - r - 0.003, fz - 0.03, x + 0.012, y1, fz + 0.03);
-  for (let y = y0 + 1.8; y < c - 0.2; y += sd) boxAt(b, P.rail, x0, y - 0.012, zc - 0.03, wxc + r + 0.003, y + 0.012, zc + 0.03);
+  for (const x of fx) boxAt(b, P.rail, x - 0.045, c - 0.022, fz - 0.045, x + 0.045, y1, fz + 0.045);  // ceiling boxes over the fans
+  for (let x = x0 + 0.5; x < Math.max(...fx) - 0.2; x += sd) boxAt(b, P.metalDark, x - 0.012, c - r - 0.003, fz - 0.03, x + 0.012, y1, fz + 0.03);
+  for (let y = y0 + 1.8; y < c - 0.2; y += sd) boxAt(b, P.metalDark, x0, y - 0.012, zc - 0.03, wxc + r + 0.003, y + 0.012, zc + 0.03);
 }
 
 export function buildSteel(b, P) {

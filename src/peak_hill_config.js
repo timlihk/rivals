@@ -33,6 +33,15 @@ export const PEAK_WOODS = Object.freeze({
   extraDropR: 240,      // beyond this distance from the centre the extra share is not planted at all
   viewHalfW: 34,        // the lookout's view cone: trees here stay below the railing
   viewTopY: 12.5,
+  tallShare: 0.22,      // share of emergent trees, and their height as a multiple of the rest ([least, spread])
+  tallBy: [1.45, 0.5],
+  underReach: 42,       // understorey saplings between the trunks, this far out from the play edge
+  underStep: 5.2,
+  underTone: 0.6,       // their leaf tone (they stand in shade)
+  nearNorthMax: 0.9,    // their largest scale below the north walks (the skyline shows over them)
+  nearMax: 12,          // how many of them at most (High and Ultra; none on the lighter tiers)
+  nearBuilt: 10.5,      // trees closer than this to the play edge are built trees, not photographs
+  viewKeep: 34,         // no emergent tree this close below the north walks: the harbour stays in view over the crowns
 });
 
 export const PEAK_CITY = Object.freeze({
@@ -48,8 +57,11 @@ export const PEAK_CITY = Object.freeze({
   ],
 });
 
-// Aerial perspective of the backdrop (src/peak_materials.js FAR_HAZE_GLSL): density per metre at sea level
-// (Central's towers at 1.5 km keep about three quarters of their contrast, Kowloon at 3.3 km half, the ridges
-// behind it a quarter), the height over which the haze thins to 1/e, the haze's brightness against the scene
+// Aerial perspective of the backdrop (src/peak_materials.js FAR_HAZE_GLSL): density per metre at sea level.
+// Round 7: this haze carries nearly all of the far air on every tier (the air pass of the rich tiers adds
+// AIR_LOOKS.peak.farHaze on top, now small), so Central's towers at 1.5 km keep nearly 0.9 of their contrast,
+// Kowloon at 3.3 km 0.75 and the ridges behind it 0.5 to 0.65, as in a photograph on a clear day (before, the two
+// together left 0.5, 0.2 and 0.1 and the harbour was a white sheet), the height over which the haze thins to 1/e, the haze's brightness against the scene
 // fog colour, and the share of the sun's light scattered toward an eye looking at it.
-export const PEAK_HAZE = Object.freeze({ density: 0.00026, scaleHeight: 900, level: 1.0, sun: 0.012 });
+// tint: the haze's colour against the fog colour (distance is blue: the ridges and the far shore go blue-grey, not white)
+export const PEAK_HAZE = Object.freeze({ density: 0.00006, scaleHeight: 900, level: 0.9, sun: 0.012, tint: [0.86, 0.95, 1.1] });

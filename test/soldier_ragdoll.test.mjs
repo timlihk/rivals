@@ -130,3 +130,27 @@ test('a fall carries the swing foot and releases support asymmetrically', async 
   assert.ok(body.prev[12*3]<-3/60);
   assert.ok(body.prev[1*3+1]>body.prev[0*3+1]);
 });
+
+test('ragdoll: a body that is down but kept creeping is braked to rest; one still falling is left alone', () => {
+  const C = RAGDOLL.solver;
+  // something feeds the particle sideways every frame (as overlapping boxes of a rubble heap did): 0.7 m/s for ever
+  const rd = new Ragdoll(1, C);
+  rd.rad[0] = 0.1; set(rd, 0, 0, 0.1, 0);
+  let frames = 0;
+  for (; frames < 600 && !rd.asleep; frames++) { rd.pos[0] += 0.7 / 60; rd.step(1 / 60, [FLOOR]); }
+  assert.ok(rd.asleep, 'asleep');
+  assert.ok(frames / 60 < C.lieTime + C.lieEase + 0.2, `at rest after ${(frames / 60).toFixed(2)} s`);
+  // a long fall is faster than lieSpeed almost at once: never braked in the air
+  const drop = new Ragdoll(1, C);
+  drop.rad[0] = 0.1; set(drop, 0, 0, 12, 0);
+  for (let i = 0; i < 84; i++) drop.step(1 / 60, [FLOOR]);
+  assert.ok(drop.pos[1] < 12 - 7, `fell ${(12 - drop.pos[1]).toFixed(1)} m in 1.4 s`);
+  assert.equal(drop.lying, 0);
+  // slow but hanging in the air (held up by something): not lying, so not braked
+  const held = new Ragdoll(2, { ...C, gravity: 0 });
+  held.rad.fill(0.1); set(held, 0, 0, 3, 0); set(held, 1, 0.5, 3, 0);
+  for (let i = 0; i < 120; i++) held.step(1 / 60, [FLOOR]);
+  assert.equal(held.lying, 0);
+  drop.wake();
+  assert.equal(drop.lying, 0);
+});

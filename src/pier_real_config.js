@@ -20,7 +20,7 @@ export const PIER_SURFACES = Object.freeze({
   prwall: { tile: 3.0, mean: [1, 1, 1], hue: 0.2, normal: 0.9, rough: [0.6, 0.95], depth: 0 },
   prbox: { tile: 1.94, mean: [1, 1, 1], hue: 0, normal: 1.0, rough: [0.3, 0.75], depth: 0 },
   prrust: { tile: 2.0, mean: [0.107, 0.075, 0.058], hue: 1, normal: 0.7, rough: [0.55, 0.98], depth: 0 },
-  prhull: { tile: 2.0, mean: [1, 1, 1], hue: 0, normal: 0.8, rough: [0.35, 0.85], depth: 0 },
+  prhull: { tile: 1.5, mean: [1, 1, 1], hue: 0, normal: 0.8, rough: [0.35, 0.85], depth: 0 },
 });
 
 // Which scans each pier family samples (src/pier_materials.js `bodies`).

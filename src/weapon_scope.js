@@ -68,6 +68,10 @@ function eyepiece(g, M, zR, axisY, o) {
     [0.0208, zR], [0.0192, zR - 0.0004], [0.0185, zR - 0.003], [0.0183, zR - 0.006],
   ], RS(48)), M.rubber, 0, axisY, 0);
   const geo = lathe([[0.0184, zR - 0.0078], [0.0135, zR - 0.0062], [0.007, zR - 0.0050], [0, zR - 0.0046]], RS(40));
+  // depth behind the eye lens: a stepped field stop down the tube and a retaining ring that catch the light,
+  // so the glass shows parallax against them instead of reading as a flat disc (same material as the tube)
+  add(g, lathe([[0.0118, zR - 0.0215], [0.0128, zR - 0.0205], [0.0163, zR - 0.0205]], RS(28)), M.anod, 0, axisY, 0);
+  add(g, lathe([[0.0186, zR - 0.0072], [0.0177, zR - 0.0066], [0.0177, zR - 0.0082]], RS(40)), M.anod, 0, axisY, 0);
   const ocular = add(g, geo, M.scopeLens.clone());
   ocular.position.set(0, axisY, 0);
   ocular.userData.keep = true;

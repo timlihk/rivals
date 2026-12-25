@@ -131,7 +131,8 @@ test('peak woodland: the leaf atlas has a canvas-free fallback and the close-up 
 
 test('peak woods: every tree tint is a leaf green near full strength', () => {
   const tints = [];
-  plantWoods({ add: (x, y, z, s, r, t) => tints.push(t) });
+  // (the understorey saplings of round 7, scale under 0.75, are tinted for the shade they stand in: test/peak_hill.test.mjs)
+  plantWoods({ add: (x, y, z, s, r, t) => { if (s >= 0.75) tints.push(t); } });
   assert.ok(tints.length > 1500);
   for (const [r, g, b] of tints) {
     // a warm tree may lean a little to yellow, never past 4 % over its green

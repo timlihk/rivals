@@ -5,6 +5,7 @@
 // keeps within 0.45 m of a closed wall, the rest hangs above head height, and nothing here collides.
 import { nwHash as hash } from './namwai_geo.js';
 import { wbox, wdrum } from './namwai_dress.js';
+import { villageBay } from './namwai_village.js';
 
 const ROOM = { dado: 1.25, skirt: 0.1, reach: 0.45, beam: [0.24, 0.3], bay: 2.3 };
 
@@ -14,12 +15,13 @@ const inner = (F, t) => ({ ox: F.ox + F.ux * F.len - F.nx * t, oz: F.oz + F.uz *
 // One bay of a closed wall, by kind k, centred on u with its foot on y.
 function bay(c, I, k, id, u, y) {
   const alu = c.q('frame_alu'), dark = c.q('frame_dark'), steel = c.q('pipe'), wood = c.q('pot'), pl = (i) => c.q('pl' + ((Math.floor(i) % 4) + 4) % 4), h = (n) => hash(id, 700 + n);
-  if (k === 0) { // steel shelving: four posts, four shelves, cartons and tins
+  if (k === 0) { // steel shelving: four posts, four shelves, cartons and tins (scanned cartons and cans where the pack is in)
+    const scan = villageBay(c.b, I, 'shelf', id, u, y, [0, 1, 2, 3].map((j) => y + 0.145 + j * 0.55));
     for (const a of [-0.55, 0.52]) for (const v of [0.03, 0.39]) wbox(alu, I, u + a, u + a + 0.03, v, v + 0.03, y, y + 1.85);
     for (let j = 0; j < 4; j++) {
       const sy = y + 0.12 + j * 0.55;
       wbox(alu, I, u - 0.55, u + 0.55, 0.03, 0.42, sy, sy + 0.025);
-      for (let i = 0, e = -0.5; i < 4 && e < 0.3; i++) {
+      for (let i = 0, e = -0.5; !scan && i < 4 && e < 0.3; i++) {
         const w = 0.16 + h(j * 5 + i) * 0.22, hh = 0.14 + h(j * 5 + i + 20) * 0.26;
         if (h(j * 5 + i + 40) < 0.5) wbox(i % 2 ? wood : pl(2), I, u + e, u + e + w, 0.07, 0.38, sy + 0.025, sy + 0.025 + hh);
         else wdrum(pl(id + i + j), I, u + e + 0.09, 0.22, sy + 0.025, sy + 0.025 + Math.min(hh, 0.24), 0.085, 7);
@@ -30,11 +32,17 @@ function bay(c, I, k, id, u, y) {
     wbox(wood, I, u - 0.75, u + 0.75, 0.02, 0.44, y + 0.82, y + 0.87);
     for (const a of [-0.72, 0.68]) for (const v of [0.04, 0.38]) wbox(dark, I, u + a, u + a + 0.04, v, v + 0.04, y, y + 0.82);
     wbox(dark, I, u - 0.72, u + 0.72, 0.04, 0.08, y + 0.3, y + 0.34);
-    wbox(pl(0), I, u - 0.6, u - 0.2, 0.1, 0.34, y + 0.87, y + 1.02); wbox(dark, I, u - 0.46, u - 0.34, 0.2, 0.24, y + 1.02, y + 1.05);
-    wdrum(pl(3), I, u + 0.15, 0.22, y + 0.87, y + 1.06, 0.08, 7); wdrum(pl(1), I, u + 0.38, 0.26, y + 0.87, y + 1.0, 0.07, 7);
-    wbox(pl(1), I, u - 0.3, u + 0.24, 0.05, 0.4, y, y + 0.28);
+    if (!villageBay(c.b, I, 'bench', id, u, y)) {
+      wbox(pl(0), I, u - 0.6, u - 0.2, 0.1, 0.34, y + 0.87, y + 1.02); wbox(dark, I, u - 0.46, u - 0.34, 0.2, 0.24, y + 1.02, y + 1.05);
+      wdrum(pl(3), I, u + 0.15, 0.22, y + 0.87, y + 1.06, 0.08, 7); wdrum(pl(1), I, u + 0.38, 0.26, y + 0.87, y + 1.0, 0.07, 7);
+      wbox(pl(1), I, u - 0.3, u + 0.24, 0.05, 0.4, y, y + 0.28);
+    }
     wbox(wood, I, u - 0.7, u + 0.7, 0, 0.012, y + 1.1, y + 1.75); // tool board on the wall
     for (let i = 0; i < 5; i++) wbox(i % 2 ? steel : dark, I, u - 0.58 + i * 0.27, u - 0.54 + i * 0.27, 0.012, 0.03, y + 1.25 + h(i) * 0.1, y + 1.62);
+  } else if (k === 2 && villageBay(c.b, I, 'gas', id, u, y)) { // scanned gas bottles and a bucket
+  } else if (k === 3 && villageBay(c.b, I, 'sacks', id, u, y)) { // scanned cement bags; the folded table stays drawn
+    wbox(pl(2), I, u + 0.15, u + 0.95, 0.03, 0.07, y + 0.02, y + 1.2); wbox(alu, I, u + 0.2, u + 0.23, 0.07, 0.1, y + 0.02, y + 1.15); wbox(alu, I, u + 0.87, u + 0.9, 0.07, 0.1, y + 0.02, y + 1.15);
+  } else if (k === 4 && villageBay(c.b, I, 'crates', id, u, y)) { // scanned crates and cartons
   } else if (k === 2) { // gas cylinders and a bucket
     for (const o of [-0.36, 0, 0.36]) { wdrum(steel, I, u + o, 0.2, y, y + 0.56, 0.15); wdrum(dark, I, u + o, 0.2, y + 0.56, y + 0.66, 0.09); }
     wdrum(pl(id), I, u + 0.75, 0.24, y, y + 0.27, 0.14);

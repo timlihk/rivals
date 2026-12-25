@@ -115,7 +115,7 @@ export function buildCrossbow(M) {
     group: g, muzzle: new THREE.Vector3(0, 0, -0.45), sightY, parts: { arrow, string }, stringTravel: STRING_TRAVEL,
     grip: { r: 'pistol', l: 'fore' },
     hands: { r: [0, -0.056, 0.098, 0.17, -0.34, 0.42, 0, -0.95, 0.3, 1, 0, 0.3], l: [0, -0.052, -0.21, -0.32, -0.38, 0.04, 0, 0, 1, -0.25, -1, 0] },
-    hip: [0.12, -0.11, -0.27], hipRot: [0, 0.03, 0], adsZ: -0.29, kick: 0.03,
+    hip: [0.12, -0.122, -0.2], hipRot: [0, 0.06, 0], adsZ: -0.29, kick: 0.03,
     reloadPose: [-0.04, 0.04, -0.04, 0.25, 0.3], flashCol: [0, 0, 0],
   };
 }

@@ -84,8 +84,51 @@ test('second pass: sign trays, canopy lining, gym pads and fan conduit are drawn
   for (const [, geo] of b.items) { const [lo, hi] = bounds(geo); assert.ok(lo[1] >= 15.25 - SC_STEEL.lining - 0.031 && hi[1] <= 15.25 + 1e-6 && lo[0] >= -4.2 - 1e-6 && hi[0] <= 4.2 + 1e-6 && lo[2] >= -29.4 - 1e-6 && hi[2] <= -27 + 1e-6); }
   b = bag(); gymPads(b, P, -45.6);
   assert.equal(b.solid.length, 0);
-  for (const [, geo] of b.items) { const [lo, hi] = bounds(geo); assert.ok(lo[0] >= -45.6 - 1e-6 && hi[0] <= -45.6 + 0.06 && hi[1] <= 2.03 && lo[2] >= 27 - 1e-6 && hi[2] <= 41 + 1e-6); }
+  for (const [, geo] of b.items) { const [lo, hi] = bounds(geo); assert.ok(lo[0] >= -45.6 - 0.03 && hi[0] <= -45.6 + 1.9 && lo[2] >= SC_STEEL.padZ[0] - 1e-4 && hi[2] <= SC_STEEL.padZ[1] + 1e-4);
+    if (hi[0] > -45.6 + 0.06) assert.ok(lo[1] >= 2.85, 'only the backboards stand off the wall, overhead'); else assert.ok(hi[1] <= 4.6); }
+  assert.ok(SC_STEEL.padZ[0] > 28.6 + 0.5, 'pads clear of the west door (z 24.6 to 28.6)');
   b = bag(); const room = [-45.6, -38.25, 8, 11.4, -15.7, -9.4]; fanConduit(b, P, room, [-44.8, -41.6], -12.8);
   assert.equal(b.solid.length, 0);
   for (const [, geo] of b.items) { const [lo, hi] = bounds(geo); assert.ok(lo[0] >= room[0] - 1e-6 && hi[0] <= room[1] && lo[1] >= room[2] + 1.3 && hi[1] <= room[3] + 1e-6 && lo[2] >= room[4] && hi[2] <= room[5]); }
+});
+
+test('fourth pass: atrium finishes, soft rooflight, room plates, directory and lower-tier court fills', async () => {
+  const { SC_ATRIUM_LOOK, SC_ATRIUM_LANES, SC_ATRIUM_WALL_GLSL, SC_ATRIUM_FLOOR_GLSL } = await import('../src/school_atrium.js');
+  const { SC_ATRIUM, SC_COURT_MARKS } = await import('../src/school_config.js');
+  const { SC_ROOF_SOFT } = await import('../src/school_day.js');
+  const { SC_PLATES, SC_DIRECTORY, SC_SIGNS } = await import('../src/school_signs.js');
+  const { SC_COURT_FILL_EXPR } = await import('../src/school_court.js');
+  for (const s of [SC_ATRIUM_WALL_GLSL, SC_ATRIUM_FLOOR_GLSL, SC_COURT_FILL_EXPR]) { assert.ok(balanced(s)); assert.ok(!/undefined|NaN/.test(s)); }
+  // a whole number of tiles in the dado, the capping course being the top one
+  assert.ok(Math.abs(SC_ATRIUM_LOOK.dado / SC_ATRIUM_LOOK.tile - Math.round(SC_ATRIUM_LOOK.dado / SC_ATRIUM_LOOK.tile)) < 1e-9);
+  // every wear lane lies inside the hall, and none runs through the lift core
+  const [x0, x1, , , z0, z1] = SC_ATRIUM.hall, [c0, c1, cz0, cz1] = SC_ATRIUM.core;
+  for (const [ax, az, bx, bz] of SC_ATRIUM_LANES) for (let t = 0; t <= 1; t += 0.05) {
+    const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+    assert.ok(x >= 0 && x <= x1 + 1e-6 && z >= z0 - 1e-6 && z <= z1 + 1e-6, `lane point ${x},${z} outside the hall`);
+    assert.ok(!(x < c1 + 0.3 && z > cz0 - 0.3 && z < cz1 + 0.3), `lane point ${x},${z} in the lift core`);
+  }
+  assert.ok(x0 < 0 && c0 < 0);
+  assert.ok(SC_ROOF_SOFT > 0.004 && SC_ROOF_SOFT < 0.1);
+  // plates and directory rows have both languages, and their keys do not collide with the sign list
+  const keys = new Set(SC_SIGNS.map((s) => s[0]));
+  for (const [key, no, zh, en] of SC_PLATES) { assert.ok(!keys.has(key) && /^\d{3}$/.test(no) && zh && en); keys.add(key); }
+  assert.equal(SC_DIRECTORY.length, 4); assert.deepEqual(SC_DIRECTORY.map((r) => r[0]), ['4', '3', '2', '1']);
+  // the lower tiers' fill uses the same court numbers the high tier's markings do
+  assert.ok(SC_COURT_FILL_EXPR.includes(String(SC_COURT_MARKS.centre)) || SC_COURT_FILL_EXPR.includes(SC_COURT_MARKS.centre.toFixed(1)));
+  // hall fittings hang, room fittings stay in the tiles; backboards stand off the gym wall above head height
+  const { SC_LAMP_DROP } = await import('../src/school_rooms.js'); assert.ok(SC_LAMP_DROP > 0.2 && SC_LAMP_DROP < 1);
+  const { SC_PLATE } = await import('../src/school_dress.js');
+  assert.ok(SC_PLATE.x[0] > 31.7 - 33.5 + 31.7 + 0.9 || SC_PLATE.x[0] < 31.7 - 0.9, 'north plates clear of the open leaf');
+  assert.ok(SC_PLATE.y > 1.9 && SC_PLATE.y + SC_PLATE.h / 2 < 2.8);
+  assert.ok(SC_STEEL.rim === 3.05 && SC_STEEL.boardZ.every((z) => z - 0.9 >= SC_STEEL.padZ[0] && z + 0.9 <= SC_STEEL.padZ[1]));
+});
+
+test('fourth pass: the bus loop crossing lies on the road, clear of the parked bus and the bay islands', async () => {
+  const { SC_LOOP_PAINT } = await import('../src/school_outdoor.js');
+  const { SC_LOOP } = await import('../src/school_config.js');
+  const [bx, , bl] = SC_LOOP.bus, K = SC_LOOP_PAINT;
+  assert.ok(K.zebra[1] < bx - bl / 2 - K.bay - 0.5, 'crossing west of the bus bay');
+  assert.ok(K.zebra[0] > SC_LOOP.island[0] && K.zebra[1] < SC_LOOP.bayIsland[0]);
+  assert.ok(K.bar * 2 < SC_LOOP.road / 3);
 });

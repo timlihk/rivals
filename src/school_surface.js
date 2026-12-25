@@ -9,6 +9,8 @@ import { WET } from './namwai_mats.js';
 import { FIT_HEAD, FIT_KINDS } from './school_fit.js';
 import { LIFE_GLSL } from './school_life.js';
 import { SC_POOL_GLSL, SC_POOL_DECK_GLSL } from './school_pool.js';
+import { SC_COURT_FILL_EXPR } from './school_court.js';
+import { SC_ATRIUM_WALL_GLSL, SC_ATRIUM_FLOOR_GLSL } from './school_atrium.js';
 import { SC_ROOM, SC_ROOM_GRAIN, SC_VINYL, SC_TIMBER, SC_TIMBER_GRAIN, SC_BOARDS, SC_BOARDS_GRAIN, SC_CAST, SC_PAVE, SC_COURT_REAL, SC_MULCH_REAL } from './school_real_glsl.js';
 
 // Paving. Units are laid in lots: tone drifts over a few metres (lot), some patches fired redder (lot2) and one
@@ -98,6 +100,7 @@ bodies.scroom = SC_ROOM_GRAIN + bodies.plaster.replace(NOCRACK, 'float crack=0.;
   // what years of use leave on a school wall: hands and bags along the dado, shoe and chair marks low down, a
   // few water marks let down from the ceiling, patches rolled over later in a paint that never quite matched,
   // a movement joint every 6.4 m
+  + SC_ATRIUM_WALL_GLSL
   + `{float wl=1.-step(.7,abs(nwN.y)),hb=smoothstep(.62,.95,nwAbove)*smoothstep(1.75,1.25,nwAbove)*smoothstep(.5,.78,pf(nwSt*vec2(.55,1.4)+nwP.w*3.));
 float sc2=smoothstep(.6,.12,nwAbove)*smoothstep(.70,.80,pf(nwSt*vec2(3.,26.)+nwP.w*7.))*smoothstep(.35,.6,pf(nwSt*vec2(.7,1.)+9.));
 float wm=smoothstep(.80,.93,pf(vec2(nwSt.x*.45,nwP.w*5.)))*exp(-max(nwBelow,0.)/(.5+.9*pf(vec2(nwSt.x*3.1,2.))))*(.55+.45*pf(nwSt*vec2(9.,1.2)));
@@ -129,6 +132,8 @@ if(nwN.y>.999&&nwP.x<.5){
 if(nwN.z>.9&&nwP.x<.5&&abs(nwP.w-.2)<.01&&nwP.y<.5){   // risers: toe scuffs, dirt along the foot
   float rf=fract(nwPos.y*6.+.001),sf=smoothstep(.58,.8,pf(vec2(nwPos.x*2.4,nwPos.y*19.)+5.))*smoothstep(.9,.3,rf);
   diffuseColor.rgb*=(1.-.26*sf)*(1.-.22*(1.-smoothstep(0.,.3,rf)));
+  // the warning paint turns down over the nosing: from below a flight this, not the tread, is what shows
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.49,.07)*(.8+.25*pn(nwPos.xy*70.)),smoothstep(.72,.76,rf)*(1.-.55*smoothstep(.35,.7,pf(vec2(nwPos.x*2.1,nwPos.y*31.)+2.))*(1.-smoothstep(.01,.04,nwPix))));
 }
 if(scIn(nwPos)){${POOL}}else{
   if(nwP.x<.5)skyC=1.-texture2D(nwField,(nwPos.xz-nwSiteXf.xy)*nwSiteXf.zw).a*.82;
@@ -137,7 +142,7 @@ if(scIn(nwPos)){${POOL}}else{
   ${OUT}
 }}`;
 bodies.scroom += POOL;
-bodies.scpavein = bodies.scpave + SC_POOL_DECK_GLSL + POOL;
+bodies.scpavein = bodies.scpave + SC_POOL_DECK_GLSL + SC_ATRIUM_FLOOR_GLSL + POOL;
 bodies.scpave += OUT;
 bodies.scconc += SC_CAST + CONC_EXT;
 // scsoffit: the underside of a canopy in panels of 1.2 x 0.6 m with open joints; its lamps stand on a world
@@ -274,6 +279,9 @@ base=mix(base,vec3(.70,.55,.17)*(.85+.2*sand),mk.y*.6*(1.-clamp(gone*1.6,0.,1.))
 {float kin=scCourtFill(q,nwPix)*step(0.,edge);
 base=mix(base,vec3(base.b*.78,base.g*.36,base.r*.9+.01),kin*(1.-clamp(gone*.6,0.,.6))*(1.-mk.x)*.9);}
 nwRough-=.1*mk.x;}
+#else
+{float kin=${SC_COURT_FILL_EXPR}*step(nwP.w,.4);   // the keys and the centre circle (the blue court only), without the lines
+base=mix(base,vec3(base.b*.78,base.g*.36,base.r*.9+.01),kin*.9*(1.-wear*.5));}
 #endif
 float lowf=sf.r+.14*(sf.b-.5)+.24*wxWet;
 float pud=smoothstep(.67,.77,lowf)*nwP.z*openSky*step(.99,nwN.y);

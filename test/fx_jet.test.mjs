@@ -127,3 +127,21 @@ test('ground fire burns, dies down to pale smoke, then goes out; fuel on a wall 
   burns.feed(V(0, 0, 0), { nx: 0, ny: 1, nz: 0 }); burns.clear();
   assert.equal(burns.list.some((p) => p.on), false);
 });
+
+test('ground flames: quads only for patches that still have fuel, strength falling as it runs out', async () => {
+  const { BurnFlames } = await import('../src/fx_burn_flames.js');
+  const flames = new BurnFlames(4), cam = { position: V(0, 1.6, 6) }, per = G.flames.per;
+  const list = [{ on: true, x: 0, y: 0, z: 0, seed: 1, k: 1 }, { on: true, x: 3, y: 0, z: 0, seed: 2, k: 0 }, { on: false, x: 6, y: 0, z: 0, seed: 3, k: 1 }];
+  flames.update(1 / 60, list, (b) => b.k, cam);
+  assert.equal(flames.quads, per + 1, 'the tongues and the pool they stand in');
+  assert.equal(flames.mesh.geometry.drawRange.count, (per + 1) * 6);
+  assert.ok(flames.att.array[1] < -0.5 && Math.abs(flames.pos.array[1] - flames.pos.array[10]) < 1e-9, 'the first quad is the pool, flat on the ground');
+  assert.equal(flames.att.array[3], 1, 'strength rides in the attribute');
+  for (let i = 0; i < (per + 1) * 12; i++) assert.ok(Number.isFinite(flames.pos.array[i]));
+  assert.ok(flames.pos.array[22] > 0.3, 'a tongue quad stands up from the ground');
+  flames.update(1 / 60, list, () => 0, cam);
+  assert.equal(flames.mesh.visible, false);
+  const many = Array.from({ length: 9 }, (_, i) => ({ on: true, x: i, y: 0, z: 0, seed: i }));
+  flames.update(1 / 60, many, () => 1, cam);
+  assert.equal(flames.quads, 4 * (per + 1), 'never more than the pool');
+});

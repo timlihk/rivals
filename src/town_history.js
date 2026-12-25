@@ -322,7 +322,7 @@ ${table('sInset', o.inset)}
       float sBev=(1.-smoothstep(${mm(JOINT.half)},${mm(JOINT.arris)},sD))*min(1.,${mm(JOINT.arris)}/sPx);
       float sCov=min(clamp((${mm(JOINT.half)}-sD)/sPx+.5,0.,1.),2.*${mm(JOINT.half)}/sPx); // the mortar line, box-filtered
       vec2 sKey=vec2(sFace,sId);
-      diffuseColor.rgb*=(.95+.10*wxHash(sKey+7.))*mix(vec3(1.04,1.,.94),vec3(.97,.99,1.04),wxHash(sKey+19.));
+      diffuseColor.rgb*=(.97+.06*wxHash(sKey+7.))*mix(vec3(1.025,1.,.965),vec3(.985,.995,1.02),wxHash(sKey+19.));
       diffuseColor.rgb*=(1.-.22*sBev)*mix(vec3(1.),vec3(.64,.61,.57),sCov);
       // the sky: the top arris of a stone takes it, the bottom one is shut from it (on walls only)
       float sWall=1.-smoothstep(.5,.9,abs(inverseTransformDirection(normalize(vNormal),viewMatrix).y));

@@ -13,6 +13,7 @@ import { CAR_TYPES } from './vehicle_types.js';
 import { CLEAN } from './vehicle_look.js';
 import { nwCarLib } from './namwai_car.js';
 import { namwaiScene } from './namwai_scene.js';
+import { villageBike } from './namwai_village.js';
 import { NW_PROPS as P } from './namwai_props_tune.js';
 import { buildPlants, clear, lifted, obstacles } from './namwai_plants.js';
 import { floraOf } from './namwai_flora.js';
@@ -243,6 +244,7 @@ function addBikes(b, R, M, L, ob) {
     const pos = nudgeClear(b.colliders, g, bx, bz, hx, hz, 1.0);
     if (!pos) continue;
     const [x, z] = pos;
+    if (villageBike(b, x, Math.min(pos[2], g.heightAt(x + 0.52 * c, z - 0.52 * s), g.heightAt(x - 0.52 * c, z + 0.52 * s)) - 0.01, z, yaw, x * 7 + z)) continue; // the scanned bicycle
     const W = (u, v) => [x + u * c + v * s, z - u * s + v * c];
     const [wx0, wz0] = W(-0.52, 0), [wx1, wz1] = W(0.52, 0);
     const y = Math.min(pos[2], g.heightAt(wx0, wz0), g.heightAt(wx1, wz1)) - 0.01;

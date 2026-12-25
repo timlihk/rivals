@@ -12,6 +12,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { splitByTexel, takeGlass, doorLeaves, linerTris, paintLivery, addTriangles, boxTris, paneRecord } from './p6-vehicle-lib.mjs';
+import { atlasModel, stretchX } from './p6-atlas.mjs';
 import { LIVERY } from './p6-livery.mjs';
 
 const mods = process.env.RIVALS_GLTF_MODULES;
@@ -75,7 +76,7 @@ const MODELS = {
     tex: { Material_0: (t) => remap(t, (r, g, b, a) => (r > 225 && g > 225 && b > 225 ? [226, 214, 178, a] : r < 60 && g < 60 && b < 80 ? [10, 13, 17, a] : [r, g, b, a])) },
     roof: { mat: 'Material_0', above: 0.795, c: [0.035, 0.2, 0.09] },
     cut: [[3.1, 0.7, -0.3, 3.6, 1.0, 0.3]], // the maker's badge on the nose
-    dark: { mat: 'Material_0', test: (r, g, b) => r < 60 && g < 60 && b < 80 }, glass: { mats: ['glass_cut'], minArea: 0.12, keep: (q) => q[1] < 1.0 || q[5] - q[2] < 0.3 && q[3] - q[0] < 0.3 }, // not glass: dark trim low on the body, the mirror heads
+    behind: 0.25, dark: { mat: 'Material_0', test: (r, g, b) => r < 60 && g < 60 && b < 80 }, glass: { mats: ['glass_cut'], minArea: 0.12, keep: (q) => q[1] < 1.0 || q[5] - q[2] < 0.3 && q[3] - q[0] < 0.3 }, // not glass: dark trim low on the body, the mirror heads
   },
   // Double-deck bus. The cabin fittings behind the dark glass go; the operator's mark and the maker's names are painted out.
   bus: {
@@ -101,20 +102,57 @@ const MODELS = {
     texSize: 1024, glass: { mats: ['glass'], minArea: 0.08 },
   },
 };
-// Round 6: a small 1980s hatchback for Old Town ("Yugo Koral 45", CC-BY, CREDITS.md), in three paints. Its body
-// texture is red: `to` gives the other paints, the red read as the paint's shade so dirt and edges stay.
-const repaint = (to) => (t) => remap(t, (r, g, b, a) => {
+// Round 6: a small 1980s hatchback for Old Town ("Yugo Koral 45", CC-BY, CREDITS.md). One file, one material: its
+// textures are tiles of one atlas, the body three times over in three paints (red as made, pale, blue: the red
+// read as the paint's shade so dirt and edges stay), and the game picks a paint by shifting u. The maker's name,
+// the model name and the bonnet emblem are painted over with the panel beside them. Old Town collides a car as
+// a 4.4 m box: the body is drawn 4.3 m long, stretched between and beyond the wheels, which stay round.
+const repaint = (to) => (r, g, b, a) => {
   if (!(r > g * 1.7 && r > b * 1.7 && r > 40)) return [r, g, b, a];
   const k = r / 150; return [Math.min(255, to[0] * k), Math.min(255, to[1] * k), Math.min(255, to[2] * k), a].map(Math.round);
+};
+// patches [x, y, w, h] filled with the paint sampled at [sx, sy] (pixels of the 1024 texture): the maker's name on
+// the tail, the model name on the wing, the emblem on the bonnet
+const BADGES = [[950, 490, 18, 44, 958, 546], [818, 860, 16, 60, 811, 880], [607, 451, 21, 24, 642, 462]];
+async function unbadge(image) {
+  const img = await sharp(Buffer.from(image)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), W = img.info.width, f = W / 1024;
+  for (const [dx, dy, w, h, sx, sy] of BADGES.map((q) => q.map((v) => Math.round(v * f)))) {
+    const c = [0, 0, 0];
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) for (let k = 0; k < 3; k++) c[k] += img.data[((sy + y) * W + sx + x) * 4 + k] / 9;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = ((dy + y) * W + dx + x) * 4; for (let k = 0; k < 3; k++) img.data[d + k] = Math.round(c[k]); }
+  }
+  return { data: img.data, info: img.info };
+}
+// the same patches of the normal map laid flat: the letters are pressed into it too
+async function unbadgeNormal(image) {
+  const img = await sharp(Buffer.from(image)).removeAlpha().raw().toBuffer({ resolveWithObject: true }), W = img.info.width, f = W / 1024, ch = img.info.channels;
+  for (const [dx, dy, w, h] of BADGES.map((q) => q.map((v) => Math.round(v * f)))) for (let y = -2; y < h + 2; y++) for (let x = -2; x < w + 2; x++) {
+    const d = ((dy + y) * W + dx + x) * ch; img.data[d] = 128; img.data[d + 1] = 128; img.data[d + 2] = 255;
+  }
+  return sharp(img.data, { raw: img.info }).png().toBuffer();
+}
+const bodyPaint = (to) => async (image) => {
+  const img = await unbadge(image);
+  if (to) { const fn = repaint(to); for (let i = 0; i < img.data.length; i += 4) { const o = fn(img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]); img.data[i] = o[0]; img.data[i + 1] = o[1]; img.data[i + 2] = o[2]; } }
+  return sharp(img.data, { raw: img.info }).png().toBuffer();
+};
+Object.assign(MODELS, {
+  hatch: {
+    liner: false, // it has an interior
+    length: 3.665, tris: 9000, error: 0.006, drop: [],
+    set: { M_Yugo45_Dijelovi: { opaque: true }, M_Yugo45_Prozori: { c: [0.02, 0.03, 0.04], f: 'glass', opaque: true } },
+    stretch: { keep: [[-1.56, -0.78], [0.82, 1.6]], to: 4.3 },
+    cut: [[1.8, 0.78, -0.07, 2.16, 1.0, 0.07]], // the maker's emblem on the nose
+    texSize: 4096, small: 4096, glass: { mats: ['M_Yugo45_Prozori'], minArea: 0, rest: false },
+    atlas: {
+      tile: 768, small: 384, cols: 3, rows: 2,
+      tiles: [
+        { mat: 'M_Yugo45_Karoserija', col: 0, row: 0, paints: [bodyPaint(null), bodyPaint([186, 178, 150]), bodyPaint([62, 92, 120])], normal: unbadgeNormal, finish: FIN.paint },
+        { mat: 'M_Yugo45_Dijelovi', col: 0, row: 1 }, { mat: 'M_Yugo45_Unutrasnjost', col: 1, row: 1, finish: FIN.trim }, { mat: 'M_Yugo45_Gume', col: 2, row: 1 },
+      ],
+    },
+  },
 });
-const hatch = (to) => ({
-  liner: false, samePanes: !!to, // it has an interior; the three paints share one pane list
-  length: 3.49, tris: 9000, error: 0.006, drop: [],
-  set: { M_Yugo45_Karoserija: { f: 'paint' }, M_Yugo45_Dijelovi: { opaque: true }, M_Yugo45_Unutrasnjost: { f: 'trim' }, M_Yugo45_Prozori: { c: [0.02, 0.03, 0.04], f: 'glass', opaque: true } },
-  tex: to ? { M_Yugo45_Karoserija: repaint(to) } : {},
-  texSize: 1024, small: 256, glass: { mats: ['M_Yugo45_Prozori'], minArea: 0.02 },
-});
-Object.assign(MODELS, { hatch: hatch(null), hatch_b: hatch([186, 178, 150]), hatch_c: hatch([62, 92, 120]) });
 
 const [kind, src, dest] = process.argv.slice(2);
 const cfg = MODELS[kind];
@@ -160,6 +198,14 @@ await doc.transform(prune(), flatten(), unpartition());
     const n = prim.getAttribute('POSITION').getCount(), idx = prim.getIndices() ? Array.from(prim.getIndices().getArray()) : [...Array(n).keys()];
     for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
     prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(Uint32Array.from(idx)).setBuffer(root.listBuffers()[0]));
+  }
+}
+if (cfg.stretch) {
+  const bb = getBounds(root.listScenes()[0]), free = (bb.max[0] - bb.min[0]) - cfg.stretch.keep.reduce((t, k) => t + k[1] - k[0], 0);
+  const by = 1 + (cfg.stretch.to - (bb.max[0] - bb.min[0])) / free, done = new Set();
+  for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) {
+    const a = prim.getAttribute('POSITION'); if (done.has(a)) continue; done.add(a);
+    const arr = a.getArray().slice(); for (let i = 0; i < arr.length; i += 3) arr[i] = stretchX(arr[i], cfg.stretch.keep, by); a.setArray(arr);
   }
 }
 await doc.transform(weld(), join({ keepNamed: false }));
@@ -216,6 +262,8 @@ let panes = [];
   const host = root.listMeshes()[0], flat = (name, c, rough = 0.9) => doc.createMaterial(name).setBaseColorFactor([...c, 1]).setRoughnessFactor(rough).setMetallicFactor(0);
   if (cfg.dark) process.stdout.write(`dark glass in the picture: ${await splitByTexel(doc, sharp, cfg.dark.mat, 'glass_cut', cfg.dark.test)} triangles\n`);
   if (cfg.glass) panes = takeGlass(doc, cfg.glass);
+  // rest: false drops what the glass materials still hold (slivers that made no pane)
+  if (cfg.glass?.rest === false) for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) if (cfg.glass.mats.includes(prim.getMaterial()?.getName())) prim.dispose();
   if (panes.some((p) => p.side)) {
     // the body's middle to z = 0 (the box is off-centre where a mirror arm sticks out): model and panes together
     const long = (p) => { const xs = p.tris.flat().map((q) => q[0]); return Math.max(...xs) - Math.min(...xs) > 0.5; };
@@ -236,6 +284,81 @@ let panes = [];
     const q = [[e.x, e.y0, e.z0], [e.x, e.y0, e.z1], [e.x, e.y1, e.z1], [e.x, e.y1, e.z0]];
     panes.push({ side: false, tris: [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] });
   }
+  // behind: a model whose body is a closed wall just behind its glass: the light-painted wall up to `behind` m inside each
+  // pane's outline turns dark (triangles that cross the outline are cut along it), so a broken pane opens on darkness
+  if (cfg.behind) {
+    const boxes = panes.map((p) => { const q = p.tris.flat(), lo = [0, 1, 2].map((k) => Math.min(...q.map((v) => v[k]))), hi = [0, 1, 2].map((k) => Math.max(...q.map((v) => v[k]))); return { p, lo, hi }; });
+    let gone = 0;
+    const dark = flat('behind', [0.012, 0.012, 0.014], 1), moved = [];
+    for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) {
+      const tex = prim.getMaterial()?.getBaseColorTexture(), uv = prim.getAttribute('TEXCOORD_0');
+      if (!tex || !uv) continue;
+      const img = await sharp(Buffer.from(tex.getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const light = (v) => { const e = uv.getElement(v, []), px = Math.min(img.info.width - 1, Math.floor((e[0] - Math.floor(e[0])) * img.info.width)), py = Math.min(img.info.height - 1, Math.floor((e[1] - Math.floor(e[1])) * img.info.height)); return img.data[(py * img.info.width + px) * 3] > 180; };
+      const idx = prim.getIndices().getArray(), pos = prim.getAttribute('POSITION').getArray(), keep = [];
+      // depth: the corner lies in the band just behind pane bx (and level with it); span: the two axes of its outline
+      const depth = (q, { p, lo, hi }) => {
+        const [x, y, z] = q, e = 0.02, d = cfg.behind;
+        if (y < lo[1] - e || y > hi[1] + e) return false;
+        if (p.side) return Math.abs(z) < Math.abs(z > 0 ? hi[2] : lo[2]) + 0.004 && Math.abs(z) > Math.min(Math.abs(lo[2]), Math.abs(hi[2])) - d && Math.sign(z) === Math.sign(lo[2] + hi[2]);
+        return Math.abs(x) < Math.max(Math.abs(lo[0]), Math.abs(hi[0])) + 0.004 && Math.abs(x) > Math.min(Math.abs(lo[0]), Math.abs(hi[0])) - d && Math.sign(x) === Math.sign(lo[0] + hi[0]);
+      };
+      const names = prim.listSemantics(), acc = names.map((n) => prim.getAttribute(n)), sizes = acc.map((a) => a.getElementSize());
+      const vert = (v) => acc.map((a) => a.getElement(v, []));
+      const mix = (a, b, t) => a.map((ea, n) => ea.map((x, k) => x + (b[n][k] - x) * t));
+      const P = names.indexOf('POSITION');
+      // the part of a convex polygon where coordinate k is on the `sign` side of `at` (Sutherland-Hodgman)
+      const clip = (poly, k, at, sign) => {
+        const out = [];
+        for (let n = 0; n < poly.length; n++) {
+          const a = poly[n], b = poly[(n + 1) % poly.length], da = (a[P][k] - at) * sign, db = (b[P][k] - at) * sign;
+          if (da >= 0) out.push(a);
+          if ((da >= 0) !== (db >= 0)) out.push(mix(a, b, da / (da - db)));
+        }
+        return out.length >= 3 ? out : null;
+      };
+      const added = []; // whole new triangles of this primitive: three corners of all attributes each
+      for (let i = 0; i < idx.length; i += 3) {
+        const tri = [idx[i], idx[i + 1], idx[i + 2]];
+        if (!light(tri[0])) { keep.push(...tri); continue; }
+        let rest = [tri.map(vert)], cut = false;
+        for (const bx of boxes) {
+          const k = bx.p.side ? 0 : 2, e = 0.02, next = [];
+          for (const poly of rest) {
+            if (!poly.every((c) => depth(c[P], bx))) { next.push(poly); continue; }
+            // split off what lies outside the outline along k, then above and below it; what is left is behind the pane
+            let inPart = poly;
+            for (const [kk, at, sign] of [[k, bx.lo[k] - e, 1], [k, bx.hi[k] + e, -1], [1, bx.lo[1] - e, 1], [1, bx.hi[1] + e, -1]]) {
+              if (!inPart) break;
+              const out = clip(inPart, kk, at, -sign);
+              if (out) next.push(out);
+              inPart = clip(inPart, kk, at, sign);
+            }
+            if (inPart) { cut = true; for (let n = 1; n + 1 < inPart.length; n++) moved.push([inPart[0][P], inPart[n][P], inPart[n + 1][P]]); gone++; }
+          }
+          rest = next;
+        }
+        if (!cut) { keep.push(...tri); continue; }
+        for (const poly of rest) for (let n = 1; n + 1 < poly.length; n++) { const t = [poly[0], poly[n], poly[n + 1]], a = t[0][P], b2 = t[1][P], c = t[2][P];
+          const ar = Math.hypot((b2[1] - a[1]) * (c[2] - a[2]) - (b2[2] - a[2]) * (c[1] - a[1]), (b2[2] - a[2]) * (c[0] - a[0]) - (b2[0] - a[0]) * (c[2] - a[2]), (b2[0] - a[0]) * (c[1] - a[1]) - (b2[1] - a[1]) * (c[0] - a[0]));
+          if (ar > 1e-8) added.push(t); }
+      }
+      if (keep.length !== idx.length || added.length) {
+        const count = acc[0].getCount(), buf = root.listBuffers()[0];
+        if (added.length) names.forEach((n, ai) => {
+          const old = acc[ai], norm = old.getNormalized(), arr = new Float32Array((count + added.length * 3) * sizes[ai]);
+          for (let v = 0; v < count; v++) arr.set(old.getElement(v, []), v * sizes[ai]);
+          added.forEach((t, ti) => t.forEach((c, ci) => arr.set(c[ai], (count + ti * 3 + ci) * sizes[ai])));
+          prim.setAttribute(n, doc.createAccessor().setType(old.getType()).setArray(arr).setBuffer(buf));
+          void norm;
+        });
+        for (let n = 0; n < added.length * 3; n++) keep.push(count + n);
+        prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(Uint32Array.from(keep)).setBuffer(buf));
+      }
+    }
+    if (moved.length) addTriangles(doc, host, dark, moved);
+    process.stdout.write(`wall behind the glass: ${gone} triangles turned dark\n`);
+  }
   if (panes.length && cfg.liner !== false) addTriangles(doc, host, flat('liner', [0.012, 0.012, 0.014], 1), linerTris(panes));
   if (cfg.livery) {
     const L = LIVERY[cfg.livery];
@@ -244,6 +367,7 @@ let panes = [];
     for (const [m, fn] of Object.entries(L.tex || {})) { const t = root.listMaterials().find((q) => q.getName() === m)?.getBaseColorTexture(); if (t) await fn(t, sharp); }
   }
 }
+if (cfg.atlas) process.stdout.write(`atlas: ${await atlasModel(doc, sharp, cfg.atlas)} triangles on one material\n`);
 const before = root.listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + p.getIndices().getCount() / 3, 0);
 await doc.transform(palette({ min: 2 }), prune(), join({ keepNamed: false }), weld(),
   simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, cfg.tris / before), error: cfg.error || 0.004, lockBorder: !!cfg.livery }), prune(), dedup());
@@ -263,11 +387,14 @@ if (cfg.both) {
   }
 }
 for (const t of root.listTextures()) if (!t.getName()) t.setName('t' + root.listTextures().indexOf(t));
+// the painted livery keeps its own size (lettering): put back after the pass that shrinks every picture
+const painted = root.listTextures().filter((t) => t.getName() === 'livery').map((t) => [t, t.getImage()]);
 await doc.transform(
   textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 86, resize: [cfg.texSize || 512, cfg.texSize || 512], pattern: /^(?!livery)/, slots: /baseColor/ }),
   textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 88, pattern: /^livery/, slots: /baseColor/ }),
   textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 80, resize: [cfg.small || 512, cfg.small || 512], slots: /normal|metallicRoughness/ }),
   quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12 }), prune(), dedup());
+for (const [t, image] of painted) t.setImage(new Uint8Array(await sharp(Buffer.from(image)).resize({ width: 2048, withoutEnlargement: true }).webp({ quality: 86 }).toBuffer())).setMimeType('image/webp');
 const after = root.listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + p.getIndices().getCount() / 3, 0);
 // the prop loader keeps a part only if it has position, normal and uv: an untextured part gets a plain uv
 // (last of all: pruning drops a uv no texture reads)

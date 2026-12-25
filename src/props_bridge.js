@@ -9,6 +9,7 @@ import { lampPost } from './props_industrial.js';
 import { tint } from './material_tint.js';
 import { withAO } from './materials.js';
 import { bankWoods } from './bridge_banks.js';
+import { BRIDGE_SUN_DIR } from './config_bridge_geo.js';
 
 export { tint };
 
@@ -235,8 +236,15 @@ export function riverBanks(b, M) {
 // in the shader.
 export const FACADE = Object.freeze({
   base: 4.4, floor: 3.4, seedSpan: 512, bays: Object.freeze([1.6, 2.0, 2.4, 3.0]),
-  sill: 0.95, head: 2.6, mullion: 0.07, groundSill: 0.6, groundHead: 0.9, litAbove: 0.9, blindAbove: 0.52,
-  reveal: 0.3, revealDark: 0.7, soot: 0.38, paneTilt: 0.07, // window reveal shadow (m, strength), soot runs, pane tilt (rad)
+  sill: 0.95, head: 2.6, mullion: 0.07, groundSill: 0.6, groundHead: 0.9, litAbove: 0.965, blindAbove: 0.7,
+  soot: 0.38, paneTilt: 0.07, // soot runs, pane tilt (rad)
+  // Three kinds of front, by seed: 0 punched windows in a rendered wall, 1 ribbon windows between tiled spandrels
+  // with a pier every fourth bay, 2 a curtain wall with dark spandrel glass. Per kind: sill, head (m above the
+  // floor), mullion (share of the bay), how far the glass sits behind the face (m).
+  kinds: Object.freeze([[0.95, 2.6, 0.07, 0.32], [1.05, 2.45, 0.022, 0.22], [0.5, 3.12, 0.03, 0.1]]),
+  // wall colours (linear), picked by seed: render grey, warm stone, pale tile, brown brick, dark panel
+  shells: Object.freeze([[0.30, 0.29, 0.275], [0.36, 0.31, 0.245], [0.44, 0.44, 0.42], [0.22, 0.15, 0.115], [0.16, 0.17, 0.18]]),
+  shade: 0.34, // what is left of a sunlit face's colour inside the shadow its own reveals cast
 });
 const FACADE_VS = (vs) => vs
   .replace('#include <common>', '#include <common>\nvarying vec2 vFacUv;\nvarying vec3 vFacN;')
@@ -247,8 +255,12 @@ const FACADE_FS_DECL = [
   'float facHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
   'float facStreak(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(facHash(vec2(i, 7.0)), facHash(vec2(i + 1.0, 7.0)), f); }',
 ].join('\n');
-function facadeCompile(shader) {
-  const F = FACADE, bays = 'float[' + F.bays.length + '](' + F.bays.map((v) => v.toFixed(2)).join(', ') + ')';
+const v3 = (c) => 'vec3(' + c.map((v) => v.toFixed(3)).join(', ') + ')';
+const pick = (name, type, list, index) => `${type} ${name} = ` + list.slice(0, -1).reduceRight((rest, v, i) => `${index} < ${i + 0.5} ? ${v} : (${rest})`, list.at(-1)) + ';';
+// sun: the map's sun direction (world), for the shadow each window's reveal casts on its own glass
+function facadeCompile(shader, sun) {
+  const F = FACADE, bays = 'float[' + F.bays.length + '](' + F.bays.map((v) => v.toFixed(2)).join(', ') + ')', n = F.kinds.length;
+  const kind = (i) => F.kinds.map((k) => k[i].toFixed(3));
   shader.vertexShader = FACADE_VS(shader.vertexShader);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\n' + FACADE_FS_DECL)
@@ -259,6 +271,8 @@ function facadeCompile(shader) {
       'const float fBays[' + F.bays.length + '] = ' + bays + ';',
       'float fBay = fBays[int(mod(fSeed - 1.0, ' + F.bays.length.toFixed(1) + '))];',
       'float fTone = facHash(vec2(fSeed, 5.3)), fRhythm = facHash(vec2(fSeed, 1.7));',
+      'float fKind = floor(facHash(vec2(fSeed, 9.1)) * ' + n.toFixed(1) + ');',
+      pick('fSill', 'float', kind(0), 'fKind'), pick('fHead0', 'float', kind(1), 'fKind'), pick('fMk', 'float', kind(2), 'fKind'), pick('fDeep', 'float', kind(3), 'fKind'),
       'float fRoof = step(0.5, abs(vFacN.y));',
       'float fUp = fu.y - ' + F.base.toFixed(2) + ';',
       'float fFi = floor(fUp / ' + F.floor.toFixed(2) + '), fFy = fUp - fFi * ' + F.floor.toFixed(2) + ';',
@@ -266,42 +280,66 @@ function facadeCompile(shader) {
       'float fAA = max(fwidth(fu.x), fwidth(fu.y)) * 1.2 + 1e-4;',
       'float fWall = (1.0 - fRoof);',
       'float fWin = step(0.0, fUp) * fWall;',
-      'float fHead = mix(' + F.head.toFixed(2) + ', ' + (F.head - 0.5).toFixed(2) + ', step(0.5, fRhythm));',
-      'float fMx = ' + F.mullion.toFixed(3) + ' * fBay;',
-      'float fWx = smoothstep(fMx, fMx + fAA, fBu) * (1.0 - smoothstep(fBay - fMx - fAA, fBay - fMx, fBu));',
-      'float fWy = smoothstep(' + F.sill.toFixed(2) + ', ' + F.sill.toFixed(2) + ' + fAA, fFy) * (1.0 - smoothstep(fHead - fAA, fHead, fFy));',
+      'float fHead = fKind < 0.5 ? mix(fHead0, fHead0 - 0.5, step(0.5, fRhythm)) : fHead0;',
+      'float fMx = fMk * fBay;',
+      // a ribbon front has a solid pier every fourth bay
+      'float fPier = step(0.5, fKind) * step(fKind, 1.5) * step(mod(fBi, 4.0), 0.5);',
+      'float fWx = smoothstep(fMx, fMx + fAA, fBu) * (1.0 - smoothstep(fBay - fMx - fAA, fBay - fMx, fBu)) * (1.0 - fPier);',
+      'float fWy = smoothstep(fSill, fSill + fAA, fFy) * (1.0 - smoothstep(fHead - fAA, fHead, fFy));',
       'float fPane = fWx * fWy * fWin;',
-      'float fMull = fWy * fWin * (1.0 - fWx);',
+      'float fMull = fWy * fWin * (1.0 - fWx) * (1.0 - fPier);',
       'float fGx = smoothstep(2.3 * fMx, 2.3 * fMx + fAA, fBu) * (1.0 - smoothstep(fBay - 2.3 * fMx - fAA, fBay - 2.3 * fMx, fBu));',
       'float fGy = smoothstep(' + F.groundSill.toFixed(2) + ', ' + F.groundSill.toFixed(2) + ' + fAA, fu.y) * (1.0 - smoothstep(' + (F.base - F.groundHead).toFixed(2) + ' - fAA, ' + (F.base - F.groundHead).toFixed(2) + ', fu.y));',
-      'float fGlass = max(fPane, fGx * fGy * (1.0 - fWin) * fWall);',
+      'float fShop = fGx * fGy * (1.0 - fWin) * fWall;',
+      'float fGlass = max(fPane, fShop);',
       'float fH = facHash(vec2(fBi + fSeed * 17.0, fFi + fSeed * 3.0));',
       'float fH2 = facHash(vec2(fBi * 1.31 + fSeed, fFi * 2.17 + 5.0));',
-      'float fBlindY = mix(' + F.sill.toFixed(2) + ' + 0.2, ' + F.head.toFixed(2) + ' - 0.15, fH2);',
+      'float fBlindY = mix(fSill + 0.5, fHead - 0.15, fH2 * fH2);',
       'float fBlind = fPane * step(' + F.blindAbove.toFixed(2) + ', fH2) * smoothstep(fBlindY, fBlindY + 0.05, fFy);',
-      'float fLit = fGlass * step(' + F.litAbove.toFixed(2) + ', fH) * (1.0 - fBlind);',
-      'vec3 fShell = mix(vec3(0.34, 0.32, 0.30), vec3(0.19, 0.19, 0.20), fTone);',
-      'fShell *= mix(0.9, 1.07, facHash(vec2(fBi, fFi + fSeed * 11.0)));',
+      'float fLit = fGlass * step(' + F.litAbove.toFixed(3) + ', fH) * (1.0 - fBlind);',
+      'float fPal = floor(facHash(vec2(fSeed, 3.7)) * ' + F.shells.length.toFixed(1) + ');',
+      pick('fShell', 'vec3', F.shells.map(v3), 'fPal'),
+      // a curtain wall's spandrels are back-painted glass: darker and bluer than any wall
+      'fShell = mix(fShell, vec3(0.05, 0.065, 0.08) + 0.03 * fTone, step(1.5, fKind) * fWin);',
+      // tiled spandrels (ribbon fronts) and cast panels (punched fronts): a joint grid, each unit its own shade
+      'vec2 fUnit = fKind < 0.5 ? vec2(fBay, ' + F.floor.toFixed(2) + ') : vec2(0.6, 0.3);',
+      'vec2 fJ = abs(fract(fu / fUnit) - 0.5) * fUnit;',
+      'float fJoint = (1.0 - smoothstep(0.012, 0.012 + fAA, min(fJ.x, fJ.y))) * (1.0 - smoothstep(0.02, 0.1, fAA)) * step(fKind, 1.5);',
+      'fShell *= mix(0.9, 1.07, facHash(floor(fu / fUnit) + fSeed * 11.0));',
+      'fShell *= 1.0 - 0.3 * fJoint;',
       'fShell *= 1.0 - 0.18 * facStreak(fu.x * 2.3 + fSeed) * (1.0 - fWy) * fWin;',
       'fShell *= 1.0 - 0.3 * smoothstep(fHead - 0.3, fHead, fFy) * (1.0 - fWy) * fWin;',
+      // the ground floor: a darker plinth, and over each shopfront a fascia in the tenant's own faded colour
       'fShell *= mix(0.7, 1.0, fWin);',
-      'vec3 fCol = mix(fShell, vec3(0.40, 0.41, 0.42), fMull);',
+      'float fFascia = (1.0 - fWin) * fWall * step(' + (F.base - F.groundHead + 0.08).toFixed(2) + ', fu.y) * step(fu.y, ' + (F.base - 0.2).toFixed(2) + ');',
+      'float fTen = facHash(vec2(floor(fBi / 3.0) + fSeed * 5.0, 2.0));',
+      'fShell = mix(fShell, mix(vec3(0.05, 0.055, 0.06), 0.18 + 0.16 * cos(6.2832 * (fTen + vec3(0.0, 0.33, 0.67))), step(0.45, fTen) * 0.6), fFascia);',
+      'vec3 fCol = mix(fShell, mix(vec3(0.40, 0.41, 0.42), vec3(0.10, 0.10, 0.105), step(0.5, fKind)), fMull);',
       'fCol = mix(fCol, vec3(0.09, 0.09, 0.09), fRoof);',
-      'vec3 fGlassCol = mix(vec3(0.03, 0.04, 0.05), vec3(0.07, 0.085, 0.10), fH);',
-      // depth: every window sits back in its reveal, so the head and one jamb shade the glass (and nothing reflects there)
-      'float fRev = fPane * max(1.0 - smoothstep(0.0, ' + F.reveal.toFixed(2) + ', fHead - fFy), 1.0 - smoothstep(0.0, ' + (F.reveal * 0.7).toFixed(2) + ', fBu - fMx));',
+      // glass: dark rooms, darker toward the ceiling; a shopfront shows a little of its floor
+      'vec3 fGlassCol = mix(vec3(0.03, 0.04, 0.05), vec3(0.07, 0.085, 0.10), fH) * mix(1.25, 0.6, clamp((fFy - fSill) / max(fHead - fSill, 0.1), 0.0, 1.0));',
+      'fGlassCol = mix(fGlassCol, vec3(0.05, 0.048, 0.044) * (0.6 + 0.8 * fTen), fShop * 0.7);',
+      // depth: the glass sits back in its reveal. On a sunlit face the head and the jamb on the sun's side throw
+      // a true shadow over it (the sun is low, so the jamb's is the long one); on the others the reveal is only shaded.
+      'vec3 fSun = normalize(' + v3(sun) + '), fNw = normalize(vec3(vFacN.x, 0.0, vFacN.z) + 1e-5);',
+      'float fSn = dot(fSun, fNw), fSt = abs(fNw.x) > 0.5 ? fSun.z : fSun.x, fFace = smoothstep(0.03, 0.12, fSn);',
+      'float fJamb = fSt > 0.0 ? fBay - fMx - fBu : fBu - fMx;',
+      'float fReach = fDeep / max(fSn, 0.06);',
+      'float fCast = max(1.0 - smoothstep(fReach * abs(fSt) - fAA, fReach * abs(fSt) + fAA, fJamb), 1.0 - smoothstep(fReach * fSun.y - fAA, fReach * fSun.y + fAA, fHead - fFy));',
+      'float fSoft = max(1.0 - smoothstep(0.0, fDeep, fHead - fFy), 1.0 - smoothstep(0.0, fDeep * 0.7, min(fBu - fMx, fBay - fMx - fBu)));',
+      'float fRev = fPane * mix(fSoft * 0.7, fCast, fFace);',
       // wear: soot under the parapet and each sill, washed pale where rain runs, darker toward the street
       'float fRun = facStreak(fu.x * 0.9 + fSeed * 3.1) * facStreak(fu.x * 4.7 + fSeed);',
-      'float fSoot = (1.0 - fWy) * fWin * smoothstep(0.25, 0.8, fRun) * (0.35 + 0.65 * smoothstep(' + F.sill.toFixed(2) + ', 0.0, fFy));',
+      'float fSoot = (1.0 - fWy) * fWin * smoothstep(0.25, 0.8, fRun) * (0.35 + 0.65 * smoothstep(fSill, 0.0, fFy));',
       'fCol *= 1.0 - ' + F.soot.toFixed(2) + ' * fSoot;',
       'fCol *= mix(0.8, 1.04, smoothstep(0.0, 14.0, fu.y)) * mix(0.93, 1.05, facStreak(fu.x * 0.13 + fu.y * 0.07 + fSeed * 5.0));',
       'diffuseColor.rgb = mix(fCol, fGlassCol, fGlass);',
-      'diffuseColor.rgb *= 1.0 - ' + F.revealDark.toFixed(2) + ' * fRev;',
-      'diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.24, 0.23, 0.22), vec3(0.44, 0.42, 0.38), fH), fBlind);',
+      'diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.16, 0.155), vec3(0.27, 0.26, 0.24), fH), fBlind * 0.85);',
+      'diffuseColor.rgb *= 1.0 - ' + (1 - F.shade).toFixed(2) + ' * fRev;',
     ].join('\n'))
     .replace('#include <roughnessmap_fragment>', [
       '#include <roughnessmap_fragment>',
-      'roughnessFactor = mix(mix(0.86, 0.45, fMull), 0.06, fGlass);',
+      'roughnessFactor = mix(mix(mix(0.86, 0.3, step(1.5, fKind) * fWin), 0.45, fMull), 0.06, fGlass);',
       'roughnessFactor = mix(roughnessFactor, 0.75, fBlind);',
       'roughnessFactor = mix(roughnessFactor, 0.9, fRev);',
     ].join('\n'))
@@ -311,11 +349,11 @@ function facadeCompile(shader) {
     ].join('\n'))
     // no two panes of a real curtain wall lie in one plane: each tilts a little, so the sky breaks up across them
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + vec3(fH - 0.5, fH2 - 0.5, 0.0) * (' + F.paneTilt.toFixed(3) + ' * fGlass * (1.0 - fBlind)));')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.70, 0.40) * (fLit * 0.5);');
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.70, 0.40) * (fLit * 0.4);');
 }
 let facade = null;
 export function facadeMaterial() {
-  if (!facade) facade = withAO(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0 }), 'bridge-facade', facadeCompile);
+  if (!facade) facade = withAO(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0 }), 'bridge-facade', (shader) => facadeCompile(shader, BRIDGE_SUN_DIR));
   return facade;
 }
 // tone (0, 0.5, 1) still picks the block's character; the seed is derived from its place so each block differs.

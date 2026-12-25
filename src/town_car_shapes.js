@@ -173,6 +173,21 @@ function truckLoad() {
   }
   });
   lot([0.3, 0.33, 0.24], 0.9, (soup) => soup.geo('rimFar', boxGeo(0.7, 0.09, 0.5, 0.04).rotateY(0.3).translate(cx - 0.05, T.floor + 0.055, 0.1)));
+  // a market trader's stake sides: weathered timber uprights dropped into the bed sides and two rails along each,
+  // a board floor showing between the lots, and a rope over the sacks tied off to the rails
+  lot([0.36, 0.29, 0.21], 0.92, (soup) => {
+    const W = T.bedW, top = T.floor + T.side, len = x1 - x0, bx = (x, y, z, w, h, d, c = 0.004) => soup.geo('rimFar', boxGeo(w, h, d, c).translate(x, y, z));
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < 4; i++) bx(x0 + 0.14 + i * (len - 0.3) / 3, top + 0.1, sd * (W - 0.045), 0.045, 0.52, 0.03);
+      for (const [dy, hh] of [[0.14, 0.075], [0.31, 0.06]]) bx(cx - 0.01, top + dy, sd * (W - 0.072), len - 0.16, hh, 0.02);
+    }
+    for (let i = 0; i < 6; i++) bx(cx, T.floor + 0.012, -W + 0.1 + (i + 0.5) * (2 * W - 0.2) / 6, len - 0.1, 0.012, (2 * W - 0.2) / 6 - 0.012, 0.002);
+  });
+  lot([0.55, 0.47, 0.33], 0.95, (soup) => {
+    const W = T.bedW, top = T.floor + T.side, xr = x1 - 0.47;
+    soup.geo('rimFar', rodGeo(xr, top + 0.3, -(W - 0.07), xr, T.floor + 0.58, -0.05, 0.009, 5));
+    soup.geo('rimFar', rodGeo(xr, T.floor + 0.58, -0.05, xr, top + 0.3, W - 0.07, 0.009, 5));
+  });
   return lots.reduce(join);
 }
 

@@ -13,7 +13,12 @@ import { WX_UNIFORMS } from './weather_surface.js';
 import { PEAK_CITY_NIGHT as CN } from './config_night.js';
 
 // The city's paint (PHOTO-peak): share of the palette's saturation kept, albedo scale, light left at street level.
-export const FAR_CITY = Object.freeze({ saturation: 0.5, albedo: 0.78, streetShade: 0.55 });
+// Round 7: shadeShare of the towers stand partly in a neighbour's shadow (up to shadeTop metres up the wall, at
+// shadeLevel of the light with a blue cast): the far meshes take no shadow map, and a city lit evenly from the
+// street to the roof read as a model in fog. glassDark scales the curtain walls (from above they mirror the
+// darker sky and the streets, not the horizon).
+export const FAR_CITY = Object.freeze({ saturation: 0.66, albedo: 0.8, streetShade: 0.4, streetTop: 95,
+  shadeShare: 0.62, shadeTop: 150, shadeLevel: 0.4, glassDark: 0.62 });
 
 const PULSE = `
 float pkInt(float x,float d){return floor(x)*d+max(fract(x)-(1.-d),0.);}
@@ -60,7 +65,10 @@ const CANOPY = `
       litter=mix(litter,sc,pklitter_on); g=mix(g,ls.nrm.xy*.6,pklitter_on*nearK); }
     #endif
     // under a closed canopy the floor is in deep shade: the gaps between the crowns read as depth, not as a grey bank
-    col=mix(col,litter*vec3(.42,.5,.38),nearK*.88); }
+    // (round 7) and the sun reaches it only as flecks: this surface takes no shadow map, so the canopy's shade is
+    // drawn here, broad and soft, with small bright patches where a gap lets the light down
+    float fleck=smoothstep(.6,.78,lt.b*.6+texture2D(pkNoise,wp/9.3+.17).g*.4);
+    col=mix(col,litter*vec3(.42,.5,.38)*mix(.4,1.25,fleck),nearK*.92); }
   // a few landslip scars: pale soil running downhill
   col=mix(col,vec3(.34,.27,.19)*(.8+.4*sp.b),smoothstep(.8,.9,mid.a)*smoothstep(.55,.8,big.b)*.7);
   float urb=clamp(vPkLand,0.,1.);
@@ -68,8 +76,8 @@ const CANOPY = `
     vec2 cell=floor(wp/vec2(62.,41.));
     float street=max(pkBox(wp.x/62.,fp/62.,.14),pkBox(wp.y/41.,fp/41.,.2));
     float park=step(.86,pkHash3(vec3(cell,4.)));
-    vec3 blk=vec3(.19,.18,.165)*(.75+.5*pkHash3(vec3(cell,1.)));
-    blk=mix(blk,vec3(.06,.1,.035),park);
+    vec3 blk=vec3(.135,.13,.12)*(.75+.5*pkHash3(vec3(cell,1.)));
+    blk=mix(blk,vec3(.04,.065,.028),park);
     col=mix(col,mix(blk,vec3(.07,.07,.075),street),urb);
     g*=1.-urb;
   }
@@ -147,7 +155,13 @@ const FACADE = `
   // a real city seen from a hill is mostly weathered concrete and grey glass: the paint and the tints are kept
   // as a hint, and the towers darken toward the street where their neighbours shade them
   col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,${FAR_CITY.saturation.toFixed(2)})*${FAR_CITY.albedo.toFixed(2)};
-  col*=mix(${FAR_CITY.streetShade.toFixed(2)},1.,smoothstep(0.,70.,y))*(.86+.28*pkHash3(vec3(vPkHk.y,5.,9.)));
+  col*=mix(1.,${FAR_CITY.glassDark.toFixed(2)},glass*wall*step(st,1.));
+  col*=mix(${FAR_CITY.streetShade.toFixed(2)},1.,smoothstep(0.,${FAR_CITY.streetTop.toFixed(1)},y))*(.86+.28*pkHash3(vec3(vPkHk.y,5.,9.)));
+  // the shadow a neighbour throws up this tower's wall: one height per face of each building
+  { float fh=pkHash3(vec3(vPkHk.y,floor(N.x*1.5+.5)+3.*floor(N.z*1.5+.5),17.));
+    float top=(fh-${(1 - FAR_CITY.shadeShare).toFixed(2)})*${(FAR_CITY.shadeTop / FAR_CITY.shadeShare).toFixed(1)};
+    float inSh=wall*(1.-smoothstep(top-4.,top+4.,y));
+    col*=mix(vec3(1.),vec3(.86,.95,1.16)*${FAR_CITY.shadeLevel.toFixed(2)},inSh); }
   diffuseColor.rgb=col;
   pkR=mix(.85,mix(.82,st<1.?mix(.3,.14,mirror):.22,glass),wall);
   pkM=wall*glass*(st<1.?mix(.2,.55,mirror):.25);
@@ -175,7 +189,7 @@ const FACADE = `
 `;
 
 export function cityFacadeMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.0, envMapIntensity: 0.9 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.0, envMapIntensity: 0.55 });
   m.name = 'Peak City Facade';
   return farSurface(m, 'city-facade', (s) => {
     s.uniforms.wxLampCol = WX_UNIFORMS.wxLampCol; // night: lit windows (zero by day)

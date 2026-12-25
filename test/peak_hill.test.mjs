@@ -75,6 +75,24 @@ test('peak woods: extra share only near the summit, light prototype only away fr
   for (const t of extra) assert.ok(Math.hypot(t.x, t.z) <= 240.01, 'no extra tree beyond the drop radius');
 });
 
+test('peak woods (round 7): emergent trees, an understorey near the walks, and the harbour kept in view', () => {
+  const trees = [];
+  plantWoods({ add: (x, y, z, s, r, tint, extra, far, tall) => trees.push({ x, y, z, s, tint, extra, tall }) });
+  assert.ok(trees.every((t) => Number.isFinite(t.tall) && t.tall >= 0.8 && t.tall <= PEAK_WOODS.tallBy[0] + PEAK_WOODS.tallBy[1] + 1e-9));
+  const out = (t) => Math.hypot(Math.max(0, -104 - t.x, t.x - 104), Math.max(0, -60 - t.z, t.z - 74));
+  const tall = trees.filter((t) => t.tall >= PEAK_WOODS.tallBy[0]), under = trees.filter((t) => t.s < 0.75);
+  assert.ok(tall.length > 0.1 * trees.length && tall.length < 0.3 * trees.length, `emergent share ${tall.length} of ${trees.length}`);
+  assert.ok(under.length > 300, `understorey count ${under.length}`);
+  for (const t of under) {
+    assert.ok(out(t) <= PEAK_WOODS.underReach + 1e-6 && !t.extra, 'the understorey stands near the walks on every tier');
+    assert.ok(Math.max(...t.tint) < 0.75 && t.tint[1] > 0.4, 'and in shade');
+  }
+  // below the north walks no tree stands taller than a plain one: the skyline shows over the crowns
+  for (const t of trees) if (t.s >= 0.75 && t.z < -60 && out(t) < PEAK_WOODS.viewKeep) assert.ok(t.tall <= 1.07, `tall tree in the view at ${t.x}, ${t.z}`);
+  // the lookout's view cone still holds with the height factor
+  for (const t of trees) if (t.z < -72 && Math.abs(t.x) < PEAK_WOODS.viewHalfW) assert.ok(t.y + 0.8 + 8.2 * t.s * t.tall <= PEAK_WOODS.viewTopY + 0.01);
+});
+
 test('peak rock: craggy mass stays inside its footprint and covers the toe collider height', () => {
   const [x0, x1, z0, z1, baseY] = [-18, -8, -56, -28, 16];
   const g = craggyMass(x0, x1, z0, z1, baseY, 23, 3), p = g.attributes.position.array;
@@ -90,4 +108,23 @@ test('peak rock: craggy mass stays inside its footprint and covers the toe colli
     const q = w.attributes.position.array;
     for (let i = 0; i < q.length; i += 3) assert.ok(Math.abs(q[i] - PEAK_HILL.gorgeX) >= 3.4, 'gorge wall over the track');
   }
+});
+
+test('peak woods (round 7): only the closest few near trees are built, the rest stay strip trees', async () => {
+  const { plantWoods, plantNear, nearCount } = await import('../src/peak_woods.js');
+  const { PEAK_WOODS: W } = await import('../src/peak_hill_config.js');
+  assert.equal(nearCount('tablet'), 0); assert.equal(nearCount('low'), 0); assert.equal(nearCount('high'), W.nearMax);
+  assert.ok(W.nearMax <= 24, 'each built tree costs about 8,000 drawn triangles a frame');
+  const plain = { n: 0, add() { this.n++; } };
+  plantWoods(plain);
+  const w = { near: [], n: 0, add() { this.n++; } };
+  plantWoods(w);
+  assert.ok(w.near.length > W.nearMax);
+  const built = [], flora = { add: (kind) => built.push(kind) };
+  assert.equal(plantNear(flora, w.near, W.nearMax), W.nearMax);
+  assert.equal(built.filter((k) => k === 'broad').length, W.nearMax);
+  assert.equal(w.n + W.nearMax, plain.n, 'every tree not built is still a strip tree');
+  const w0 = { near: [], n: 0, add() { this.n++; } };
+  plantWoods(w0); plantNear({ add() { throw new Error('built on a light tier'); } }, w0.near, 0);
+  assert.equal(w0.n, plain.n, 'the lighter tiers keep the whole strip');
 });

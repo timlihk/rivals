@@ -36,6 +36,7 @@ function showDown(sp, ownerId, pos, by) {
   const g = sp.g;
   _at.set(pos.x, pos.y, pos.z);
   if (g.fx?.energyHit) g.fx.energyHit(_at, 0, 1, 0, [2.6, 1.1, .3]);
+  g.fx?.drones?.down(_at); // the airframe falls, smoking, and lies where it lands (src/fx_drone.js)
   if (g.fx?.addDebris) for (let i = 0; i < PIECES; i++) {
     _vel.set((Math.random() - .5) * PIECE.side, Math.random() * PIECE.up, (Math.random() - .5) * PIECE.side);
     g.fx.addDebris(_at, _vel, PIECE.size, GREY, PIECE.life, sp._floor(pos.x, pos.y, pos.z));

@@ -65,18 +65,26 @@ export const PROP_GROUPS = Object.freeze({
   f4near: ['f4_tree_a', 'f4_tree_b', 'f4_palm'],
   // Round 4 props pass: the things a player stands next to on the Peak and at the School (vehicles of
   // src/vehicle_models.js). Packs only: without them every placement keeps the version built in code.
-  f4peak: ['f4_taxi', 'f4_minibus'],
+  f4peak: ['f4_minibus'],
+  // Round 7, The Peak: scanned granite boulders (src/peak_boulders.js). A pack only: without it the fallen
+  // blocks at the rock toes stay the ones built in code.
+  f7peak: ['f7_boulder_a', 'f7_boulder_b'],
+  // the saloon taxi: the Peak's stand and Central's rank (round 6)
+  f4taxi: ['f4_taxi'],
   // the double-deck bus: the Peak terminus and Chater Road in Central (round 6)
   f4bus: ['f4_bus'],
   f4school: ['f4_coach'],
   // Round 6: Old Town's parked hatchback in three paints (src/town_cars.js)
-  f4town: ['f4_hatch', 'f4_hatch_b', 'f4_hatch_c'],
+  f4town: ['f4_hatch'],
   // what a closed park leaves out by its kiosks (src/oceanpark_clutter.js): scanned chairs and crates
   f4park: ['f4_chair', 'sc_crate_b'],
+  // Round 4, Nam Wai (src/namwai_village.js): the village's bicycle, condensers and car-port goods, one file with one
+  // material (tools/city/village_pack.sh). Pack only.
+  village: ['sc_village'],
 });
 // Prop groups that exist only as a pack: the single-file page does not embed them (it is near its size budget)
 // and does not ask for them, so the maps that use them keep their built versions there.
-export const PACK_ONLY_PROPS = Object.freeze(['town', 'scenekit', 'scenestreet', 'sceneworks', 'f4trees', 'f4near', 'f4peak', 'f4bus', 'f4school', 'f4town', 'f4park']);
+export const PACK_ONLY_PROPS = Object.freeze(['town', 'scenekit', 'scenestreet', 'sceneworks', 'f4trees', 'f4near', 'f4peak', 'f4taxi', 'f4bus', 'f4school', 'f4town', 'f4park', 'village', 'f7peak']);
 // Prop groups only the single-file page carries: the light stand-in for a pack-only group. A packs build leaves them out.
 export const SINGLE_ONLY_PROPS = Object.freeze(['f4lite']);
 export const MAP_PROPS = Object.freeze({
@@ -88,7 +96,7 @@ export const MAP_PROPS = Object.freeze({
   // 'school' loads its classroom furniture and a few small props (src/school_models.js); every placement keeps
   // its box-built fallback. Each entry stays explicit so every map in MAP_ORDER is answered here and a later
   // map cannot lose its prop pack by omission (test/asset_pack_props.test.mjs).
-  school: 'school f4school f4near', hkcentral: 'scenekit scenestreet f4bus', namwai: 'scenekit scenestreet', oceanpark: 'f4trees f4lite f4near f4park', peak: 'f4trees f4lite f4peak f4bus',
+  school: 'school f4school f4near', hkcentral: 'scenekit scenestreet f4taxi f4bus', namwai: 'scenekit scenestreet village', oceanpark: 'f4trees f4lite f4near f4park', peak: 'f4trees f4lite f4peak f4taxi f4bus f7peak',
 });
 // packs false: the page has no pack files (the single-file build), so the pack-only groups are left out.
 export function propGroups(map, packs = true) {

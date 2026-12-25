@@ -6,6 +6,7 @@
 // diffuseColor, V2 / V3 vec2 / vec3, BL(c,k) blends colour c over `base` by k.
 import { NW_GAME } from './namwai_config.js';
 import { SURFACE } from './config_surface.js';
+import { NW_CONC, NW_LANE, NW_TURF, NW_TURF_END } from './namwai_real.js';
 const NUL = NW_GAME.nullah, NSH = SURFACE.shoreline;
 export const decl = `
 #define NZ0 ${NUL.z0.toFixed(1)}
@@ -160,7 +161,7 @@ W*=1.-up; W.y=max(W.y,exp(-max(nwAbove,0.)/.22)*ss(.3,.55,pf(nwSt*3.1+5.))*(1.-u
   float nullahTide=nulBand*ss(1.15,-.1,nwAbove+(pn(nwPos.xz*5.)-.5)*.14);
   base*=1.-${NSH.tideDark.toFixed(2)}*nullahTide;
   BL(V3(.032,.050,.024)*(.7+.6*mott),nullahTide*ss(NSHALF+${NSH.nullahTideH.toFixed(2)},NSHALF-.02,abs(nwPos.x-NMID))*.72);
-  nwRough=mix(nwRough,${NSH.tideRough.toFixed(2)},nullahTide*.86); }` + wallEnd,
+  nwRough=mix(nwRough,${NSH.tideRough.toFixed(2)},nullahTide*.86); }` + NW_CONC + wallEnd,
   // Flat village roof: screed bays with tarred joints, ponding rings, dust and algae.
   roof: `
 vec2 q=nwPos.xz; float grain=pn(q*70.),mott=pf(q*.6+nwP.w*3.);
@@ -195,7 +196,7 @@ soil=mix(soil,apron,conc);
 float blade=pn(q*V2(41.,47.))*pn(q*V2(57.,39.)+5.);
 vec3 turf=mix(V3(.032,.056,.016),V3(.092,.122,.038),.3+.7*n1);
 turf=mix(turf,V3(.18,.15,.065),.55*ss(.45,.75,n1+.3*(n3-.5)));
-turf*=.55+1.5*blade;
+turf*=.55+1.5*blade;` + NW_TURF + `
 grass*=1.-conc*.88;
 vec3 base=mix(soil,turf,grass);
 vec2 lc=floor(q*3.5),lf=fract(q*3.5)-.5-(V2(ph(lc),ph(lc+7.))-.5)*.6; float la=ph(lc+3.)*6.3;
@@ -222,7 +223,7 @@ if(dry<.99&&flatN>.5&&grass<.9&&wetOn>.01){
     nwStPert=V2((n2-.5)*.12,(n1-.5)*.14)*(1.-.75*wb.x);
   }
 }
-dC.rgb=base;
+dC.rgb=base;` + NW_TURF_END + `
 nwFilm=dry<.99&&flatN>.5&&grass<.9&&wetOn>.01?wetMirror(wb)*clamp(wb.z*2.5+.30*nwWetBase+.45*wxWet,0.,1.)*(1.-dry)*(1.-.28*wxWet*(1.-wb.x)):0.;
 nwHt=mix(.004*n3+.0015*n4,.011*blade+.004*n3,grass)*nwNear*(1.-wb.x);
 nwRough=mix(dry<.99&&flatN>.5&&grass<.9&&wetOn>.01?wetRough(wb,mix(.88,1.,dry)):1.,.80,grass*(1.-dry));
@@ -287,7 +288,7 @@ BL(V3(.05,.085,.03),max(crack,joint)*ss(.42,.6,n2)*.8);
 vec2 rp=nwPatch(uv,V2(1.6,5.3),nwP.w,.3);
 BL(V3(.30,.295,.285)*(.8+.4*agg),rp.x); base*=1.-.4*rp.y;
 float stain=ss(.58,.8,mott); base*=1.-.22*stain;
-float wear=exp(-pow(uv.x/(.32*hw+.12),2.)); BL(V3(.43,.42,.39)*(.85+.3*mott),wear*.35);
+float wear=exp(-pow(uv.x/(.32*hw+.12),2.)); BL(V3(.43,.42,.39)*(.85+.3*mott),wear*.35);` + NW_LANE + `
 float cx=uv.x-(hw-.30),ch=1.-ss(.085,.095+nwPix,abs(cx));
 float bars=step(.5,fract(uv.y/.045))*(1.-ss(.07,.08,abs(cx))),cover=step(.72,ph(V2(floor(uv.y/1.2),7.)));
 vec3 chan=mix(mix(V3(.022,.024,.022),V3(.20,.17,.13)*(.7+.6*agg),bars),V3(.30,.295,.28)*(.8+.4*agg),cover);

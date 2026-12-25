@@ -10,6 +10,7 @@ import { namwaiWindowMat } from './namwai_materials.js';
 import { dressMaterials, dressAC, dressHouse, doorColliders, dressWires, Washing } from './namwai_dress.js';
 import { nwConc, nwRoof } from './namwai_mats.js';
 import { floraOf } from './namwai_flora.js';
+import { villageAC } from './namwai_village.js';
 import { planWindows, wallRound, wallRange } from './namwai_house_walls.js';
 import { Batches, VAR, FILM_KIND, SHEET_KIND } from './namwai_pack.js';
 import { HOUSE, PLASTER, TILES, BRICKS, ROOFS, FRAMES, GATES, TANKS, CONCRETE, RECESS, DOORS, AC_BODY, PIPE, FACADE, OWN } from './namwai_house_tune.js';
@@ -26,7 +27,7 @@ function houseMaterials(M) {
   for (const r of ROOFS) m['roof_' + r.key] = nwRoof(r.rgb);
   return Object.assign(m, dressMaterials());
 }
-const PLASTIC = [[0.50, 0.09, 0.07], [0.08, 0.20, 0.44], [0.70, 0.68, 0.60], [0.62, 0.45, 0.08]];
+const PLASTIC = [[0.44, 0.13, 0.10], [0.13, 0.22, 0.38], [0.66, 0.64, 0.57], [0.56, 0.43, 0.14]]; // sun-faded, not toy colours
 function aliases() {
   const a = { recess: ['pkplaster', RECESS, VAR.matte], ac: ['pkplaster', AC_BODY, VAR.plastic], pipe: ['pkplaster', PIPE, VAR.plastic],
     pot: ['pkplaster', [0.55, 0.27, 0.16], VAR.matte], cloth: ['pkplaster', [0.72, 0.34, 0.30], VAR.matte],
@@ -180,8 +181,10 @@ function buildHouse(c, h, p) {
     if (k >= storeys) continue;
     const A = HOUSE.ac, u = 0.8 + hashOf(seed, 30 + i) * (F.len - 1.6), y = floors[k] + 1.95;
     acBoxes.push({ fi: F.i, u0: u - A.w / 2, u1: u + A.w / 2, y0: y - 0.08, y1: y + A.h });
-    fbox(q('ac'), F, u - A.w / 2, u + A.w / 2, A.out, A.out + A.d, y, y + A.h, 'toirl');
-    fbox(q('frame_dark'), F, u - A.w / 2 + 0.06, u + 0.08, A.out + A.d, A.out + A.d + 0.015, y + 0.06, y + A.h - 0.06, 'o');
+    if (!villageAC(c.b, F, u, y, A, seed + i, c.acScans)) { // the scanned unit where the pack is in, else the drawn box
+      fbox(q('ac'), F, u - A.w / 2, u + A.w / 2, A.out, A.out + A.d, y, y + A.h, 'toirl');
+      fbox(q('frame_dark'), F, u - A.w / 2 + 0.06, u + 0.08, A.out + A.d, A.out + A.d + 0.015, y + 0.06, y + A.h - 0.06, 'o');
+    }
     fbox(q('frame_alu'), F, u - A.w / 2 + 0.04, u - A.w / 2 + 0.09, 0, A.out + A.d, y - 0.06, y, 'toirl');
     fbox(q('frame_alu'), F, u + A.w / 2 - 0.09, u + A.w / 2 - 0.04, 0, A.out + A.d, y - 0.06, y, 'toirl');
     dressAC(c, F, u, y - 0.06, A.w, seed + i);
@@ -220,7 +223,7 @@ export function buildHouses(b, M, L) {
   const stairs = [], garages = [];
   const B = new Batches({ mats: houseMaterials(M) }, aliases());
   const c = {
-    b, L, B, q: (name) => B.q(name), bounds: L.bounds, washing: new Washing(), flora: floraOf(L),
+    b, L, B, acScans: { n: 0 }, q: (name) => B.q(name), bounds: L.bounds, washing: new Washing(), flora: floraOf(L),
     lanes: L.corridors.map((cor, i) => ({ pts: cor.pts, width: cor.width, invented: !!(L.routes[i] && L.routes[i].invented), box: aabbOf(cor.pts) })), colliders: 0, perHouse: 0, counts: [], stairs, garages, stairGuards: [], tops: new Map(),
     flights: L.ground.flights.map((f) => ({ x0: f.x0 - HOUSE.laneClear, x1: f.x1 + HOUSE.laneClear, z0: f.z0 - HOUSE.laneClear, z1: f.z1 + HOUSE.laneClear })),
     lanesNear: (h) => { const e = extent(h.pts); return c.lanes.filter((cor) => cor.box[2] > e.x0 - 3 && cor.box[0] < e.x1 + 3 && cor.box[3] > e.z0 - 3 && cor.box[1] < e.z1 + 3); },

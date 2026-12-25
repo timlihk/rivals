@@ -115,7 +115,7 @@ export function sootTexture() {
       const reach = Math.min(0.97, 0.42 + 0.95 * Math.max(0, ray - 0.18)); // how far this ray carries
       const deposit = Math.max(0, 1 - r / reach), i = (y * N + x) * 4;
       im.data[i] = 20 + 14 * blot; im.data[i + 1] = 17 + 12 * blot; im.data[i + 2] = 15 + 10 * blot;
-      im.data[i + 3] = 235 * Math.min(1, deposit * 1.7) ** 1.15 * (0.62 + 0.5 * blot);
+      im.data[i + 3] = Math.min(255, 250 * Math.min(1, deposit * 2.2) * (0.74 + 0.42 * blot)); // dense soot to about half the reach, thinning to the ray tips
     }
     g.putImageData(im, 0, 0);
   }

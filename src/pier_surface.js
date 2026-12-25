@@ -74,6 +74,9 @@ wood*=1.+(.38*scuff+.32*(grain.r-.52))*(1.-wet*.74);
   wood*=1.-.46*exp(-max(h,0.)*4.5)*(.5+.5*blot);
   float tide=1.-smoothstep(-1.15,-.42,h+.16*blot);
   wood=mix(wood,vec3(.030,.040,.026)+.02*grain.r,tide*.86);
+  // a pale crust of barnacle and dried salt just above the weed, broken up round the log
+  float crust=step(h,0.)*lineAA(abs(h+.16*blot+.34),.07,.05)*smoothstep(.35,.7,pn(vec2((vWPosAO.x+vWPosAO.z)*31.,h*23.)));
+  wood=mix(wood,vec3(.30,.29,.25),crust*.55);
   wet=max(wet,tide);
 }
 diffuseColor.rgb=wood*(1.-.47*slot)*(1.-.40*wet)*(1.-.52*check);

@@ -146,7 +146,7 @@ hkWetRough=(.62+.08*tyre)*mix(1.,.8,fill)*mix(1.,1.25,worn);
 `;
 
 // Painted lines and lettering: thermoplastic that traffic has scuffed through to the binder.
-export const marking = `
+const markingBase = `
 vec3 hkW=vWPosAO; vec2 p=hkW.xz; float aa=max(length(fwidth(p)),.002);
 hkCovR=texture2D(wxCover,(p-wxCoverXf.xy)*wxCoverXf.zw).r;
 // chipped edges: the outer centimetre or two of a strip is gone wherever the wear noise is high (vEdge carries
@@ -163,9 +163,23 @@ diffuseColor.rgb*=mix(1.,.62,hkFilm)*mix(1.,.75,hkPud);
 hkWetRough=.64;
 `;
 
+// Lines and crossings. The scuff above is half-metre blobs worn through to black, right for the box junction that
+// traffic grinds from every side; on a zebra crossing it read as camouflage paint. Here the paint wears the way
+// thermoplastic does: dulled by tyre dust along broad lanes of wear and pitted through to the binder in specks of
+// aggregate size, which fade to their own mean before they are smaller than a pixel.
+const LINE_SCUFF = `float hkWl=pf(p*.33+4.),hkFn=.6*pn(p*38.)+.4*pn(p*97.+3.);
+float scuff=mix(.26*smoothstep(.30,.75,hkWl),smoothstep(.60,.80,hkFn+.42*(hkWl-.5)+.06),1.-smoothstep(.015,.07,aa));
+diffuseColor.rgb*=mix(1.,.80,smoothstep(.38,.72,hkWl));`;
+const SCUFF_RE = /float scuff=[^;]*;/;
+if (!SCUFF_RE.test(markingBase)) throw new Error('hk_surface: the marking body changed shape');
+const CHIP_BLOBS = 'smoothstep(.38,.66,pn(p*8.3+2.)),.75)';
+if (!markingBase.includes(CHIP_BLOBS)) throw new Error('hk_surface: the marking body changed shape');
+// (the chipping's own hand-sized patches of bare road are kept faint here for the same reason)
+export const marking = markingBase.replace(SCUFF_RE, LINE_SCUFF).replace(CHIP_BLOBS, CHIP_BLOBS.replace(',.75)', ',.16)'));
+
 // The yellow box junction: the most worn paint on the map. Traffic crosses it from every side, so it is scuffed
 // through to the binder over about half its area and the rest is dulled by the dust the tyres grind into it.
-export const boxMark = marking
+export const boxMark = markingBase
   .replace('smoothstep(.36,.70,.55*pf', 'smoothstep(.44,.66,.55*pf')
   .replace('scuff*.78,', 'scuff*.92,')
   .replace('*(.74+.2*pn(p*.4))', '*(.68+.2*pn(p*.4))')

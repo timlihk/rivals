@@ -7,6 +7,7 @@ import { slab, ramp } from './prefabs_large.js';
 import { stairFlight } from './stair_motion.js';
 import { noCast } from './peak_far.js';
 import { craggyMass, craggyY, boulder } from './peak_rock.js';
+import { toeBoulder } from './peak_boulders.js';
 import { PEAK_BOUNDS as B, PEAK_LEVELS as L, PEAK_STAIR as ST, PEAK_ZONES as Z, PEAK_STAIRS } from './peak_config.js';
 
 const DIRS = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -60,7 +61,9 @@ function rockCutRidge(b, P, x0, x1, z0, z1, baseY, crestY, flora) {
   const bed = z1 === -28 && x1 <= 18;
   for (let k = 0, x = x0 + 1.5; x < x1 - 1.4; k++) {
     const r = bed ? 0.28 + ((k * 13) % 7) * 0.08 : 0.1 + ((k * 13) % 5) * 0.03;
-    b.add(P.rockCut, boulder(x, baseY + (bed ? 0.5 : 0) + r * 0.3, z1 + (bed ? 0.3 + ((k * 5) % 3) * 0.22 : 0.12), r, seed + k));
+    const bz = z1 + (bed ? 0.3 + ((k * 5) % 3) * 0.22 : 0.12), by = baseY + (bed ? 0.5 : 0) + r * 0.3;
+    // only the blocks in the planting bed are scans (about 1,500 triangles each): the scree stays 70-triangle stones
+    if (!(bed && toeBoulder(b, x, by, bz, r, k))) b.add(P.rockCut, boulder(x, by, bz, r, seed + k));
     x += bed ? 1.5 + ((k * 7) % 5) * 0.6 : 0.7 + ((k * 7) % 6) * 0.5;
   }
   // Masonry toe wall & drainage gutter along the Lugard Walk uphill side (z0), creepers over its coping

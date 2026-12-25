@@ -1,6 +1,7 @@
 // Cover and height on the Headland Park plazas: closed-park objects wherever a walkable spot has no cover
 // within a few metres, a footbridge over the lagoon at the upper terrace's height, and a service kiosk whose
 // roof deck overlooks the plaza from the level-5 promenade. All boxes are axis aligned (box colliders).
+import { hutWalls, roofAndEaves, cornerBoards, battens, serviceDoor, louvre, conduit, awning } from './oceanpark_kiosk.js';
 import { rodGeo } from './geo.js';
 import { oceanparkGround } from './oceanpark_ground.js';
 import { opSpots } from './oceanpark_spots.js';
@@ -65,7 +66,8 @@ function booth(b, M, P, x, y, z, i) {
   b.box(body, x, y + h / 2, z, w, h, d, { surface: 'metal' });
   b.box(P.shutterCorr, x, y + 1.55, z + d / 2 + 0.02, w - 0.4, 0.8, 0.04, { collide: false });
   b.box(P.kerb, x, y + 1.1, z + d / 2 + 0.12, w - 0.2, 0.06, 0.26, { collide: false });
-  b.box(roof, x, y + h + 0.08, z, w + 0.5, 0.16, d + 0.5, { collide: false });
+  roofAndEaves(b, P, roof, x, y, z, w, d, h, 1); // thin zinc roof on a painted fascia (was a slab)
+  cornerBoards(b, roof, x, y, z, w, d, h);
   signFace(b, M, 'tickets', x, y + h - 0.32, z + d / 2 + 0.03, w - 0.3, 0.38, 0);
   // back: a service door with its frame; sides: louvred vents
   b.box(P.dark, x, y + 1.05, z - d / 2 - 0.02, 0.86, 2.06, 0.04, { collide: false });
@@ -205,13 +207,20 @@ function overlook(b, M, P) {
 // Closed snack kiosks on the south promenade (OP_KIOSKS): a shuttered counter on the open face, a canopy over it,
 // a menu board above, and a roof cap. Each stands against the wall or rail at its own edge of the promenade.
 function promenadeKiosks(b, M, P) {
-  const body = opPaint(M, OP_PAINT.kiosk, 3), y = KI.y, w = KI.len, h = KI.h;
+  const body = opPaint(M, OP_PAINT.kiosk, 3), cream = opPaint(M, OP_PAINT.kiosk, 4), y = KI.y, w = KI.len, h = KI.h;
   for (const [x, z0, z1, face] of KI.items) {
-    const d = z1 - z0, cz = (z0 + z1) / 2, front = face > 0 ? z1 : z0;
+    const d = z1 - z0, cz = (z0 + z1) / 2, front = face > 0 ? z1 : z0, W = hutWalls(x, cz, w, d, face), doorAt = cz - face * 1.4;
     b.box(body, x, y + h / 2, cz, w, h, d, { surface: 'concrete' });
-    b.box(P.kerb, x, y + h + 0.05, cz, w + 0.24, 0.1, d + 0.24, { collide: false });
+    roofAndEaves(b, P, cream, x, y, cz, w, d, h, face);
+    cornerBoards(b, cream, x, y, cz, w, d, h);
+    battens(b, body, W.left, z0, z1, y, y + h - 0.2, [doorAt - 0.62, doorAt + 0.62]);
+    battens(b, body, W.right, z0, z1, y, y + h - 0.2);
+    serviceDoor(b, P, cream, W.left, doorAt, y);
+    louvre(b, P, W.right, cz - face * 1.2, y + 2.15);
+    louvre(b, P, W.right, cz + face * 1.2, y + 2.15);
+    conduit(b, P, W.right, cz, y, h - 0.2);
     b.box(P.shutterCorr, x, y + 1.2, front + face * 0.03, w - 1.2, 1.5, 0.05, { collide: false });
-    b.box(opPaint(M, OP_PAINT.canopy, 2), x, y + 2.2, front + face * 0.45, w - 0.6, 0.08, 0.9, { collide: false });
+    awning(b, P, opPaint(M, OP_PAINT.canopy, 2), cream, x, y + 2.24, front, face, w - 0.6, 0.6);
     signFace(b, M, 'drinks', x, y + h - 0.25, front + face * 0.04, 2.2, 0.42, face > 0 ? 0 : Math.PI);
   }
 }

@@ -15,6 +15,7 @@ import { axisQuat, crouchStance, EU, footTargetScratch, FT, plantStepScratch, PL
 import { rotateWorld, setWorldQ, worldP, worldQ } from './soldier_rig.js';
 import { emitSoldier } from './soldier_events.js';
 import { catchLift, settleStep, standWeight } from './soldier_weight.js';
+import { ledgeFoot } from './soldier_traverse.js';
 
 const SIDES = ['l', 'r'];
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -33,7 +34,7 @@ export class Legs {
     this.stand = 1; // weight of the standing combat stance (0 while moving)
     // set every frame by soldier.js: { hip, stride, scale, back, crouch, air, vy, drop, shiftX, shiftZ, pitch,
     // roll, speed, ground, kneeL, kneeR }
-    this.in = { hip: 0, stride: 0, scale: 1, back: 0, crouch: 0, air: 0, vy: 0, drop: 0, shiftX: 0, shiftZ: 0, pitch: 0, roll: 0, speed: 0, ground: true, buckleL: 0, buckleR: 0 };
+    this.in = { hip: 0, stride: 0, scale: 1, back: 0, crouch: 0, air: 0, vy: 0, drop: 0, shiftX: 0, shiftZ: 0, pitch: 0, roll: 0, fold: 0, speed: 0, ground: true, buckleL: 0, buckleR: 0 };
   }
 
   reset() { this.stand = 1; for (const s of SIDES) { this.f[s].lock = false; this.f[s].off.set(0, 0, 0); this.f[s].sampled = false; this.f[s].yawOffset = 0; this.f[s].pivot = false; } }
@@ -65,7 +66,9 @@ export class Legs {
     rb.position.x -= I.shiftX; rb.position.z -= I.shiftZ; // the asset faces +z: its axes are the soldier's, mirrored
     _ax.copy(X).applyQuaternion(_rq);
     _fw.copy(Z).applyQuaternion(_rq);
-    const pitch = -0.32 * I.crouch - L.stand.lean * stand + I.pitch * L.pelvisLean;
+    // I.fold: the trunk folded forward from the hips in a vault or a mantle, before the feet are placed, so the
+    // legs hang or tuck under it instead of swinging up behind him
+    const pitch = -0.32 * I.crouch - L.stand.lean * stand + I.pitch * L.pelvisLean - (I.fold || 0);
     if (pitch !== 0) { EU[0] = pitch; rotateWorld(rb, axisQuat(_q, _ax)); }
     if (I.roll !== 0) { EU[0] = I.roll * L.pelvisLean; rotateWorld(rb, axisQuat(_q, _fw)); }
     // 3. feet: warped, planted, then IK
@@ -105,13 +108,21 @@ export class Legs {
       }
       if (I.travel) {
         const t = I.travel, swing = TRAVERSE.legSweep * t.swing;
-        _p.x = -side.sign * L.airWidth; _p.y = this.restY + TRAVERSE.ankleLift;
-        _p.z = -(lead ? TRAVERSE.leadStep + swing : TRAVERSE.trailStep - swing);
         if (t.kind === 'mantle') {
-          _p.y = this.restY + (lead ? TRAVERSE.kneeLift : TRAVERSE.hangingFoot) * (1 - t.pull);
-          _p.z = -(lead ? TRAVERSE.kneeForward : TRAVERSE.trailStep) * (1 - t.pull);
+          // hanging from his arms beside the ledge, then the lead boot onto it and the hips over that boot
+          const M = TRAVERSE.mantle;
+          _p.x = -side.sign * L.airWidth; _p.y = this.restY - M.hangFoot; _p.z = M.hangBack - (t.shift || 0);
+          _t.lerp(_p, lead ? t.hang : t.trail);
+          if (lead && t.knee > 0) {
+            if (!ledgeFoot(root, t.grip, -side.sign * L.airWidth * k, this.restY * k, _p)) { _p.x = -side.sign * L.airWidth; _p.y = this.restY + TRAVERSE.kneeLift; _p.z = -TRAVERSE.kneeForward; }
+            _t.y += (_p.y - _t.y) * t.knee; _t.x += (_p.x - _t.x) * t.over; _t.z += (_p.z - _t.z) * t.over;
+          }
+        } else {
+          _p.x = -side.sign * L.airWidth; _p.y = this.restY + TRAVERSE.ankleLift;
+          _p.z = -(lead ? TRAVERSE.leadStep + swing : TRAVERSE.trailStep - swing);
+          _t.lerp(_p, t.tuck * (1 - t.reach));
+          _t.y -= TRAVERSE.vault.legReach * t.reach; // long legs under him as he leaves the ground and comes down
         }
-        _t.lerp(_p, t.tuck);
       }
       root.localToWorld(_t);
       let contact = I.ground && air < L.landAir && f.lift < L.contact;

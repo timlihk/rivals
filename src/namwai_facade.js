@@ -9,6 +9,7 @@ import { NW_SUN } from './namwai_sky.js';
 import { FACADE as A, HOUSE, PLASTER } from './namwai_house_tune.js';
 import { P, fbox, pickOf, UP } from './namwai_frames.js';
 import { VAR, FILM_KIND as K, SHEET_KIND } from './namwai_pack.js';
+import { villageSplit } from './namwai_village.js';
 
 const OFF = 0.006; // m, films float this far off the surface under them
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -126,10 +127,12 @@ export function overflow(c, F, u, y, st, v = 0) {
 export function splitUnit(c, F, u, y, st, id) {
   const S = A.split, B = c.B, body = B.paint([0.80, 0.80, 0.76], VAR.plastic), dark = B.paint([0.10, 0.11, 0.12], VAR.matte), steel = B.paint([0.34, 0.35, 0.36], VAR.steel);
   const u0 = u - S.w / 2, u1 = u + S.w / 2, v0 = S.out, v1 = S.out + S.d;
-  fbox(body, F, u0, u1, v0, v1, y, y + S.h, 'tobrl');
-  fbox(dark, F, u0 + 0.06, u0 + 0.52, v1, v1 + 0.004, y + 0.05, y + S.h - 0.05, 'o');                 // fan grille
-  fbox(body, F, u0 + 0.24, u0 + 0.34, v1 + 0.004, v1 + 0.008, y + S.h / 2 - 0.05, y + S.h / 2 + 0.05, 'o'); // its boss
-  for (const ub of [u0 + 0.1, u1 - 0.1]) { fbox(steel, F, ub - 0.015, ub + 0.015, 0, v1 + 0.03, y - 0.03, y, 'tbrl'); strut(steel, F, ub, 0, y - 0.3, v1, y - 0.03); }
+  if (!villageSplit(c.b, F, u, y - 0.03, S, id)) { // the scanned unit where the pack is in, else the drawn box
+    fbox(body, F, u0, u1, v0, v1, y, y + S.h, 'tobrl');
+    fbox(dark, F, u0 + 0.06, u0 + 0.52, v1, v1 + 0.004, y + 0.05, y + S.h - 0.05, 'o');                 // fan grille
+    fbox(body, F, u0 + 0.24, u0 + 0.34, v1 + 0.004, v1 + 0.008, y + S.h / 2 - 0.05, y + S.h / 2 + 0.05, 'o'); // its boss
+    for (const ub of [u0 + 0.1, u1 - 0.1]) { fbox(steel, F, ub - 0.015, ub + 0.015, 0, v1 + 0.03, y - 0.03, y, 'tbrl'); strut(steel, F, ub, 0, y - 0.3, v1, y - 0.03); }
+  } // (the scan stands on its own brackets)
   // insulated pipe pair and drain: out of the unit's side, up the wall and in
   const up = 0.5 + 1.1 * hashOf(id, 3), ps = u1 + 0.06, lag = B.paint([0.84, 0.83, 0.78], VAR.plastic);
   fbox(lag, F, u1, ps + 0.022, 0.012, 0.05, y + 0.12, y + 0.165, 'tob');

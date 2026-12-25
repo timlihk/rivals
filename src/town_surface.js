@@ -63,7 +63,7 @@ ASHLAR.inset = Array.from({ length: ASHLAR.rows * ASHLAR.cols }, (_, i) => (hash
 // vary: tone spread from one stone to the next; crown: how far back from the joint the face is still rising;
 // mortarOfStone: the mortar takes the tone of the stone beside it, so no joint is lighter than its neighbours.
 const RECIPES = {
-  ashlar: { ...ASHLAR, base: [178, 166, 145], joint: 0.035, bump: 0.006, warp: 0, ragged: 0.42, mortar: 0.8, vary: 0.28, crown: 0.05, mortarOfStone: true },
+  ashlar: { ...ASHLAR, base: [178, 166, 145], joint: 0.035, bump: 0.006, warp: 0, ragged: 0.42, mortar: 0.8, vary: 0.12, crown: 0.05, mortarOfStone: true },
   brick: { n: 512, size: BRICK.size, cols: BRICK.cols, rows: BRICK.rows, base: [164, 111, 81], joint: 0.072, bump: 0.006, warp: 0, ragged: 0.55, mortar: 0.72, vary: 0.22 },
   plaster: { n: 512, size: 5.2, base: [222, 212, 190], bump: 0.0038 },
   timber: { n: 512, size: 2.4, base: [147, 116, 82], bump: 0.0035 },

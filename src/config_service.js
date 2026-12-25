@@ -132,7 +132,7 @@ export const SERVICE_FRAMING = {
   line: {
     benelli: { rear: [-0.0028, 0.03325, -0.005], front: [-0.0073, 0.038, -0.5524], roll: -0.17, depth: -0.175 },
     // bead: a brass bead the game sets on the muzzle end of the barrel (the model's own is a 2 mm stub).
-    w1300: { rear: [0, 0.06, 0.05], front: [0, 0.0182, -0.622], roll: 0, depth: -0.27, eye: 0.06, bead: { at: [0, 0.0147, -0.622], r: 0.0035 } },
+    w1300: { rear: [0, 0.06, 0.05], front: [0, 0.0182, -0.622], roll: 0, depth: -0.27, eye: 0.06, bead: { at: [0, 0.0127, -0.622], r: 0.0055 } },
   },
   // Per-gun hip carry on top of the manifest's grip-derived pose: shift [dx, dy, dz] (m, camera space), yaw and
   // pitch (rad; pitch < 0 dips the muzzle). The QBU-203's grip sits 25 mm lower than the others' and its long scope

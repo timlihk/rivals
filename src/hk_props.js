@@ -97,7 +97,7 @@ export function streetLamp(b, R, x, z, dx, dz, h = 8.5, y0 = 0) {
   b.add(R.pole, place(boxGeo(arm, 0.08, 0.08), x + dx * arm / 2, y0 + h - 0.1, z + dz * arm / 2, Math.atan2(-dz, dx)));
   const ry = Math.atan2(-dz, dx), at = (g, k, y) => b.add(g[0], place(g[1], x + dx * k, y0 + y, z + dz * k, ry));
   const reg = registryOf(b), lens = (fn) => (reg ? reg.decor('lampFit', reg.capture(fn)) : fn());
-  if (!R.rich) { at([R.dark, boxGeo(0.7, 0.14, 0.3, 0.03)], arm, h - 0.2); lens(() => at([R.lamp, boxGeo(0.56, 0.04, 0.22)], arm, h - 0.29)); } else {
+  { // every map draws the whole fitting (round 6: it was a plain box head outside Central)
     at([R.dark, boxGeo(0.78, 0.07, 0.3, 0.03)], arm + 0.02, h - 0.14);                  // head: canopy, tapered body, gear end, lit lens
     at([R.dark, boxGeo(0.62, 0.09, 0.24, 0.04)], arm + 0.05, h - 0.21);
     at([R.dark, boxGeo(0.2, 0.13, 0.2, 0.03)], arm - 0.36, h - 0.17);
@@ -113,18 +113,38 @@ export function streetLamp(b, R, x, z, dx, dz, h = 8.5, y0 = 0) {
 export function bollard(b, R, x, z) {
   b.add(R.dark, place(cylGeo(0.09, 0.1, 0.9, 10), x, 0.45, z));
   b.add(R.white, place(cylGeo(0.095, 0.095, 0.06, 10), x, 0.78, z));
-  if (R.rich) { b.add(R.dark, place(cylGeo(0.07, 0.1, 0.05, 10), x, 0.925, z)); b.add(R.dark, place(cylGeo(0.14, 0.15, 0.03, 10), x, 0.015, z)); }
+  b.add(R.dark, place(cylGeo(0.07, 0.1, 0.05, 10), x, 0.925, z)); b.add(R.dark, place(cylGeo(0.14, 0.15, 0.03, 10), x, 0.015, z)); // cap and foot on every map
   b.collider(x - 0.1, 0, z - 0.1, x + 0.1, 0.9, z + 0.1, { surface: 'metal' });
 }
 
+// A street litter bin of the Hong Kong kind: a tapered drum on a foot ring, a rolled rim, a hood carried clear of the
+// rim on four straps (the slot the litter goes through) with an ash dish on top, two pressed bands, a label and a
+// sticker. Every map draws the whole bin (it was a plain drum outside Central); the collider is unchanged.
 export const litterBin = lightProp('bin', function litterBin(b, R, x, z) { // can be shot apart (src/destruct.js)
-  b.add(R.green, place(cylGeo(0.26, 0.24, 0.95, 12), x, 0.475, z));
-  b.add(R.dark, place(cylGeo(0.28, 0.28, 0.06, 12), x, 0.98, z));
-  if (R.rich) {
-    b.add(R.dark, place(cylGeo(0.3, 0.2, 0.14, 12), x, 1.08, z));                        // hood with an ash tray, bands, feet
-    b.add(R.pole, place(cylGeo(0.09, 0.09, 0.02, 10), x, 1.16, z));
-    for (const y of [0.28, 0.72]) b.add(R.dark, place(cylGeo(0.265, 0.265, 0.03, 12), x, y, z));
-    b.add(R.white, place(boxGeo(0.2, 0.16, 0.01), x, 0.5, z + 0.262));
-  }
+  const N = 16;
+  b.add(R.dark, place(cylGeo(0.245, 0.255, 0.03, N), x, 0.015, z));                      // foot ring
+  b.add(R.green, place(cylGeo(0.26, 0.236, 0.9, N), x, 0.48, z));                        // drum
+  for (const y of [0.3, 0.7]) b.add(R.green, place(cylGeo(0.262, 0.262, 0.028, N), x, y, z)); // pressed bands
+  b.add(R.dark, place(cylGeo(0.276, 0.276, 0.04, N), x, 0.945, z));                      // rolled rim
+  b.add(R.dark, place(cylGeo(0.235, 0.235, 0.012, N), x, 0.962, z));                     // the dark of the opening
+  for (const [dx, dz] of [[0.17, 0.17], [-0.17, 0.17], [0.17, -0.17], [-0.17, -0.17]]) b.add(R.dark, place(boxGeo(0.035, 0.13, 0.012), x + dx, 1.03, z + dz, Math.atan2(dx, dz)));
+  b.add(R.green, place(cylGeo(0.2, 0.29, 0.09, N), x, 1.135, z));                        // hood
+  b.add(R.green, place(cylGeo(0.1, 0.2, 0.035, N), x, 1.197, z));
+  b.add(R.pole, place(cylGeo(0.095, 0.085, 0.02, 12), x, 1.224, z));                     // ash dish
+  b.add(R.dark, place(cylGeo(0.07, 0.07, 0.006, 12), x, 1.236, z));
+  b.add(R.white, place(boxGeo(0.2, 0.16, 0.008), x, 0.52, z + 0.253));                   // label, sticker
+  b.add(R.yellow, place(boxGeo(0.09, 0.06, 0.008), x + 0.02, 0.36, z + 0.25));
+  binLitter(b, R, x, z);
   b.collider(x - 0.27, 0, z - 0.27, x + 0.27, 1.0, z + 0.27, { surface: 'metal' });
 });
+
+// What misses a bin: a drink can on its side, a paper cup, a flattened carton and a few butts at its foot, a
+// different lot by where the bin stands. In the bin's own materials; no collider.
+const litterHash = (a, c) => { const s = Math.sin(a * 12.9898 + c * 78.233) * 43758.5453; return s - Math.floor(s); };
+function binLitter(b, R, x, z) {
+  const at = (i, r0, r1) => { const a = litterHash(x + i, z) * 6.283, r = r0 + (r1 - r0) * litterHash(z + i, x); return [x + Math.cos(a) * r, z + Math.sin(a) * r, litterHash(i, x + z) * 6.283]; };
+  if (litterHash(x, z) > 0.25) { const [px, pz, ry] = at(1, 0.36, 0.6); b.add(R.galv, place(cylGeo(0.033, 0.033, 0.115, 10), px, 0.033, pz, ry, 0, Math.PI / 2)); }          // can
+  if (litterHash(z, x) > 0.4) { const [px, pz, ry] = at(2, 0.34, 0.55); b.add(R.white, place(cylGeo(0.04, 0.03, 0.095, 10), px, 0.04, pz, ry, 0, Math.PI / 2)); }           // cup
+  if (litterHash(x + 3, z) > 0.5) { const [px, pz, ry] = at(3, 0.4, 0.7); b.add(R.white, place(boxGeo(0.16, 0.006, 0.11), px, 0.004, pz, ry)); }                               // flat carton
+  for (let i = 0; i < 4; i++) { const [px, pz, ry] = at(5 + i, 0.29, 0.42); b.add(R.white, place(boxGeo(0.026, 0.007, 0.007), px, 0.004, pz, ry)); }                          // butts
+}

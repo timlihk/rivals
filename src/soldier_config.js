@@ -115,7 +115,9 @@ export const CARRY = {
 // Weapon handling (soldier_handling.js). Times in s, rates 1/s, offsets m in the aim frame (x right, y up,
 // z back), points in the soldier's frame at model scale (y from the feet).
 export const HANDLING = {
-  recoil: { attack: .025, settle: .19, stock: .036, muzzle: .083, shoulder: .085, twist: .06 },
+  // in a burst the kick is over within cycleShare of the time between shots (never shorter than cycleMin) and
+  // rises within attackShare of that
+  recoil: { attack: .025, settle: .19, stock: .036, muzzle: .083, shoulder: .085, twist: .06, cycleShare: .9, cycleMin: .03, attackShare: .4 },
   reloadLook: .32, reloadHunch: .07, throwDip: .10,
   lowAfterShot: 0.7, lowRate: 6, raiseRate: 16, drawTime: 0.34, cantRate: 10,
   // reload progress marks: cant in / hand on the magazine / at the pouch / leaves the pouch / back on the
@@ -163,7 +165,12 @@ export const RAGDOLL = {
   // solver: gravity, air drag (1/s), share of sliding speed lost per contact, speed kept per step while
   // resting on a surface, constraint iterations, largest sub-step (s) and most sub-steps per frame, travel per
   // step (m) above which the step is halved, sleep: slower than sleepSpeed for sleepTime -> frozen
-  solver: { gravity: 9.81, drag: 0.35, friction: 0.6, restKeep: 0.9, iterations: 6, maxStep: 1 / 60, maxSubsteps: 4, tunnel: 0.07, sleepSpeed: 0.16, sleepTime: 0.45 },
+  solver: { gravity: 9.81, drag: 0.35, friction: 0.6, restKeep: 0.9, iterations: 6, maxStep: 1 / 60, maxSubsteps: 4, tunnel: 0.07, sleepSpeed: 0.16, sleepTime: 0.45,
+    // down (lieShare of the particles resting on something) and slower than lieSpeed (m/s) for lieTime (s): braked
+    // to rest over lieEase (s) (src/soldier_ragdoll.js)
+    lieSpeed: 2.6, lieShare: 0.5, lieTime: 0.6, lieEase: 0.6,
+    // a particle whose centre is inside a box no more than stepUp (m) under its top leaves through the top
+    stepUp: 0.3 },
   maxTime: 7, // s after which the body is frozen whatever it is doing
   minTime: 0.9, // never frozen earlier than this
   lateTime: 3, lateSpeed: 0.6, // after lateTime s the body is frozen once nothing moves faster than lateSpeed m/s
@@ -244,7 +251,11 @@ export const TEAMS = {
 export const NATURAL_LOOK = {
   albedo: 0.95, helmetCanvas: 0.4, ambient: 1.3, far: { legs: 0.5, ambient: 2.8 },
   night: { rim: 0.35, near: 0.3, far: 2 },
-  team: { yoke: 0.85, helmet: 0.85, body: 0.8, legs: 0.06, dye: 1.7, from: 0.05, to: 0.5 },
+  team: { yoke: 0.85, helmet: 0.85, body: 0.0, legs: 0.0, yokeFrom: 1.33, yokeTo: 1.43, dye: 1.7, from: 0.05, to: 0.5 },
+  // one man's fatigues against the next, by his face number: dark olive, coyote tan, and the pale scan as it is
+  // (colour factors; none above 1: sunlit pale cloth is already near the top of the tone curve, so brighter does
+  // not show). With the team dye on shoulders and helmet only, this is the value that differs between far figures.
+  wash: [[0.40, 0.47, 0.36], [0.78, 0.68, 0.50], [1.0, 1.0, 1.0]],
 };
 
 // Material-space ripstop yarn density, along the two axes of the full atlas, and normal amplitude.
@@ -290,7 +301,22 @@ export const TRAVERSE = {
   peekRoll: 0.58, hipShare: 0.12, centerRate: 8,
   vaultTuck: 0.92, mantleTuck: 1, reachIn: 0.19, release: 0.42,
   hipDrop: 0.68, fold: 1.25, handWidth: 0.24, palmHeight: 0.035,
-  highReach: 1.45, lowReach: 0.80, handReach: 0.48, ankleLift: 0.09,
+  // Judged in the real game: the capsule's feet are level with the top within a third
+  // of the move, so a body drawn standing on them hovers over the obstacle with its hands in the air.
+  // Vault: the hands go to the middle of the top (handIn m past the near edge at most) and leave it between
+  // handOff phases; the chest folds down over them (fold share between foldIn / foldOut phases); the legs stay
+  // long at the take-off and reach down again for the landing (legReach m, between the phases given).
+  vault: { handIn: 0.3, handOff: [0.5, 0.74], hipDrop: 0.84, fold: 1.12, foldIn: [0.03, 0.17], foldOut: [0.5, 0.8],
+    tuckGain: 1.5, legReach: 0.42, takeOff: [0.1, 0.2, 0.2, 0.32], landing: [0.83, 0.9, 0.96, 1] },
+  // Mantle: he hangs from his arms beside the ledge (hips drop m below where the capsule would put them and clear m
+  // out from its face: forward m toward the wall at most, back m away from it at most; feet hangFoot m below their
+  // standing place and hangBack m behind the hips), presses up, puts the lead foot on the ledge (kneeIn m past
+  // his hands) and stands over it. Phases: hang in / out, trailing leg out, hands in / off, lead foot up / handed
+  // back to the gait.
+  mantle: { drop: 1.12, clear: 0.3, forward: 0.4, back: 0.4, hangFoot: 1.04, hangBack: 0.05, kneeIn: 0.1, reachLean: 0.4, pressLean: 0.7,
+    hangIn: [0.1, 0.27], hangOut: [0.44, 0.95], trailOut: [0.46, 0.66], handIn: 0.12, handOff: [0.56, 0.8],
+    kneeUp: [0.3, 0.42], kneeOver: [0.4, 0.52], kneeOut: [0.86, 1] },
+  highReach: 1.45, lowReach: 0.80, handReach: 0.48, ankleLift: 0.15,
   // A mantle brings one knee onto the ledge, then the hips rise over the planted foot.
   kneeForward: 0.46, kneeLift: 0.27, hangingFoot: -0.22,
   pullFrom: 0.40, standAt: 0.84, standLift: 0.5,

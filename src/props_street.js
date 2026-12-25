@@ -2,6 +2,7 @@
 // door canopies, drainpipes, corner quoins, chimneys, a deep cornice) and the street furniture
 // (kerbs, benches, bins, planters, sign posts). Decoration never collides except where a body could
 // stand on or bump into it (balcony decks, kerbs, benches, bins, planters, sign posts).
+import { signFittings } from './sign_fittings.js';
 import { boxGeo, cylGeo, place } from './geo.js';
 import { registerSmoke, registryOf, lightProp } from './destruct_registry.js';
 
@@ -139,6 +140,7 @@ export function planter(b, M, x, z, shrub) {
 // Post with a two-sided sign board at the top, facing along `axis`.
 export const signPost = lightProp('sign', function signPost(b, M, x, z, axis, color) {
   b.add(M.steel, place(cylGeo(0.05, 0.05, 2.8, 8), x, 1.4, z));
+  signFittings(b, M.steel, x, 0, z, 2.8, 0.05, { y: 2.45, h: 0.6, w: 0.9, ry: axis === 'x' ? Math.PI / 2 : 0 });
   b.collider(x - 0.06, 0, z - 0.06, x + 0.06, 2.8, z + 0.06, { surface: 'metal' });
   const ax = axis === 'x';
   b.box(M.paint(color[0], color[1], color[2]), x, 2.45, z, ax ? 0.04 : 0.9, 0.6, ax ? 0.9 : 0.04, { collide: false, c: 0.01 });

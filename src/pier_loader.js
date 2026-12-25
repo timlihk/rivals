@@ -15,6 +15,14 @@ export function loadingRunway(b,M) {
       f.box(dark,x,.63,z,1.4,.14,1.4);
       f.beam(steel,[x,.7,z],[headX,9.3,z],.55,.7);
       f.beam(steel,[x,3.8,z],[0,8.8,z],.21,.24);
+      // bolted splices in each leg, a gusset where the knee brace lands, and stiffeners under the head
+      for(const t of [.3,.62]){
+        const at=(k)=>[x+(headX-x)*k,.7+8.6*k,z];
+        f.beam(dark,at(t-.012),at(t+.012),.69,.84);
+        for(const d of [-.06,.06]) f.beam(dark,at(t+d-.004),at(t+d+.004),.60,.75);
+      }
+      f.box(dark,x*.80,3.95,z,.62,.7,.29,.02);
+      f.box(dark,x,.92,z,.04,.46,1.2); f.box(dark,x,.92,z,1.2,.46,.04);
     }
     f.box(steel,0,9.25,z,5.45,.76,1.8,.065);
     f.box(cream,0,8.74,z,5.0,.26,2.1);

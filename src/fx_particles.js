@@ -10,7 +10,7 @@ import { PARTICLES, SHOT_PRESENT } from './config_gunfeel.js';
 import { BLAST } from './config_combat.js';
 import { UX_UNIFORMS } from './gi_ultra.js';
 
-const SOFT = PARTICLES.soft, NEAR = PARTICLES.near;
+const SOFT = PARTICLES.soft, NEAR = PARTICLES.near, LIGHT = PARTICLES.light;
 const DUMMY_DEPTH = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
 DUMMY_DEPTH.needsUpdate = true;
 
@@ -25,7 +25,7 @@ attribute vec3 iPos;
 attribute vec3 iVel;
 attribute vec4 iCol;
 attribute vec4 iMisc; // size, rotation, stretch, tile
-attribute vec2 iLight; // local openness, fire warmth (normalized Uint8)
+attribute vec2 iLight; // sky openness (high 4 bits) and direct sun (low 4 bits), fire warmth (normalized Uint8)
 uniform vec2 uTiles;
 uniform vec3 uSun;
 uniform float uSunPower;
@@ -35,7 +35,7 @@ uniform mat4 uToPrevClip;
 uniform vec4 uSoft;   // sizeFactor, minRange, maxRange, bias
 varying vec2 vUv;
 varying vec4 vCol;
-varying vec2 vLight;
+varying vec2 vLight; varying float vSun;
 varying vec2 vLocal;
 varying vec3 vViewSun;
 varying float vTile;
@@ -89,7 +89,10 @@ void main() {
   vec2 cell = vec2(mod(t, uTiles.x), floor(t / uTiles.x));
   vUv = (vec2(cell.x, uTiles.y - 1.0 - cell.y) + uv) / uTiles;
   vCol = iCol;
-  vLight = iLight;
+  float lightBits = floor(iLight.x * 255.0 + 0.5);
+  float sky = floor(lightBits / 16.0) / 15.0;
+  vSun = mod(lightBits, 16.0) / 15.0;
+  vLight = vec2(sky, iLight.y);
   // A big puff right at the eye is a flat sheet over the whole screen, and the most expensive thing the effects
   // draw: it thins out as it closes on the camera and is not drawn at all once it has gone clear.
   if (softTile > 0.5 && size > ${NEAR.minSize.toFixed(2)}) {
@@ -99,7 +102,7 @@ void main() {
   }
   if (t == 8.0 || t == 9.0 || t == 11.0) {
     float forward = max(0.0, dot(normalize(iPos-cameraPosition),uSun));
-    float sunK = uSunPower * mix(0.45, 1.0, iLight.x);
+    float sunK = uSunPower * vSun;
     vCol.rgb *= 1.0 + vec3(.52,.43,.29)*(forward*forward*forward*sunK);
   }
   #include <fog_vertex>
@@ -115,7 +118,7 @@ uniform float uAdd;
 uniform float uSunPower;
 varying vec2 vUv;
 varying vec4 vCol;
-varying vec2 vLight;
+varying vec2 vLight; varying float vSun;
 varying vec2 vLocal;
 varying vec3 vViewSun;
 varying float vTile;
@@ -141,7 +144,10 @@ void main() {
     }
   }
   if (uAdd < 0.5) {
-    vec3 amb = uAmb * mix(0.62, 1.0, vLight.x);
+    // sky light by how open the place is; out of the sun (a shadow test where it was made) a puff keeps only
+    // that, so dust kicked up in a building's shadow is as dark as the ground it came from
+    float sunLit = clamp(vSun, 0.0, 1.0) * min(1.0, uSunPower);
+    vec3 amb = uAmb * mix(0.62, 1.0, vLight.x) * mix(${LIGHT.shade.toFixed(2)}, 1.0, mix(1.0, vSun, min(1.0, uSunPower)));
     rgb *= amb;
     // Billowing tiles get a soft sphere normal: the sun-lit side of a puff is brighter and warmer
     // than the side turned away, and the contrast flattens under cover (openness -> 0). This is
@@ -152,7 +158,7 @@ void main() {
       float r2 = min(1.0, dot(q, q));
       vec3 n = vec3(q, sqrt(max(0.0, 1.0 - r2)));
       float ndl = dot(n, vViewSun);
-      float sunK = clamp(vLight.x, 0.0, 1.0) * uSunPower;
+      float sunK = clamp(vSun, 0.0, 1.0) * uSunPower;
       float wrap = mix(0.55, smoothstep(-0.65, 0.9, ndl), sunK);
       rgb *= mix(0.72, 1.0, wrap);
       rgb += rgb * vec3(1.35, 1.02, 0.72) * (smoothstep(-0.5, 0.95, ndl) * sunK * 0.75);
@@ -301,7 +307,7 @@ class Batch {
           wAmt = p.warm * wf * wf;
         }
       }
-      light[j2] = Math.round(p.open * 255);
+      light[j2] = Math.round(p.open * 15) * 16 + Math.round(p.sun * 15);
       light[j2 + 1] = Math.round(Math.min(1, wAmt) * 255);
       w++;
     }
@@ -330,6 +336,7 @@ export class Particles {
     this.add = new Batch(atlas, Math.ceil(cap * 0.6), true, this.ambient);
     this.wind = new THREE.Vector2(0, 0);
     this.defaultOpen = 1;
+    this.sunAt = null; // (pos) -> 0..1 direct sun there (src/fx_sun.js), set by the owner
     this.sun = this.normal.mesh.material.uniforms.uSun.value;
     this.add.mesh.material.uniforms.uSun.value = this.sun;
     this._depthState = {
@@ -433,6 +440,8 @@ export class Particles {
     p.tile = num(o.tile, 0); p.stretch = num(o.stretch, 0); p.frames = num(o.frames, 0); p.shown = 0; p.wind = num(o.wind, 0);
     const open = o.open === undefined ? this.defaultOpen : num(o.open, 1);
     p.open = open < 0 ? 0 : (open > 1 ? 1 : open);
+    const sun = o.sun === undefined ? (this.sunAt ? this.sunAt(o.pos, p.size1) : 1) : num(o.sun, 1);
+    p.sun = sun < 0 ? 0 : (sun > 1 ? 1 : sun);
     const warm = num(o.warm, 0);
     p.warm = warm < 0 ? 0 : (warm > 1 ? 1 : warm);
     const wDur = o.warmDur === undefined ? 0.15 : num(o.warmDur, 0.15);

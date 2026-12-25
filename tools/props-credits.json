@@ -514,5 +514,24 @@
    "Kuutti Siitonen"
   ],
   "bytes": 181000
+ },
+ "f7_boulder_a": {
+  "key": "f7_boulder_a",
+  "id": "namaqualand_boulder_04",
+  "name": "Namaqualand Boulder 04",
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "bytes": 463336
+ },
+ "f7_boulder_b": {
+  "key": "f7_boulder_b",
+  "id": "namaqualand_boulder_03",
+  "name": "Namaqualand Boulder 03",
+  "authors": [
+   "Jenelle van Heerden",
+   "Dario Barresi"
+  ],
+  "bytes": 416368
  }
 }

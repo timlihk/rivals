@@ -4,6 +4,7 @@
 // and sills show their side faces, throw the sun's shadow onto the glass and slide against the rooms behind
 // (ceilings with light fittings, partitions, desks, blinds; shops with their shelves). Glass mirrors the
 // map's own sky plate, pane by pane with a little tilt, or the block across the street below the skyline.
+import { finiteGuard } from './shader_finite.js';
 import * as THREE from 'three';
 import { WX_UNIFORMS } from './weather_surface.js';
 import { HK_PRINCES, HK_LOOK, USE } from './hk_config.js';
@@ -209,7 +210,7 @@ if (abs(hkN.y)<0.2) {
     float rowB = floor(y/.4); vec2 gB = vec2(u/.8+.5*mod(rowB,2.),y/.4), fB = fract(gB); float jB = min(min(fB.x,1.-fB.x)*.8,min(fB.y,1.-fB.y)*.4);
     wall = mix(wall,vec3(dot(wall,vec3(.33))),.5)*(.96+.26*noiseCell(floor(gB)+seed))*(1.-.5*(1.-smoothstep(.004,.004+aa,jB))*(1.-hkFar));
     hkLow = 1.;
-    wall *= (1.-.3*exp(-y*2.5)*(.4+.6*vnoise(vec2(u*1.3,2.))))*(1.-.2*smoothstep(.5,.85,vnoise(vec2(u*3.,y*.4)+seed)));
+    wall *= (1.-.3*exp(-max(y,0.)*2.5)*(.4+.6*vnoise(vec2(u*1.3,2.))))*(1.-.2*smoothstep(.5,.85,vnoise(vec2(u*3.,y*.4)+seed)));
   }
   if (style>3.5 && abs(seed-78.)<.5) wall *= (.45+.55*smoothstep(.0,.6,fract(vPoint.y/.3)))*(1.-.5*line(fract(u/2.4)-.5,.02,aa/2.4)); // roof plant behind louvres
   if (vPoint.y<.5 && vInfo.w==0.) wall *= mix(vec3(.42,.43,.44),vec3(1.),smoothstep(.3,.5,vPoint.y));
@@ -470,8 +471,9 @@ export function centralMaterial(M, plain = false) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n'+surface)
       .replace('#include <aomap_fragment>', compose)
       .replace('#include <fog_fragment>', 'if(hkLow>.5)gl_FragColor.rgb/=1.+1.5*dot(gl_FragColor.rgb,vec3(.33)); // low stone in the low sun keeps its face\n#ifdef FOG_EXP2\n{ // Central: the haze lies low. Its density thins with height (scale ' + HAZE + ' m), so the optical depth of a ray that climbs to a tower\'s upper floors is a fraction of the street-level one and the far skyline keeps its structure instead of going flat; at street level this is the scene\'s own FogExp2.\n  float hkY0=max(cameraPosition.y,0.), hkY1=max(vPoint.y,0.), hkDy=hkY1-hkY0;\n  float hkHf=hkDy>.01?' + HAZE + '*(exp(-hkY0/' + HAZE + ')-exp(-hkY1/' + HAZE + '))/hkDy:exp(-hkY0/' + HAZE + ');\n  float hkFd=fogDensity*vFogDepth*mix(1.,hkHf,hkKit);\n  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-hkFd*hkFd));\n}\n#else\n#include <fog_fragment>\n#endif\ngl_FragColor.rgb+=saltAir(normalize(vPoint-cameraPosition),length(vViewPosition));');
+    shader.fragmentShader = finiteGuard(shader.fragmentShader); // src/shader_finite.js: a wall seen edge on from above
   };
-  mat.customProgramCacheKey = () => 'central-cladding-29-k' + (claddingUniforms.hkKit.value > .5 ? 1 : 0) + (plain ? '-plain' : '');
+  mat.customProgramCacheKey = () => 'central-cladding-33-k' + (claddingUniforms.hkKit.value > .5 ? 1 : 0) + (plain ? '-plain' : '');
   C.set(M,mat);
   return mat;
 }

@@ -9,6 +9,7 @@ import { hash2 } from './peak_noise.js';
 import { peakTrunkBark } from './peak_foliage.js';
 import { PEAK_GEO as G } from './config_peak_geo.js';
 import { PEAK_LEVELS as L } from './peak_config.js';
+import { signFace } from './peak_signs.js';
 
 const NO = { collide: false };
 const lite = () => ['tablet', 'low'].includes(globalThis.__game?.qualityLevel);
@@ -86,7 +87,7 @@ function rootCluster(b, P, face, x, k) {
   b.add(mat, rodGeo(x - 0.5, top + 0.05, face.z - face.n * 0.5, x + 0.35, top, face.z + face.n * 0.06, 0.08, 6));
   for (let i = 0; i < n; i++) {
     const len = h * (0.45 + 0.6 * hash2(k * 11 + i, 5));
-    rootStrand(b, mat, x + (i - n / 2) * 0.14 + (hash2(i, k) - 0.5) * 0.1, top, face, len, 0.035 + 0.035 * hash2(i, k), k * 31 + i);
+    rootStrand(b, mat, x + (i - n / 2) * 0.14 + (hash2(i, k) - 0.5) * 0.1, top, face, len, 0.045 + 0.038 * hash2(i, k) ** 2, k * 31 + i);
   }
 }
 
@@ -116,9 +117,25 @@ function skins(b, P) {
   for (const [x0, z0, x1, z1] of SKINS) b.box(P.masonry, (x0 + x1) / 2, L.hairpinY / 2 - 0.01, (z0 + z1) / 2, x1 - x0, L.hairpinY - 0.02, z1 - z0, NO);
 }
 
-export function dressRetainingWalls(b, P, flora) {
+// Slope registration plates (round 7): one small plate on every wall run and batter foot longer than
+// G.plateMinRun, at eye height near its west end. Returns [x, y, z, facing] of each (tested).
+export function slopePlates() {
+  const out = [];
+  for (const face of RETAIN_FACES) for (const [x0, x1] of face.runs) {
+    if (x1 - x0 < G.plateMinRun || face.y1 - face.y0 < 2.5) continue;
+    out.push([x0 + 1.3, face.y0 + 1.55, face.z + face.n * 0.012, face.n]);
+  }
+  return out;
+}
+
+function plates(b, M) {
+  for (const [x, y, z, n] of slopePlates()) signFace(b, M, 'slope', x, y, z, G.plateW, G.plateW / 2, n > 0 ? 0 : Math.PI);
+}
+
+export function dressRetainingWalls(b, P, flora, M) {
   const few = lite();
   skins(b, P);
+  if (M) plates(b, M);
   for (const foot of BATTER_FEET) footDrain(b, P, foot);
   for (const face of RETAIN_FACES) {
     if (face.course) course(b, P, face);

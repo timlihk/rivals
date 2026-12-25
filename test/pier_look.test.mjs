@@ -36,7 +36,8 @@ test('Pier crate detailing keeps the original solid and the destructible index s
   const reg=fresh.world.userData.destruct;
   assert.equal(reg.props.length,1);
   assert.deepEqual(reg.props[0].range,[0,reg.meshes.get(mat).geometry.index.count,true]);
-  assert.ok(reg.props[0].range[1]>old.world.userData.destruct.props[0].range[1]);
+  // since round 6 every map's crate carries the braces and mid rails, so the Pier's has no fewer triangles
+  assert.ok(reg.props[0].range[1]>=old.world.userData.destruct.props[0].range[1]);
 });
 
 test('the Pier sea keeps the original contact plane for shots and spent casings',()=>{

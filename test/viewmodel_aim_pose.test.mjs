@@ -131,6 +131,7 @@ test('the pump shotgun aims over its receiver at the bead: the bead is the scree
   const pitch = Math.atan2(-line.y, -line.z);
   assert.ok(pitch > 0.03 && pitch < 0.09, `pitch ${pitch}`);
   assert.ok(Math.abs(g.bead.at[1] + g.bead.r - g.front[1]) < 1e-6, 'the line of sight ends on the top of the bead');
+  assert.ok(g.bead.r >= 0.005 && g.bead.r <= 0.007, 'the lit front sight is large enough to read: over a centimetre across with its hood');
   assert.ok(g.depth <= -0.2 && g.rear[1] >= 0.05, 'the gun is held out in front of and below the eye: the receiver reads small and the trigger hand stays under the line of sight');
   const group = new THREE.Group();
   group.rotation.set(pitch, 0, 0, 'YXZ');

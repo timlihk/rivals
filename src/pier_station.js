@@ -5,10 +5,21 @@ import { mark } from './pier_marks.js';
 import { boxGeo } from './geo.js';
 import { SURFACE } from './config_surface.js';
 
+// A weatherboard: its lower edge stands LAP proud of the wall (ox / oz: which way is out), so each board
+// overlaps the one below and its lip catches the low sun and shades the board under it.
+const LAP=.022;
+function lapBoard(w,h,d,ox,oz){
+  const g=boxGeo(w,h,d,0,0,0,0,true), pos=g.attributes.position;
+  for(let k=0;k<pos.count;k++) if(pos.getY(k)<0){ pos.setX(k,pos.getX(k)+ox*LAP); pos.setZ(k,pos.getZ(k)+oz*LAP); }
+  g.computeVertexNormals();
+  return g;
+}
 const lamp=new THREE.MeshBasicMaterial({color:new THREE.Color(1.05,.50,.14)});
 function hut(b,M,x,z,w,d,h,ry,id) {
   const f=fixture(b,x,0,z,ry), zinc=M.paint(.25,.29,.30),cream=M.paint(.46,.46,.40);
   const side=id%2?M.paint(.25,.32,.31):M.paint(.28,.29,.27);
+  // lapped boards on the desktop tiers only (their 2 cm lips alias in a small shadow map); flat ones elsewhere
+  const tone=id%2?[.25,.32,.31]:[.28,.29,.27], lapped=M.as('fine').paint(...tone), flat=M.as('lite').paint(...tone);
   // Gable cladding closes the open end of the original pitched roof.
   for(const s of [-1,1]) {
     // Gable boards run up to the rake: overlap slightly so zero daylight slits show between planks.
@@ -22,7 +33,7 @@ function hut(b,M,x,z,w,d,h,ry,id) {
     const face=s*(w*.5+.016), door=s>0, jamb=.475+.05;
     for(let j=0;j<12;j++){
       const y=(j+.5)*h/12, open=door && y<h-.4;
-      for(const [z0,z1] of open ? [[-d*.5,-jamb],[jamb,d*.5]] : [[-d*.5,d*.5]]) f.box(side,face,y,(z0+z1)/2,.045,h/12-.010,z1-z0);
+      for(const [z0,z1] of open ? [[-d*.5,-jamb],[jamb,d*.5]] : [[-d*.5,d*.5]]) { f.add(lapped,lapBoard(.045,h/12-.004,z1-z0,s,0).translate(face,y,(z0+z1)/2)); f.box(flat,face,y,(z0+z1)/2,.045,h/12-.010,z1-z0); }
     }
     if(door){
       for(const k of [-1,1]) f.box(cream,face+.012,(h-.4)/2,k*jamb,.07,h-.4,.085);
@@ -30,9 +41,11 @@ function hut(b,M,x,z,w,d,h,ry,id) {
       f.box(zinc,face+.03,h-.27,0,.16,.03,jamb*2+.3);
     }
     const end=s*(d*.5+.016);
-    for(let j=0;j<12;j++) f.box(side,0,(j+.5)*h/12,end,w+.048,h/12-.010,.045,.006);
+    for(let j=0;j<12;j++){ f.add(lapped,lapBoard(w+.048,h/12-.004,.045,0,s).translate(0,(j+.5)*h/12,end)); f.box(flat,0,(j+.5)*h/12,end,w+.048,h/12-.010,.045,.006); }
     f.box(cream,0,h+.017,end,w+.23,.115,.16);
-    for(const i of [-1,1])f.box(cream,i*(w*.5-.025),h*.5,end,.097,h,.075);
+    for(const i of [-1,1])f.box(cream,i*(w*.5-.025),h*.5,end+s*.012,.097,h,.105);
+    // corner boards on the two other faces too: they cover the stepped ends of the lapped boards
+    for(const i of [-1,1])f.box(cream,s*(w*.5+.034),h*.5,i*(d*.5-.012),.075,h,.097);
     f.box(zinc,-w*.29,1.51,end+s*.032,w*.32,.78,.055,.022);
     f.box(M.glass,-w*.29,1.51,end+s*.068,w*.28,.64,.024);
     f.box(zinc,-w*.29,1.51,end+s*.084,.026,.66,.016);

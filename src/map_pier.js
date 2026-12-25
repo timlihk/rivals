@@ -9,7 +9,7 @@ import { harbourYard } from './pier_yard.js';
 import { cargoFittings, reeferSet } from './pier_hardware.js';
 import { harbourLife } from './pier_life.js';
 import { quayside } from './pier_quayside.js';
-import { cylGeo, place } from './geo.js';
+import { deckPiles } from './pier_piles.js';
 import { plankDeck, waterPlane, boundary, woodRail, bollard, hut } from './prefabs.js';
 import { container, crate, barrel, pallet, catwalk, stairs, lampPost, tyres, reel, barrier, CONT } from './world.js';
 import { shed } from './props_industrial.js';
@@ -74,13 +74,8 @@ export function buildPier(b, base) {
     lampPost(b, M, -30.6 * m, 20.6 * m, 8, m > 0 ? 0.8 : -2.34);
   });
 
-  // mooring piles around the deck and a few boats in the water (visual only)
-  for (let x = -30; x <= 30; x += 6) for (const z of [-22.7, 22.7]) {
-    b.add(M.wood, place(cylGeo(0.2, 0.22, 3.2, 10), x, -0.9, z));
-  }
-  for (let z = -18; z <= 18; z += 6) for (const x of [-32.7, 32.7]) {
-    b.add(M.wood, place(cylGeo(0.2, 0.22, 3.2, 10), x, -0.9, z));
-  }
+  // mooring piles around the deck (visual only)
+  deckPiles(b, M);
   pierFittings(b, M);
   farShore(b, M);
   harbourBackdrop(b, M);

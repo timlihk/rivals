@@ -13,7 +13,7 @@ import { buildWalk } from './peak_walk.js';
 import { buildRoad } from './peak_road.js';
 import { buildCover } from './peak_cover.js';
 import { buildBackdrop } from './peak_backdrop.js';
-import { plantEdge } from './peak_woods.js';
+import { plantEdge, plantNear } from './peak_woods.js';
 import { dressGeo } from './peak_geo.js';
 import {
   PEAK_BOUNDS,
@@ -62,6 +62,7 @@ export function buildPeak(b, M) {
     };
     installTintRedirect(b, resolve);
     const flora = makePeakFlora(53), woodland = new PeakWoodland(), far = farBuilder();
+    woodland.near = [];
     installTintRedirect(far, resolve);
     buildTerrain(b, P, flora);
     buildBuildings(b, M, P);
@@ -69,9 +70,10 @@ export function buildPeak(b, M) {
     buildWalk(b, far, M, P, flora);
     buildRoad(b, M, P, flora);
     buildCover(b, M, P, flora);
-    dressGeo(b, P, flora);
+    dressGeo(b, P, flora, M);
     buildBackdrop(far, M, P, woodland);
     plantEdge(flora);
+    plantNear(flora, woodland.near);
     flora.flush(b);
     woodland.flush(far);
     flushFar(b, far);

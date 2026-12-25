@@ -185,6 +185,8 @@ test('a shot compresses the stock, recovers, and does not kick a thrown gadget',
   const h = new Handling();
   h.fired(false);
   h.update(DT,0,'long');
+  assert.equal(h.kick,0); // the frame the round leaves: barrel still on the aim line (test/soldier_recoil.test.mjs)
+  h.update(DT,0,'long');
   assert.ok(h.pos[2] > 0 && h.rot[0] > 0 && h.kick > 0);
   for(let i=0;i<20;i++) h.update(DT,0,'long');
   assert.equal(h.pos[2],0);

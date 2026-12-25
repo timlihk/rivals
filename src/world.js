@@ -18,18 +18,16 @@ export function crate(b, M, x, z, s = 1, o = {}) {
   const y0 = o.y || 0, h = o.h || s, ry = o.ry || 0, t = 0.09, e = 0.02;
   const geos = [];
   geos.push(place(boxGeo(s - 0.05, h - 0.05, s - 0.05, 0.004), 0, h / 2, 0));
-  if (M.crateBoard) {
-    // Mark the broad faces for the Pier shipping stencil and bindings. Each brace stays with
-    // the breakable crate's geometry group when a shot removes it.
-    const uv = geos[0].attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 16);
-    for (const sz of [-1, 1]) {
-      const run = s * .79, rise = h * .74;
-      const brace = boxGeo(Math.hypot(run,rise), .082, .037, .006, 0, 0, 0, true);
-      brace.rotateZ(Math.atan2(rise,run) * sz);
-      geos.push(brace.translate(0, h * .5, sz * (s * .5 - .012)));
-    }
+  // A diagonal brace on the two broad faces and a mid rail on the other two (every map; the Pier also marks the
+  // broad faces for its shipping stencil and bindings). Each stays with the breakable crate's geometry.
+  if (M.crateBoard) { const uv = geos[0].attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 16); }
+  for (const sz of [-1, 1]) {
+    const run = s * .79, rise = h * .74;
+    const brace = boxGeo(Math.hypot(run,rise), .082, .037, .006, 0, 0, 0, true);
+    brace.rotateZ(Math.atan2(rise,run) * sz);
+    geos.push(brace.translate(0, h * .5, sz * (s * .5 - .012)));
   }
+  for (const sx of [-1, 1]) geos.push(place(boxGeo(.034, .08, s - 2 * t + .02, .005), sx * (s * .5 - .012), h * .5, 0));
   const c = s / 2 - t / 2 + e;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) geos.push(place(boxGeo(t, h, t, 0.006), sx * c, h / 2, sz * c));
   for (const sz of [-1, 1]) for (const yy of [t / 2, h - t / 2]) geos.push(place(boxGeo(s - 2 * t + 2 * e, t, t, 0.006), 0, yy, sz * c));
@@ -148,10 +146,17 @@ export function cone(b, M, x, z) {
     if (reg) reg.cone(idx, x, z);
     return;
   }
+  // a moulded road cone: a square base with cut corners on four feet and a raised collar, a tapered body with a
+  // rounded top and the reflective sleeve let into it
   const draw = () => {
-    b.add(M.cone, place(cylGeo(0.03, 0.13, 0.5, 14), x, 0.27, z));
-    b.add(M.coneWhite, place(cylGeo(0.058, 0.085, 0.11, 14), x, 0.34, z));
-    b.add(M.cone, place(boxGeo(0.36, 0.03, 0.36, 0.008), x, 0.015, z));
+    const N = 16, base = new THREE.CylinderGeometry(0.178, 0.196, 0.028, 8, 1); base.rotateY(Math.PI / 8);
+    b.add(M.cone, base.translate(x, 0.022, z));
+    for (const [dx, dz] of [[0.11, 0.11], [-0.11, 0.11], [0.11, -0.11], [-0.11, -0.11]]) b.add(M.cone, place(boxGeo(0.05, 0.012, 0.05, 0.003), x + dx, 0.006, z + dz));
+    b.add(M.cone, place(cylGeo(0.128, 0.15, 0.03, N), x, 0.05, z));                 // collar
+    b.add(M.cone, place(cylGeo(0.088, 0.127, 0.19, N), x, 0.16, z));                // body under the sleeve
+    b.add(M.coneWhite, place(cylGeo(0.062, 0.088, 0.12, N), x, 0.315, z));           // sleeve
+    b.add(M.cone, place(cylGeo(0.034, 0.062, 0.125, N), x, 0.4375, z));             // above it
+    b.add(M.cone, place(cylGeo(0.02, 0.034, 0.018, N), x, 0.509, z));               // rounded top
   };
   if (reg) reg.decor('cone', reg.capture(draw)); else draw();
 }

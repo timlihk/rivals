@@ -52,10 +52,12 @@ const EXACT = {
 // the tablet and lower tiers hide.
 // oceanpark: 45 since the headland wood (one instanced batch of crowns, src/oceanpark_planting.js `canopy`)
 // peak: 86 + 1 for the boarded kiosk walls of the photo pass of 2026-12-23 (kioskBoarding in src/peak_materials.js).
+// peak: + 1 for the see-through mesh of the catch fence on the lower road's toe wall (round 7, src/peak_catch_fence.js).
 const BASELINE_VIS = {
   // hkcentral 171 (was 170): the standing queue beyond the railings (HK_FURNITURE.queue) is one body and one glazing batch, one cell batch went
   // bridge 34 (was 33): the woods on the far banks (src/bridge_banks.js) are one batch
-  pier: 35, bridge: 34, port: 30, town: 63, hkcentral: 171, namwai: 80, oceanpark: 45, school: 78, peak: 87,
+  // bridge 35 (was 34): the signs on the two portals (src/bridge_signs.js) are one batch
+  pier: 35, bridge: 35, port: 30, town: 63, hkcentral: 171, namwai: 80, oceanpark: 45, school: 78, peak: 88,
 };
 
 function makeRealMaterials() {

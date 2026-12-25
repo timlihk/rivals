@@ -47,6 +47,8 @@ ${LOOK_PAINT}  // The pale yoke canvas is a torso read: sleeves stay camouflage 
   // along the distance ramp so a far figure stays one readable shape.
   float fat = jacket*mix(.10,.98,smoothstep(0.,.62,aidFade));
   vec3 fatigues = mix(ink, vec3(.18,.225,.198)*(.14+1.65*value), fat);
+  float washN = mod(floor(floor(vLook.y*255.+.5)*.5), 3.);
+  fatigues *= washN < .5 ? vec3(${N.wash[0].map(F3).join(',')}) : washN < 1.5 ? vec3(${N.wash[1].map(F3).join(',')}) : vec3(${N.wash[2].map(F3).join(',')});
   diffuseColor.rgb = mix(fatigues,canvas,pad*(1.-kitHelmet.a*vKit.y)*mix(${F3(N.helmetCanvas)},mix(.72,.93,rangeFade),uEasySee));
   diffuseColor.rgb *= 1. - (.60+.24*aidFade)*vKit.x - .56*boot;
   float upper = smoothstep(.95,1.15,height); // the half of him that faces the sky
@@ -60,7 +62,8 @@ ${LOOK_PAINT}  // The pale yoke canvas is a torso read: sleeves stay camouflage 
   float strap = vKit.x*smoothstep(1.20,1.28,height)*(1.-smoothstep(1.43,1.50,height));
   float aided = (yoke + vKit.y*.84 + strap*.80)*(.22+.78*rangeFade)*nearK;
   // without the aids: dyed cloth only, so the team reads by hue under whatever light falls on it
-  float dyed = yoke*${F3(N.team.yoke)} + vKit.y*${F3(N.team.helmet)}
+  // without the aids the dyed cloth is the shoulders and the helmet cover, not the whole jacket
+  float dyed = yoke*smoothstep(${F3(N.team.yokeFrom)},${F3(N.team.yokeTo)},height)*${F3(N.team.yoke)} + vKit.y*${F3(N.team.helmet)}
     + jacket*(1.-yoke)*mix(${F3(N.team.legs)},${F3(N.team.body)},smoothstep(.94,1.02,height));
   float worn = dyed*smoothstep(${F3(N.team.from)},${F3(N.team.to)},rangeFade)*KIT_DYE[lookKind];
   float recognition = min(1.,mark + teamOn*mix(worn,aided,uEasySee));

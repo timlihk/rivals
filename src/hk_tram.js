@@ -4,7 +4,7 @@
 import { hkData } from './hk_data.js';
 import { clipPolylineInside } from './map_geo.js';
 import { HK_BOUNDS, HK_STREET, HK_TRAM } from './hk_config.js';
-import { strip, flatPaint, hkTint as tint } from './hk_geo.js';
+import { strip, flatPaint, groundLayer, hkTint as tint } from './hk_geo.js';
 import { place, boxGeo, cylGeo } from './geo.js';
 import { wireRodGeo, wireMaterial } from './thin_wire.js';
 import { tram, vehicleMaterials, TRAM } from './hk_vehicles.js';
@@ -32,6 +32,7 @@ export function playTracks(margin = 30) {
 export function buildTramway(b, M) {
   const S = HK_STREET.dvrc, B = HK_BOUNDS, T = HK_TRAM, tracks = playTracks();
   const rail = M.railHead || flatPaint(M, 0.34, 0.36, 0.38, 0.35), slab = tint(M.wall, 0.62, 0.62, 0.6), bed = M.trackBed || slab, wire = M.paint(0.12, 0.13, 0.14), insul = M.paint(0.42, 0.2, 0.12), pole = M.paint(0.3, 0.32, 0.33), cable = wireMaterial(wire);
+  groundLayer(bed, 1); groundLayer(rail, 2);
   for (const t of tracks) {
     for (let i = 1; i < t.length; i++) {
       const [ax, az] = t[i - 1], [bx, bz] = t[i], L = Math.hypot(bx - ax, bz - az);

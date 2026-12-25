@@ -43,9 +43,32 @@ export function streetMaterials(M) {
   };
 }
 
+// The paving sheet with the carriageways cut out of it. One sheet under everything put the asphalt 4 mm above a
+// coplanar surface, which the depth buffer (near plane 0.07 m) cannot separate beyond some 15 m: on foot that is a
+// far strip seen edge on, from the drone it was the whole road changing to paving and back from frame to frame.
+// Cells of the grid through every hole edge, [x0, z0, x1, z1], minus those inside a hole; a hole is the carriageway
+// drawn in by `lap`, so that the asphalt still overlaps the paving's edge and no gap can open between the two.
+export function pavingCells(far, holes, lap = 0.02) {
+  const cut = holes.map(([x0, z0, x1, z1]) => [Math.max(-far, x0 + lap), Math.max(-far, z0 + lap), Math.min(far, x1 - lap), Math.min(far, z1 - lap)]).filter((h) => h[2] > h[0] && h[3] > h[1]);
+  const marks = (lo, hi) => [...new Set([-far, far, ...cut.flatMap((h) => [h[lo], h[hi]])])].sort((p, q) => p - q);
+  const xs = marks(0, 2), zs = marks(1, 3), cells = [];
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
+    const cx = (xs[i - 1] + xs[i]) / 2, cz = (zs[j - 1] + zs[j]) / 2;
+    if (!cut.some((h) => cx > h[0] && cx < h[2] && cz > h[1] && cz < h[3])) cells.push([xs[i - 1], zs[j - 1], xs[i], zs[j]]);
+  }
+  return cells;
+}
+
+// The play area's carriageways and the Chater Road band beyond the north edge: [x0, z0, x1, z1, y]
+export const CARRIAGEWAYS = [
+  [-FAR / 3, S.dvrc.northKerb, FAR / 3, S.dvrc.southKerb, ROAD_Y],              // Des Voeux Road Central, kerb to kerb, past the edges
+  [S.iceHouse.westKerb, -FAR / 3, S.iceHouse.eastKerb, S.dvrc.northKerb, ROAD_Y], // Ice House Street
+  [-FAR / 3, -FAR / 3 + 40, FAR / 3, S.chater.southKerb, 0.002],                // Chater Road
+];
+
 export function buildStreets(b, M, P) {
   const B = HK_BOUNDS;
-  b.add(P.paving, place(planeGeo(2 * FAR, 2 * FAR, 0, 0), 0, 0, 0));
+  for (const [x0, z0, x1, z1] of pavingCells(FAR, CARRIAGEWAYS)) rect(P.paving, b, x0, z0, x1, z1, 0);
   b.collider(-FAR, -8, -FAR, FAR, 0, FAR, { surface: 'concrete', footAt: hkFoot });
   // data roads away from the play area (the play area's own carriageways are laid below)
   const inside = (x, z) => x > B.minX - 1 && x < B.maxX + 1 && z > B.minZ - 1 && z < B.maxZ + 1;
@@ -62,9 +85,7 @@ export function buildStreets(b, M, P) {
     for (const s of segs) b.add(P.asphalt, ribbon(s, r.width));
   }
   // Des Voeux Road Central (kerb to kerb) and Ice House Street inside the play area, past the edges
-  rect(P.asphalt, b, -FAR / 3, S.dvrc.northKerb, FAR / 3, S.dvrc.southKerb);
-  rect(P.asphalt, b, S.iceHouse.westKerb, -FAR / 3, S.iceHouse.eastKerb, S.dvrc.northKerb);
-  rect(P.asphalt, b, -FAR / 3, -FAR / 3 + 40, FAR / 3, S.chater.southKerb, 0.002); // Chater Road band beyond the north edge
+  for (const [x0, z0, x1, z1, y] of CARRIAGEWAYS) rect(P.asphalt, b, x0, z0, x1, z1, y);
   kerbs(b, P, M.hkCentral);
 }
 

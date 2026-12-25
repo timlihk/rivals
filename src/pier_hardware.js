@@ -12,7 +12,6 @@ export function mooringBase(b, M, x, z) {
     f.cylinder(rubbed,dx,.049,dz,.025,.026,.016,16);
     f.cylinder(iron,dx,.061,dz,.018,.019,.021,6);
   }
-  f.cylinder(rubbed,0,.535,0,.195,.201,.013,28);
 }
 
 export function drumLid(b, M, x, y, z, yaw, paint) {

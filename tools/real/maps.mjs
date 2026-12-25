@@ -28,7 +28,12 @@ export const TOOL_MAPS = Object.freeze({
     sources: './real/town_sources.mjs', dir: 'realtown', meta: 'town_real_meta.js', metaName: 'TOWN_REAL_META',
     cache: 'realtown', sun: null, foliage: null,
   }),
-  ...Object.fromEntries(['hkcentral', 'namwai'].map((map) => [map, skyOnly(map)])),
+  ...Object.fromEntries(['hkcentral'].map((map) => [map, skyOnly(map)])),
+  // Nam Wai: its photographed sky and leaves come from tools/real-skies.mjs and tools/flora-bake.py; these are its scanned surfaces
+  namwai: Object.freeze({
+    sources: here('./namwai_sources.mjs'), dir: 'realnamwai', meta: 'namwai_real_meta.js', metaName: 'NAMWAI_REAL_META',
+    cache: 'realnamwai', sun: null, foliage: null,
+  }),
   // Container Port and Iron Bridge: photographed skies from tools/real-skies.mjs; these are their scanned surfaces
   port: Object.freeze({
     sources: here('./port_sources.mjs'), dir: 'realport', meta: 'port_real_meta.js', metaName: 'PORT_REAL_META',

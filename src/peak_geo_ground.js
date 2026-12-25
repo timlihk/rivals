@@ -6,6 +6,7 @@ import { cylGeo, place } from './geo.js';
 import { noCast } from './peak_far.js';
 import { hash2 } from './peak_noise.js';
 import { banyanRoots } from './peak_geo_litter.js';
+import { catchFence } from './peak_catch_fence.js';
 import { peakHillY } from './peak_hill.js';
 import { PEAK_GEO as G } from './config_peak_geo.js';
 import { PEAK_LEVELS as L } from './peak_config.js';
@@ -95,5 +96,6 @@ export function dressGround(b, P, flora) {
   if (!lite()) for (const [x0, z0, x1, z1] of TERRACE_BANDS) b.box(band, (x0 + x1) / 2, L.plazaY + 0.008, (z0 + z1) / 2, x1 - x0, 0.016, z1 - z0, NO);
   PAVED_TREES.forEach(([x, y, z], i) => treePit(b, P, x, y, z, 70 + i));
   roadToeWall(b, P);
+  if (P.catchMesh) catchFence(b, P, toeBays(), TOE.z + TOE.t / 2, lite());
   if (flora && !lite()) southVerge(flora);
 }

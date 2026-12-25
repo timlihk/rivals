@@ -21,12 +21,22 @@ export class Handling {
 
   reset() {
     this.low = 0; this.sprintLow = 0; this.drawT = 9; this.fireT = 9; this.swingT = 9; this.throwT = 9;
+    this.cycle = HANDLING.recoil.settle; this.amp = 1; this.shot = false; // see fired()
     this.kick = 0; this.lean = 0; this.reloadF = -1; this.cant = 0; this.wMag = 0; this.wBody = 0; this.twist = 0; this.shell = false;
     this.pos[0] = this.pos[1] = this.pos[2] = 0; this.rot[0] = this.rot[1] = this.rot[2] = 0;
   }
 
-  fired(melee) { this.fireT = 0; if (melee) this.swingT = 0; }
-  draw() { this.drawT = 0; }
+  // A round leaves along the aim line, so the barrel has to be on that line in the frame it is fired: the kick
+  // starts the frame after (shot), and in automatic fire it is over before the next round (cycle = the time
+  // between the last two shots when that is shorter than the full settle; a shorter kick is also a smaller one).
+  fired(melee) {
+    const K = HANDLING.recoil;
+    if (this.fireT < K.settle) this.cycle = Math.max(K.cycleMin, this.fireT * K.cycleShare);
+    this.amp = Math.sqrt(Math.min(1, this.cycle / K.settle));
+    this.fireT = 0; this.shot = true;
+    if (melee) this.swingT = 0;
+  }
+  draw() { this.drawT = 0; this.cycle = HANDLING.recoil.settle; this.amp = 1; }
   throwNow() { this.throwT = HANDLING.throw.from * HANDLING.throw.time; }
   // f: reload progress 0..1, or -1 when not reloading; shell: one cycle per shell
   reload(f, shell) { this.reloadF = f; this.shell = !!shell; }
@@ -34,7 +44,8 @@ export class Handling {
   // sprint: 0..1 (soldier_body.js); kind: carry kind (CARRY key)
   update(dt, sprint, kind) {
     const H = HANDLING;
-    this.fireT += dt; this.drawT += dt; this.swingT += dt; this.throwT += dt;
+    if (this.shot) this.shot = false; else this.fireT += dt;
+    this.drawT += dt; this.swingT += dt; this.throwT += dt;
     const reloading = this.reloadF >= 0, throwing = this.throwT < H.throw.time, swinging = this.swingT < H.swing.time + H.swing.recover;
     const wantLow = sprint > 0.5 && this.fireT > H.lowAfterShot && !reloading && !throwing ? 1 : 0;
     this.sprintLow += (wantLow - this.sprintLow) * ease(wantLow ? H.lowRate : H.raiseRate, dt);
@@ -60,8 +71,9 @@ export class Handling {
     // The shoulder yields over a few frames as the stock moves back, then the
     // muzzle settles. The same curve drives the spine and both hands through IK.
     const K = H.recoil;
-    this.kick = kind === 'knife' || kind === 'gadget' || this.fireT >= K.settle ? 0
-      : ramp(this.fireT,0,K.attack)*(1-ramp(this.fireT,K.attack,K.settle));
+    const settle = Math.min(K.settle, this.cycle), attack = Math.min(K.attack, settle * K.attackShare);
+    this.kick = kind === 'knife' || kind === 'gadget' || this.fireT >= settle ? 0
+      : this.amp*ramp(this.fireT,0,attack)*(1-ramp(this.fireT,attack,settle));
     P[2] += K.stock*this.kick;
     Rr[0] += K.muzzle*this.kick;
     // throw: the support hand winds up behind the head and whips forward

@@ -157,7 +157,7 @@ export function nearKit(M) {
   const std = (o) => withAO(new THREE.MeshStandardMaterial({ metalness: 0, ...o }), 'simple-hk', M.airHook);
   const kit = {
     paint: std({ vertexColors: true, roughness: 0.55 }), metal: std({ vertexColors: true, roughness: 0.32, metalness: 0.85 }),
-    mark: std({ map: sheet, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.7 }),
+    mark: std({ map: sheet, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16, roughness: 0.7 }), // rank 4 of src/hk_geo.js groundLayer: over the paint
     plate: std({ map: sheet, alphaTest: 0.4, roughness: 0.5 }),
     lit: std({ map: sheet, emissiveMap: sheet, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.9, roughness: 0.4 }),
   };

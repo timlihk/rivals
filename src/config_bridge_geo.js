@@ -28,3 +28,6 @@ export const BRIDGE_GEO = Object.freeze({
   skyline: Object.freeze({ crownAbove: 24, crownK: 0.6, crownFloors: 2, tankR: 1.3, tankH: 2.2, tankLegs: 1.6 }),
   covers: Object.freeze({ xs: Object.freeze([-26, -14, -2, 10, 22]), size: [0.9, 0.6] }),
 });
+// The map's sun direction (world, towards the sun): src/bridge_sky.js lights the map from it, and the office
+// fronts of src/props_bridge.js cast their reveal shadows by it.
+export const BRIDGE_SUN_DIR = Object.freeze([0.76, 0.24, -0.60]);

@@ -1,6 +1,7 @@
 // Prefabs for the pier and bridge maps. Colliders are axis-aligned boxes, visuals are batched.
 import * as THREE from 'three';
 import { mooringBase } from './pier_hardware.js';
+import { castBollard } from './pier_piles.js';
 import { boxGeo, planeGeo, cylGeo, place } from './geo.js';
 import { placeProp } from './assets_props.js';
 import { buildCar } from './props_vehicle.js';
@@ -43,9 +44,11 @@ export function woodRail(b, M, x0, z0, x1, z1, o = {}) {
 }
 
 export function bollard(b, M, x, z) {
-  if (M.crateBoard) mooringBase(b,M,x,z);
-  b.add(M.steel, place(cylGeo(0.13, 0.16, 0.5, 14), x, 0.25, z));
-  b.add(M.steel, place(cylGeo(0.2, 0.2, 0.07, 14), x, 0.53, z));
+  if (M.crateBoard) { mooringBase(b, M, x, z); castBollard(b, M, x, z); } // the pier's cast pillar (src/pier_piles.js)
+  else {
+    b.add(M.steel, place(cylGeo(0.13, 0.16, 0.5, 14), x, 0.25, z));
+    b.add(M.steel, place(cylGeo(0.2, 0.2, 0.07, 14), x, 0.53, z));
+  }
   b.collider(x - 0.17, 0, z - 0.17, x + 0.17, 0.57, z + 0.17, { surface: 'metal' });
 }
 

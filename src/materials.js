@@ -1,4 +1,5 @@
 // PBR material library built on the photo-scanned texture sets (textures.js / assets_env.js).
+import { finiteGuard } from './shader_finite.js';
 import * as THREE from 'three';
 import { weatherShader } from './weather_surface.js';
 import { surfaceShader, surfaceKey } from './surface_detail.js';
@@ -52,6 +53,7 @@ export function withAO(mat, key, extra) {
       for (const h of hooks) h(shader);
       surfaceShader(shader, mat);
       shareOrmSampler(shader, self);
+      shader.fragmentShader = finiteGuard(shader.fragmentShader); // src/shader_finite.js
     };
   }
   mat.userData.aoKey = key;

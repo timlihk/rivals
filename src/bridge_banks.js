@@ -36,23 +36,47 @@ export function woodSites(side, clump) {
   return out;
 }
 
-// The unit crown of a detail level, corners shared so that it shades smooth (welded once: a wood has ~1000).
+// The unit crown of a detail level, corners shared so that it shades smooth (welded once: a wood has ~1000):
+// its positions, uvs and triangle corners as plain arrays, and each corner's lump key.
 const units = new Map();
 function unitCrown(detail) {
-  if (!units.has(detail)) units.set(detail, mergeVertices(new THREE.IcosahedronGeometry(1, detail)));
+  if (!units.has(detail)) {
+    const g = mergeVertices(new THREE.IcosahedronGeometry(1, detail)), p = g.attributes.position.array, keys = new Float64Array(p.length);
+    for (let i = 0; i < p.length; i += 3) { keys[i] = Math.round(p[i] * 50); keys[i + 1] = Math.round(p[i + 2] * 50); keys[i + 2] = Math.round(p[i + 1] * 50); }
+    units.set(detail, { pos: p, uv: g.attributes.uv.array, index: g.index.array, keys, count: p.length / 3 });
+  }
   return units.get(detail);
 }
 
+// Room for every crown of a wood in one geometry. Written straight into the arrays: cloning, shaping and merging
+// one small geometry per tree was a third of the map's build time.
+function crownBuffers(list) {
+  let verts = 0, corners = 0;
+  for (const c of list) { const u = unitCrown(c.detail); verts += u.count; corners += u.index.length; }
+  return { pos: new Float32Array(verts * 3), nor: new Float32Array(verts * 3), uv: new Float32Array(verts * 2), index: new Uint32Array(corners), v: 0, i: 0 };
+}
+
 // One crown: a rounded, slightly uneven icosphere on its (unseen) trunk height, its foot sunk into the ground.
-function crown([x, z, r, h], y, n, detail, centre) {
-  const g = unitCrown(detail).clone(), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const k = 1 - BANK_WOODS.lump / 2 + BANK_WOODS.lump * hash(Math.round(p.getX(i) * 50) + n, Math.round(p.getZ(i) * 50), Math.round(p.getY(i) * 50));
-    p.setXYZ(i, p.getX(i) * k * r, p.getY(i) * k * h * 0.5, p.getZ(i) * k * r);
+// Normals are the area-weighted face normals at each shared corner (what computeVertexNormals gives).
+function crown(out, [x, z, r, h], y, n, detail, centre) {
+  const u = unitCrown(detail), P = out.pos, N = out.nor, o = out.v * 3, cy = y + h * centre, L = BANK_WOODS.lump;
+  for (let i = 0; i < u.count * 3; i += 3) {
+    const k = 1 - L / 2 + L * hash(u.keys[i] + n, u.keys[i + 1], u.keys[i + 2]);
+    P[o + i] = Math.fround(Math.fround(u.pos[i] * k * r) + x); P[o + i + 1] = Math.fround(Math.fround(u.pos[i + 1] * k * h * 0.5) + cy); P[o + i + 2] = Math.fround(Math.fround(u.pos[i + 2] * k * r) + z);
   }
-  g.translate(x, y + h * centre, z);
-  g.computeVertexNormals();
-  return g;
+  for (let t = 0; t < u.index.length; t += 3) {
+    const a = o + u.index[t] * 3, b = o + u.index[t + 1] * 3, c = o + u.index[t + 2] * 3;
+    const ex = P[c] - P[b], ey = P[c + 1] - P[b + 1], ez = P[c + 2] - P[b + 2], fx = P[a] - P[b], fy = P[a + 1] - P[b + 1], fz = P[a + 2] - P[b + 2];
+    const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx;
+    for (const q of [a, b, c]) { N[q] += nx; N[q + 1] += ny; N[q + 2] += nz; }
+    out.index[out.i + t] = out.v + u.index[t]; out.index[out.i + t + 1] = out.v + u.index[t + 1]; out.index[out.i + t + 2] = out.v + u.index[t + 2];
+  }
+  for (let i = o; i < o + u.count * 3; i += 3) {
+    const len = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
+    N[i] /= len; N[i + 1] /= len; N[i + 2] /= len;
+  }
+  out.uv.set(u.uv, out.v * 2);
+  out.v += u.count; out.i += u.index.length;
 }
 
 // A near tree's trunk: a leaning six-sided stem from below the ground into its crown.
@@ -75,19 +99,25 @@ function footing(heightAt, x, z) {
 
 // One mesh, drawn on every tier: far crowns (beyond `coarse` metres) are 20-triangle solids.
 export function bankWoods(b, M, bark, heightAt, clump) {
-  const W = BANK_WOODS, crowns = [], trunks = [];
+  const W = BANK_WOODS, list = [], trunks = [];
   for (const side of [-1, 1]) {
     woodSites(side, clump).forEach((s, n) => {
       const y = footing(heightAt, s[0], s[1]), near = Math.abs(s[0]) <= W.coarse;
-      crowns.push(crown(s, y, n, near ? 1 : 0, near ? W.lift : W.foot));
+      list.push({ s, y, n, detail: near ? 1 : 0, centre: near ? W.lift : W.foot });
       if (near) trunks.push(trunk(s, y, n));
     });
   }
-  if (crowns.length) {
+  if (list.length) {
+    const out = crownBuffers(list), g = new THREE.BufferGeometry();
+    for (const c of list) crown(out, c.s, c.y, c.n, c.detail, c.centre);
+    g.setAttribute('position', new THREE.BufferAttribute(out.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(out.nor, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(out.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(out.index, 1));
     const leaf = tint(M.sand, ...W.leaf);
     leaf.userData.noShadow = true; // beyond the sun's shadow box: one mesh this wide would be drawn into it every frame
-    b.add(leaf, mergeGeometries(crowns));
+    b.add(leaf, g);
   }
   if (trunks.length) b.add(bark, mergeGeometries(trunks)); // the banks' own rock material: no new batch
-  return crowns.length;
+  return list.length;
 }

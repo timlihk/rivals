@@ -15,9 +15,11 @@ import { townMaterials } from './town_surface.js';
 import { church } from './town_monuments.js';
 import { fountain } from './town_fountain.js';
 import { stain, tyreMarks } from './props_decals.js';
-import { sandbags, fence } from './prefabs_large.js';
+import { fence } from './prefabs_large.js';
+import { townSandbags } from './town_sandbags.js';
 import { house, closedBlock, rowFronts } from './props_town.js';
-import { kerb, signPost } from './props_street.js';
+import { kerb } from './props_street.js';
+import { townSignPost } from './town_signpost.js';
 import { townFoot } from './step_ground.js';
 import { settleTexture } from './town_settle.js';
 import { LAMPS, HOUSES } from './town_history.js';
@@ -178,7 +180,7 @@ function innerBlocks(b, M, P, m) {
     crate(b, M, x * m + 0.6, z * m, 0.9); crate(b, M, x * m - 0.7, z * m + 0.2, 0.8, { ry: 0.4 });
   }
   townBarrel(b, M, -4.3 * m, -12.6 * m, 'wine'); crate(b, M, -10.45 * m, 12.8 * m, 0.8);
-  sandbags(b, M.sand, -16 * m, 11 * m, 3.4, 'x');
+  townSandbags(b, M, -16 * m, 11 * m, 3.4, 'x');
   block(b, M, -17 * m, -10 * m, 'x'); block(b, M, -15.4 * m, -10 * m, 'x');
 }
 
@@ -188,8 +190,8 @@ function streets(b, M, m) {
   car(b, M, -18 * m, -3.6 * m, 0, [0.62, 0.6, 0.55], { turn: m > 0 });
   car(b, M, -25 * m, 32 * m, Math.PI / 2, [0.66, 0.6, 0.46], { truck: true, turn: m > 0 });
   car(b, M, -24.4 * m, -36 * m, Math.PI / 2, [0.2, 0.32, 0.5]);
-  sandbags(b, M.sand, -26.2 * m, -12 * m, 3.6, 'x');
-  sandbags(b, M.sand, -46 * m, -1.6 * m, 3.2, 'x');
+  townSandbags(b, M, -26.2 * m, -12 * m, 3.6, 'x');
+  townSandbags(b, M, -46 * m, -1.6 * m, 3.2, 'x');
   barrier(b, M, -23 * m, 19.5 * m, 3, 'x');
   block(b, M, -27.6 * m, 44 * m - 2 * m, 'x');
   crate(b, M, -30.4 * m, -3.8 * m, 1.1); townBarrel(b, M, -29.6 * m, 4.2 * m, 'red');
@@ -221,7 +223,7 @@ function furniture(b, M, m) {
   townBench(b, M, -5 * m, 6.2 * m, 'x'); townBench(b, M, -12.5 * m, -7.5 * m, 'z');
   for (const [x, z] of [[-12, 6.3], [-30.6, 6.4], [-47.5, -6.3], [-20.55, 29.45]]) townBin(b, M, x * m, z * m);
   for (const [x, z] of [[-9, -6.4], [-21.8, 9], [-9, 13]]) orchardPlanter(b,M,x*m,z*m,Math.abs(Math.round(x*15+z*28+m*21)));
-  signPost(b, M, -20.5 * m, 6.2 * m, 'z', [0.2, 0.32, 0.5]); signPost(b, M, -29.5 * m, -6.2 * m, 'z', [0.55, 0.16, 0.12]);
+  townSignPost(b, M, -20.5 * m, 6.2 * m, 'piazza'); townSignPost(b, M, -29.5 * m, -6.2 * m, 'via2');
 }
 
 // house fronts beyond the north and south edges, closed blocks behind the depots

@@ -54,7 +54,7 @@ test('every model a map places is in a pack-only group that map fetches, on disk
 });
 
 test('every scanned scene file is used by a group, and the modules add no collider call', () => {
-  const grouped = new Set(['scenekit', 'scenestreet', 'sceneworks'].flatMap((g) => PROP_GROUPS[g]));
+  const grouped = new Set(['scenekit', 'scenestreet', 'sceneworks', 'village'].flatMap((g) => PROP_GROUPS[g]));
   for (const f of fs.readdirSync(new URL('../assets/props/', import.meta.url)).filter((n) => n.startsWith('sc_'))) assert.ok(grouped.has(f.replace('.glb', '')), f);
   for (const file of [...Object.values(MODULES), 'src/scene_props.js']) assert.equal(/\.box\(|colliders\.push|addCollider/.test(read(file)), false, file + ' adds no collider');
 });

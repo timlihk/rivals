@@ -114,17 +114,15 @@ function stand(t, x, z, ry, rgb, lines) {
 }
 
 // One vehicle at (x, z) heading ry (its nose along +x when ry = 0). kind: 'hatch' | 'truck'; rgb: its paint (sRGB).
-// The modelled hatchback (src/vehicle_models.js, three paints) nearest to a colour: red, blue, or the pale one.
-const hatchOf = ([r, g, bl]) => (r > g * 1.6 && r > bl * 1.6 ? 'f4_hatch' : bl > r * 1.25 ? 'f4_hatch_c' : 'f4_hatch_b');
-const HATCH_LEN = 3.7; // of 3.49: with the model's own stretch it nearly fills the 4.4 m box the map collides with
+// The modelled hatchback (src/vehicle_models.js): one model, its atlas holds the body in three paints side by side
+// (red, pale, blue: a third of the texture each). The paint nearest to a colour.
+const paintOf = ([r, g, bl]) => (r > g * 1.6 && r > bl * 1.6 ? 0 : bl > r * 1.25 ? 2 : 1);
+const HATCH = 'f4_hatch';
 
 // model: true where a player can walk up to it: the modelled hatchback with its breakable glass when the page has
 // it (packs). Returns the model's key then, so the caller can mark its collider (paneShell).
 export function townCar(b, M, x, z, ry, rgb, kind = 'hatch', model = false) {
-  if (model && kind === 'hatch') {
-    const key = hatchOf(rgb);
-    if (vehicleModel(b, key, x, 0, z, ry, HATCH_LEN, true)) return key;
-  }
+  if (model && kind === 'hatch' && vehicleModel(b, HATCH, x, 0, z, ry, undefined, { always: true, uvRow: [0.5, paintOf(rgb) / 3] })) return HATCH;
   const A = finishes(M);
   const lines = townCarLines(kind);
   townCarTemplate(kind).forEach((m, i) => { if (m.i.length) b.add(i ? A.pane : A.coat, stand(m, x, z, ry, rgb, lines)); });

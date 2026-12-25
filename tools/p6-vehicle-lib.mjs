@@ -214,11 +214,14 @@ export async function paintLivery(doc, sharp, { mat, svg, W = 4096, H = 512, fin
   const P = all.flatMap(({ prim }) => { const p = pointsOf(prim), idx = indexOf(prim), t = []; for (let i = 0; i < idx.length; i += 3) t.push([p[idx[i]], p[idx[i + 1]], p[idx[i + 2]]]); return t; });
   if (!P.length) return 0;
   const b = boundsOf(P), L = b[3] - b[0], T = b[4];
-  const png = await sharp(Buffer.from(svg(W, H, L, T, b))).png().toBuffer();
+  // several liveries: one row of the picture each, the geometry on the first (v within the top 1/count)
+  const rows = Array.isArray(svg) ? svg : [svg], count = rows.length;
+  const tiles = await Promise.all(rows.map((fn) => sharp(Buffer.from(fn(W, H, L, T, b))).png().toBuffer()));
+  const png = count === 1 ? tiles[0] : await sharp({ create: { width: W, height: H * count, channels: 3, background: '#808080' } }).composite(tiles.map((input, i) => ({ input, left: 0, top: i * H }))).png().toBuffer();
   const tex = doc.createTexture('livery').setImage(new Uint8Array(png)).setMimeType('image/png');
   const paint = doc.createMaterial('livery').setBaseColorTexture(tex).setRoughnessFactor(finish[0]).setMetallicFactor(finish[1]);
   const uv = (p, n) => {
-    const v = Math.min(0.998, Math.max(0.002, 1 - p[1] / T));
+    const v = Math.min(0.996, Math.max(0.004, 1 - p[1] / T)) / count;
     if (Math.abs(n[2]) < 0.6) return [n[0] < -0.6 ? LIVERY_U.rear : LIVERY_U.plain, v];
     const k = Math.min(1, Math.max(0, (p[0] - b[0]) / L));
     return [n[2] < 0 ? LIVERY_U.near[0] + (1 - k) * LIVERY_U.near[1] : LIVERY_U.off[0] + k * LIVERY_U.off[1], v];

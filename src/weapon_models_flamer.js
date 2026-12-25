@@ -7,6 +7,7 @@
 // and propellant hoses with crimped ferrules (the tank and its hoses come off together on a reload).
 import * as THREE from 'three';
 import { add, box, compact, cyl, finish, lathe, rbox, section, side, sphere } from './weapon_geo.js';
+import { buttstock } from './weapon_energy_common.js';
 import { FIN, R, hd } from './weapon_kit.js';
 import { pistolGrip, triggerGroup } from './weapon_parts.js';
 import { capScrew, hoseRun, ringXY, seam, spaced, ventRow } from './weapon_hardware.js';
@@ -55,8 +56,7 @@ function receiver(g, M) {
   }
   pistolGrip(g, M, M.polymer, 0.04, -0.044);
   triggerGroup(g, M, M.park, 0.03, -0.046, 0.074);
-  add(g, side([[0.135, 0.02], [0.31, 0.026, 0.01], [0.32, 0.026], [0.32, -0.088, 0.006], [0.3, -0.09, 0.006], [0.23, -0.042, 0.02], [0.135, -0.038]], 0.04, 0.007, hd() ? 3 : 1), M.polymer);
-  add(g, finish(side([[0.319, 0.025, 0.004], [0.333, 0.025, 0.004], [0.333, -0.089, 0.004], [0.319, -0.089, 0.004]], 0.042, 0.003), FIN.ribs, 'p'), M.polymer);
+  buttstock(g, M, 0.133, M.park, M.polymer);
   // front grip on a wand clamp
   add(g, lathe([[0.012, -0.305], [0.019, -0.302], [0.019, -0.258], [0.012, -0.255]], R(28)), M.odGreen);
   add(g, side([[-0.3, -0.012], [-0.262, -0.012], [-0.264, -0.024, 0.003], [-0.298, -0.024, 0.003]], 0.02, 0.0015), M.odGreen);
@@ -143,7 +143,7 @@ export function buildFlamer(M) {
     hands: { r: [0, -0.06, 0.078, 0.17, -0.34, 0.4, 0, -0.95, 0.3, 1, 0, 0.3], l: [0, -0.072, -0.28, -0.3, -0.34, -0.02, 0, -1, 0.1, -1, 0, 0.2] },
     // reloading: the left hand cups the fuel tank from below-left (pose in tank space)
     follow: { l: { part: 'mag', pose: [-0.016, -0.026, 0.01, -0.24, -0.2, 0.14, 0, 0, 1, -0.6, -1, 0] } },
-    hip: [0.11, -0.12, -0.28], hipRot: [0, 0.03, 0], adsZ: -0.34, kick: 0.004, magDrop: [0, -0.3, 0.05],
+    hip: [0.11, -0.132, -0.21], hipRot: [0, 0.06, 0], adsZ: -0.34, kick: 0.004, magDrop: [0, -0.3, 0.05],
     reloadPose: [-0.08, 0.08, 0.0, -0.3, 0.3], flashCol: [3.0, 1.4, 0.4],
   };
 }

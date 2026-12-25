@@ -8,15 +8,14 @@ import * as THREE from 'three';
 import { add, box, compact, cyl, finish, lathe, side } from './weapon_geo.js';
 import { FIN, R, hd } from './weapon_kit.js';
 import { picatinny, pistolGrip, redDot, triggerGroup } from './weapon_parts.js';
+import { buttstock } from './weapon_energy_common.js';
 import { capScrew, cbox, hoseRun, ringXY, seam, spaced, ventRow, warnPlate } from './weapon_hardware.js';
 
 const AY = 0.004; // emitter axis height
 
 function body(g, M) {
   add(g, side([[-0.24, 0.026, 0.008], [-0.2, 0.03, 0.01], [0.12, 0.03, 0.008], [0.15, 0.012], [0.15, -0.04, 0.006], [-0.02, -0.044], [-0.21, -0.03, 0.01], [-0.24, -0.018, 0.008]], 0.05, 0.0045, hd() ? 3 : 2), M.fde);
-  add(g, side([[0.15, 0.02], [0.33, 0.026, 0.01], [0.34, 0.026], [0.34, -0.086, 0.006], [0.32, -0.088, 0.006], [0.25, -0.04, 0.02], [0.15, -0.036]], 0.04, 0.007, hd() ? 3 : 1), M.fde);
-  add(g, side([[0.2, 0.008, 0.01], [0.31, 0.012, 0.01], [0.3, -0.03, 0.012], [0.24, -0.024, 0.01]], 0.042, 0.004), M.black);
-  add(g, finish(side([[0.339, 0.025, 0.004], [0.352, 0.025, 0.004], [0.352, -0.087, 0.004], [0.339, -0.087, 0.004]], 0.042, 0.003), FIN.ribs, 'p'), M.rubber);
+  buttstock(g, M, 0.148);
   for (const sx of [-1, 1]) {
     seam(g, M, sx * 0.0252, 0.012, -0.05, 0.36);
     seam(g, M, sx * 0.0252, -0.01, -0.16, 0.042, 'x', true);
@@ -87,6 +86,6 @@ export function buildPlasma(M) {
     grip: { r: 'pistol', l: 'fore' },
     hands: { r: [0, -0.055, 0.078, 0.17, -0.34, 0.4, 0, -0.95, 0.3, 1, 0, 0.3], l: [0, AY, -0.337, -0.32, -0.34, -0.08, 0, 0, 1, -0.25, -1, 0] },
     follow: { l: { part: 'mag', pose: [-0.003, -0.045, 0.0, -0.22, -0.32, 0.1, 0, -1, 0.1, -1, 0, 0.15] } },
-    hip: [0.11, -0.115, -0.25], hipRot: [0, 0.03, 0], adsZ: -0.19, kick: 0.03, flashCol: [0.8, 2.8, 2.1],
+    hip: [0.11, -0.127, -0.18], hipRot: [0, 0.06, 0], adsZ: -0.19, kick: 0.03, flashCol: [0.8, 2.8, 2.1],
   };
 }

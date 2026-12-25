@@ -2,6 +2,7 @@
 // 'Exit', 'Toilets', 'Aquarium', plus generic closed-park stall fascias 'Snacks', 'Drinks', 'Souvenirs',
 // 'Visitor Info') drawn into one compact 512x512 canvas atlas when the map loads (no downloaded images,
 // no real brand, park, or ride names).
+import { signFittings } from './sign_fittings.js';
 import * as THREE from 'three';
 import { withAO } from './materials.js';
 import { boxGeo, cylGeo, place } from './geo.js';
@@ -81,6 +82,7 @@ export const signPost = lightProp('sign', function signPost(b, M, key, x, y, z, 
   b.add(frameMat, place(boxGeo(0.14, 0.08, 0.14, 0.01), x, y + stemH, z, ry)); // base collar under plate
   b.add(frameMat, place(boxGeo(w + 0.06, h + 0.06, 0.044, 0.006), x, y + poleH, z, ry));
   signFace(b, M, key, x, y + poleH, z, w, h, ry);
+  signFittings(b, poleMat, x, y, z, y + stemH, 0.046, null);
   b.collider(x - 0.06, y, z - 0.06, x + 0.06, y + poleH + h / 2, z + 0.06, { surface: 'metal' });
 });
 

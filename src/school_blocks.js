@@ -8,6 +8,7 @@ import { shellOf, roomQuad, rectMinus } from './school_shell.js';
 import { scWindows } from './school_windows.js';
 import { quadGeo } from './school_geo.js';
 import { FIT, wallFit } from './school_fit.js';
+import { doorRelief } from './school_doorfit.js';
 import { SC_SHELL, SC_TEACH, SC_ATRIUM, SC_PAVILION, SC_HALL } from './school_config.js';
 
 const T = SC_SHELL.wall, I = SC_SHELL.inner, DH = SC_SHELL.doorH;
@@ -124,4 +125,5 @@ export function wallPieces(f, wins) {
 // program as a veneered leaf in a painted frame (src/school_fit.js).
 function doorPanel(b, P, d) {
   wallFit(b, P.fit, FIT.door, d.x, d.y, d.z, d.w + 0.16, 2.4, [0, d.side], Math.round(Math.abs(d.x) * 3) % 16, 0.015);
+  doorRelief(b, P.fit, d.x, d.y, d.z, d.w + 0.16, [0, d.side]);
 }

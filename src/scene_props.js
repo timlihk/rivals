@@ -14,13 +14,19 @@ export const SCENE_PROP = Object.freeze({
   crate: { h: 0.25 },                          // sc_crate_b, stacking height
   truckBed: 0.19,                              // sc_handtruck: height of its toe plate
   jitter: 0.5,                                 // radians of random turn inside a stack
+  villageCell: 32,                             // m, the square Nam Wai's village things merge by (one material, see VILLAGE_KEYS)
 });
 
 // Every pass of a frame draws these again (measured on the Port, High: about 125,000 triangles of models took the
 // frame from 1.12 to 1.99 million). So none of the scanned scene models is drawn into a planar mirror, and the small
 // ones cast no shadow of their own; the ambient shade grounds them.
 const NO_SHADOW = new Set(['sc_crate_b', 'sc_jerry', 'sc_rim', 'sc_propane', 'sc_lpg', 'sc_wateringcan', 'sc_ibc', 'sc_toolchest']);
-const SCENE_KEYS = ['scenekit', 'scenestreet', 'sceneworks'].flatMap((g) => PROP_GROUPS[g]).filter((k) => k.startsWith('sc_'));
+// Nam Wai's village things (src/namwai_village.js): nodes of one file with one material (src/assets_props.js). None
+// casts a shadow and all of them merge by a larger square, so the whole village adds a handful of draw calls.
+export const VILLAGE_KEYS = Object.freeze(['sc_bike', 'sc_aircon', 'sc_aircon_old', 'sc_cement', 'sc_bucket', 'sc_broom', 'sc_tyre', 'sc_box', 'sc_vcrate',
+  'sc_vpcrate', 'sc_vjerry', 'sc_vlpg', 'sc_vchest']);
+const VILLAGE_SET = new Set(VILLAGE_KEYS);
+const SCENE_KEYS = ['scenekit', 'scenestreet', 'sceneworks'].flatMap((g) => PROP_GROUPS[g]).filter((k) => k.startsWith('sc_')).concat(VILLAGE_KEYS);
 // Merged over the whole map (one mesh a material), every one of those triangles was drawn in every pass from
 // everywhere: the Port's clutter cost 2 to 4 ms on High. Merged by square of RENDER.scene.cell m instead, a pile is
 // its own small mesh: out of view it is culled, far away it is not drawn (src/render_propcull.js), and the sun's
@@ -31,9 +37,9 @@ function flag(key) {
   const lite = sceneLevel() < 2; // the tablet: no shadow pass for any of it
   for (const m of propMaterials(key)) {
     m.userData.noMirror = true;
-    m.userData.noShadow = lite || NO_SHADOW.has(key);
+    m.userData.noShadow = lite || NO_SHADOW.has(key) || VILLAGE_SET.has(key);
     m.userData.sceneProp = true;
-    if (CELLS) m.userData.cell = RENDER.scene.cell;
+    if (CELLS) m.userData.cell = VILLAGE_SET.has(key) ? SCENE_PROP.villageCell : RENDER.scene.cell;
   }
 }
 // Called when a prop file has loaded (src/asset_loading.js), before its late placements are built: a model that

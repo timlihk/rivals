@@ -63,9 +63,10 @@ test('plant targets lie on the near top of a corner even when the opposite hand 
     assert.ok(v.z>=surface.minZ && v.z<=surface.maxZ);
     assert.ok(Math.abs(v.y-surface.maxY)<.04);
   }
-  assert.ok(traverseWeights(.5,true,{}).tuck>traverseWeights(.5,false,{}).tuck);
-  assert.equal(traverseWeights(.85,true,{}).fold,0,'mantle rises over the planted knee');
-  assert.ok(traverseWeights(.85,false,{}).fold>0,'vault keeps swinging into the landing');
+  assert.ok(traverseWeights(.4,true,{}).hang>.9,'a mantle hangs from its hands beside the ledge');
+  assert.ok(traverseWeights(.97,true,{}).fold<.02,'mantle ends upright over the planted foot');
+  assert.ok(traverseWeights(.3,false,{}).fold>1,'a vault folds over its hands');
+  assert.equal(traverseWeights(.85,false,{}).fold,0,'and comes down upright');
 });
 test('local hit query follows the lean and leaves the former standing head position clear', () => {
   const p=new Player({}); p.lean=1; p.leanX=LEAN_MOVE.dist;p.leanState.drop=LEAN_MOVE.drop;

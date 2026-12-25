@@ -14,6 +14,9 @@ import { PARTICLES, SMOKE, RICOCHET, SHOT_PRESENT } from './config_gunfeel.js';
 import { particleAtlas, photoSmoke, sootTexture, TILE } from './fx_atlas.js';
 import { Fireballs } from './fx_fireball.js';
 import { FlameJets } from './fx_jet.js';
+import { SunProbe } from './fx_sun.js';
+import { DroneFx } from './fx_drone.js';
+import { quad } from './specials_world_models.js';
 import { BurnPatches } from './fx_burn.js';
 import { Particles } from './fx_particles.js';
 import { BulletHoles } from './fx_decals.js';
@@ -66,9 +69,13 @@ export class FX {
     for (const m of this.particles.meshes) this.group.add(m);
     this.fireballs = new Fireballs(this.particles, game);
     this.group.add(this.fireballs.mesh);
+    this.drones = new DroneFx(this, (team) => { try { return quad(team); } catch { return null; } });
+    this.sunProbe = new SunProbe();
+    this.particles.sunAt = this.fireballs.sunAt = (p, size) => this.sunProbe.at(p, size > PARTICLES.light.tall ? Math.min(PARTICLES.light.rise, size * 0.6) : 0);
     this.jets = new FlameJets(this);
     this.group.add(this.jets.mesh);
     this.burns = new BurnPatches(this);
+    this.group.add(this.burns.flames.mesh);
     this.jets.onLand = (p, n) => this.burns.feed(p, n);
     this.fireballs.load(this.quality === 'low' || this.quality === 'tablet', (sheet, flipY) => {
       photoSmoke(this.atlas, sheet, flipY);
@@ -544,6 +551,12 @@ export class FX {
     }
   }
 
+  // the local pilot's drone in flight (its own page does not draw it), as a record for the downwash
+  _ownDrone() {
+    const g = this.game, sp = g?.specials, d = sp?.slot && g.player ? sp.slot(g.player)?.drone : null;
+    return d && d.phase && d.phase !== 'idle' && d.pos ? d.pos : null;
+  }
+
   sourceWind(p) {
     const grid = this.game?.weather?.grid;
     return grid ? 1 - shelter(grid,p.x,p.y,p.z) * (1 - SMOKE.shelterKeep) : 1;
@@ -600,6 +613,7 @@ export class FX {
     const L = g.lighting, sun = L?.sun;
     if (L?.sunDir) {
       this.particles.sun.copy(L.sunDir);
+      this.sunProbe.set(this.particles.sun, this.game?.physics);
       this._shardSun?.copy(L.sunDir);
     }
     if (sun) {
@@ -635,8 +649,10 @@ export class FX {
     this._env(dt);
     this.game?.destruct?.update?.(dt); // building damage (src/damage.js) and wreck smoke (src/destruct_cars.js)
     this.shots.update(dt);
+    this.sunProbe.tick(dt);
+    this.drones.update(dt, this.game?.specials?._drones, this.game?.physics, this._ownDrone());
     this.jets.update(dt, this.game?.camera);
-    this.burns.update(dt);
+    this.burns.update(dt, this.game?.camera);
     this.particles.update(dt);
     this.fireballs.update(dt);
     this.casings.update(dt);
@@ -750,7 +766,7 @@ export class FX {
     this.contacts.invalidate();
     this.particles.clear();
     this.fireballs.clear();
-    this.jets.clear();
+    this.jets.clear(); this.sunProbe.clear(); this.drones.clear();
     this.burns.clear();
     this.casings.clear();
     this.shots.clear();

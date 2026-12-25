@@ -36,6 +36,10 @@ export const GEO_LITTER = Object.freeze({
   grit: [2, 4], gritSize: [0.025, 0.07],
 });
 
+// The tiled roof drawn over each playable house's parapet: eaves `lift` m above the parapet top and `lip` m out past
+// the walls, rising `pitch` of the depth to at most riseMax m (the closed blocks' roofs: 0.18, 2.1).
+export const GEO_HOUSE_ROOF = Object.freeze({ lift: 0.1, lip: 0.42, pitch: 0.17, riseMax: 1.9 });
+
 // Roofs of the eight playable houses: TV mast height (m), dish radius (m), water tank radius and height (m).
 export const GEO_ROOF = Object.freeze({
   mast: [2.6, 3.8], dish: [0.3, 0.42], tank: [0.42, 1.05], hatch: [0.9, 0.35, 0.8], vent: [0.07, 0.9],

@@ -68,7 +68,7 @@ export const RECOIL_RETURN = { share: 1, rate: 2 };
 export const FLASH = {
   smg: { size: 0.086, jets: 1.25, jetN: 2, frames: [2, 2], col: [2.5, 1.8, 1.05], light: 24, lightDist: 7, vmLight: 2.6, sparks: 0, smoke: 0.34, heat: 0.045 },
   rifle: { size: 0.13, jets: 1.7, jetN: 3, frames: [2, 3], col: [2.6, 1.9, 1.1], light: 38, lightDist: 12, vmLight: 3.5, sparks: 0, smoke: 0.5, heat: 0.06 },
-  rotary: { size: 0.12, jets: 1.5, jetN: 3, frames: [2, 2], col: [2.7, 1.9, 1.0], light: 30, lightDist: 12, vmLight: 3, sparks: 0, smoke: 0.3, heat: 0.035 },
+  rotary: { size: 0.2, jets: 1.9, jetN: 4, frames: [2, 2], col: [2.7, 1.9, 1.0], light: 30, lightDist: 12, vmLight: 3, sparks: 0, smoke: 0.3, heat: 0.035 },
   magnum: { size: 0.17, jets: 1.2, jetN: 2, gap: 0.09, frames: [3, 3], col: [2.8, 2.0, 1.1], light: 55, lightDist: 13, vmLight: 4.2, sparks: 3, smoke: 0.8, heat: 0.2 },
   shotgun: { size: 0.22, jets: 1.1, jetN: 4, frames: [3, 3], col: [2.9, 1.9, 0.9], light: 75, lightDist: 14, vmLight: 7, sparks: 6, smoke: 1, heat: 0.3 },
   sniper: { size: 0.12, jets: 0.6, jetN: 2, side: 0.34, frames: [3, 3], col: [2.8, 2.0, 1.1], light: 70, lightDist: 14, vmLight: 6, sparks: 2, smoke: 1, heat: 0.35 },
@@ -142,8 +142,9 @@ export const CASINGS = {
 // Muzzle smoke. wisp: thin smoke curling up from a hot barrel after a string of shots (rate per s at full
 // heat, life s); heat decays per s; breeze m/s used when the weather has no wind of its own.
 export const SMOKE = {
-  puffSize: [0.06, 0.42], puffLife: 0.7, puffAlpha: 0.32,
-  wispRate: 14, wispLife: [1.6, 2.6], wispSize: [0.045, 0.46], wispAlpha: 0.40, wispRise: 0.38,
+  puffSize: [0.07, 0.6], puffLife: 0.95, puffAlpha: 0.42,
+  wispRate: 18, wispLife: [1.8, 2.8], wispSize: [0.05, 0.62], wispAlpha: 0.62, wispRise: 0.38,
+  hazeMin: 0.35, hazeSize: [0.14, 1.0], hazeAlpha: 0.34,
   heatMax: 1, heatDecay: 0.12, wispMin: 0.1, breeze: [0.25, 0.08], shelterKeep: 0.25,
 };
 
@@ -163,6 +164,9 @@ export const PARTICLES = {
   ambientTint: 0.45, shelterAmb: 0.62, shelterSun: 0.45, openLift: 0.4,
   // puffs larger than minSize m fade out between `to` and `from` x their size from the camera (src/fx_particles.js)
   near: { minSize: 0.6, from: 0.16, to: 0.55 },
+  // shade: x the sky light a puff keeps where a shadow test finds no direct sun; cell / keep / cap / reach: the
+  // cache of those tests (m, s, entries, m of ray) in src/fx_sun.js
+  light: { shade: 0.55, tall: 1.2, rise: 3, cell: 1.5, keep: 3, cap: 600, reach: 70, lift: 0.35 },
   // Depth-softened billboards: fade where a puff meets scene geometry (sampling post.air.z on
   // tablet/medium/high or UX_UNIFORMS.uxSS on ultra; low has no resolved depth texture and keeps hard edges).
   soft: {

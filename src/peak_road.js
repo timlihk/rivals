@@ -2,7 +2,7 @@
 // Bus Terminus Bay (lofted double-deck bus + green-top HK minibus + 2 shelters),
 // Peak Garden Pavilion, parked cars, guardrails, convex mirror, street lamps & road signs.
 import * as THREE from 'three';
-import { boxGeo, cylGeo, place } from './geo.js';
+import { boxGeo, cylGeo, rodGeo, place } from './geo.js';
 import { slab } from './prefabs_large.js';
 import { streetLamp } from './hk_props.js';
 import { buildCar } from './props_vehicle.js';
@@ -18,17 +18,24 @@ import { settPaving, CHANNEL_WEAR } from './peak_setts.js';
 import { PEAK_LEVELS as L } from './peak_config.js';
 import { dividerIsland } from './peak_geo_road.js';
 
+// The roadside railing of Hong Kong roads: round green tubes, a top and a middle rail through sleeves on round
+// posts, each post capped and standing on a bolted base plate. Same collider as the flat-bar one it replaces.
 function greenGuardrail(b, P, axis, at, a0, a1, y) {
-  const len = a1 - a0, mid = (a0 + a1) / 2;
+  const len = a1 - a0;
   if (len < 0.4) return;
-  const rail = noCast(P.railGreen);
-  const put = (mat, a, yy, la, hh, th) => (axis === 'x'
-    ? b.box(mat, a, y + yy, at, la, hh, th, { collide: false })
-    : b.box(mat, at, y + yy, a, th, hh, la, { collide: false }));
-  put(rail, mid, 0.96, len, 0.06, 0.07);
-  put(rail, mid, 0.50, len, 0.05, 0.05);
-  const n = Math.max(1, Math.round(len / 2.4));
-  for (let i = 0; i <= n; i++) put(rail, a0 + (len * i) / n, 0.50, 0.07, 0.96, 0.07);
+  const rail = noCast(P.railGreen), X = axis === 'x';
+  const along = (a, yy, c, la, r, seg = 8) => b.add(rail, X ? rodGeo(a - la / 2, y + yy, at + c, a + la / 2, y + yy, at + c, r, seg) : rodGeo(at + c, y + yy, a - la / 2, at + c, y + yy, a + la / 2, r, seg));
+  const mid = (a0 + a1) / 2, n = Math.max(1, Math.round(len / 2.4));
+  along(mid, 0.96, 0, len, 0.03); along(mid, 0.5, 0, len, 0.024);
+  for (const e of [a0, a1]) for (const yy of [0.96, 0.5]) b.add(rail, place(cylGeo(yy > 0.6 ? 0.031 : 0.025, yy > 0.6 ? 0.031 : 0.025, 0.008, 8), X ? e : at, y + yy, X ? at : e, 0, X ? 0 : Math.PI / 2, X ? Math.PI / 2 : 0)); // end caps
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + (len * i) / n, px = X ? a : at, pz = X ? at : a;
+    b.add(rail, place(cylGeo(0.036, 0.036, 0.99, 10), px, y + 0.495, pz));                 // post, its cap and base plate
+    b.add(rail, place(cylGeo(0.02, 0.04, 0.025, 10), px, y + 1.0, pz));
+    b.add(rail, place(boxGeo(0.17, 0.014, 0.17, 0.003), px, y + 0.007, pz));
+    for (const [dx, dz] of [[0.06, 0.06], [-0.06, 0.06], [0.06, -0.06], [-0.06, -0.06]]) b.add(rail, place(cylGeo(0.011, 0.011, 0.012, 6), px + dx, y + 0.02, pz + dz));
+    for (const [yy, r] of [[0.96, 0.037], [0.5, 0.031]]) along(a, yy, 0, 0.11, r);       // sleeves the rails pass through
+  }
   if (axis === 'x') b.collider(a0, y, at - 0.10, a1, y + 1.05, at + 0.10, { bulletPass: true, surface: 'metal' });
   else b.collider(at - 0.10, y, a0, at + 0.10, y + 1.05, a1, { bulletPass: true, surface: 'metal' });
 }

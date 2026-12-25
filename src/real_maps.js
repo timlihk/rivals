@@ -28,6 +28,8 @@ import { PORT_REAL_GROUPS, PORT_SURFACES } from './port_real_config.js';
 import { PORT_REAL_META } from './port_real_meta.js';
 import { BRIDGE_REAL_GROUPS, BRIDGE_SURFACES } from './bridge_real_config.js';
 import { BRIDGE_REAL_META } from './bridge_real_meta.js';
+import { NW_REAL_GROUPS, NW_SURFACES } from './namwai_real_config.js';
+import { NAMWAI_REAL_META } from './namwai_real_meta.js';
 
 export const REAL_CODEC = 'real-codec';
 
@@ -48,7 +50,7 @@ export const REAL_MAPS = Object.freeze({
   bridge: Object.freeze({ dir: 'realbridge', prefix: 'real-bridge', groups: Object.freeze({ ...SKY_GROUP, ...BRIDGE_REAL_GROUPS }), surfaces: BRIDGE_SURFACES, leaves: [], meta: BRIDGE_REAL_META }),
   port: Object.freeze({ dir: 'realport', prefix: 'real-port', groups: Object.freeze({ ...SKY_GROUP, ...PORT_REAL_GROUPS }), surfaces: PORT_SURFACES, leaves: [], meta: PORT_REAL_META }),
   hkcentral: skyMap('hkcentral', Object.freeze({ ...SKY_GROUP, ...FLORA_GROUP }), CENTRAL_LEAVES),
-  namwai: skyMap('namwai', Object.freeze({ ...SKY_GROUP, ...FLORA_GROUP }), FLORA_KEYS),
+  namwai: Object.freeze({ dir: 'realnamwai', prefix: 'real-namwai', groups: Object.freeze({ ...SKY_GROUP, ...NW_REAL_GROUPS, ...FLORA_GROUP }), surfaces: NW_SURFACES, leaves: FLORA_KEYS, meta: NAMWAI_REAL_META }),
   oceanpark: Object.freeze({ dir: 'realoceanpark', prefix: 'real-oceanpark', groups: Object.freeze({ ...SKY_GROUP, ...OP_REAL_GROUPS }), surfaces: OP_SURFACES, leaves: [], meta: OCEANPARK_REAL_META }),
 });
 

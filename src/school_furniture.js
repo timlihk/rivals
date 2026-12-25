@@ -3,7 +3,9 @@
 // tables, art tables, a piano and a riser, gym mats, folded bleachers and wall hoops. Each placer is one
 // object for tools/prop-overlap-audit.mjs; its collider follows the drawn mass. Nothing carries a name.
 import { boxAt, flatRect, shadeCard, sidesBox } from './school_geo.js';
+import { boxGeo, place } from './geo.js';
 import { FIT, wallFit } from './school_fit.js';
+import { lockerRelief, pinSheets } from './school_doorfit.js';
 import { SC_Y } from './school_config.js';
 import { buildHallKit } from './school_hallkit.js';
 import { scDeskChair, scChairUp, scChairStack, scStoolUp } from './school_seats.js';
@@ -33,9 +35,25 @@ export const scDesk = lightProp('smallTable', function scDesk(b, P, x, y, z, k =
     boxAt(d, P.metalDark, x - 0.5, top - 0.16, z - 0.24, x + 0.5, top - 0.14, z + 0.2);   // book tray
     scDeskChair(d, P, x, y, z, top, k + Math.round(x * 3 + z * 7));
   }
+  deskThings(d, P, x, top, z, k);
   shade(b, P, x - 0.6, z - 0.3, x + 0.6, z + 0.62, y, 0.22, 0);
   b.collider(x - 0.6, y, z - 0.3, x + 0.6, top, z + 0.3, { surface: 'wood' });
 });
+
+// What was left on a desk top: on about one desk in three a closed exercise book, on some a second on it and a
+// pencil, each lying at its own angle. Part of the desk (they go with it when it is knocked over) and in one dark
+// material the desk group already uses: white paper would be a new batch, and the breakable props of a map have
+// an allowance of batches (test/breakprops.test.mjs).
+function deskThings(b, P, x, top, z, k) {
+  const lay = (cx, cz, w, h, d, ry, y = top + 0.012) => b.add(P.metalDark, place(boxGeo(w, h, d, 0.002), cx, y + h / 2, cz, ry));
+  for (const s of [-1, 1]) {
+    const h = deskHash(x * 3 + s, z + k), cx = x + s * 0.3 + (deskHash(k, x + s) - 0.5) * 0.14, cz = z + (deskHash(z, k + s) - 0.5) * 0.1, ry = (deskHash(k + s, z) - 0.5) * 0.9;
+    if (h < 0.6) continue;
+    lay(cx, cz, 0.15, 0.009, 0.21, ry);                                                        // exercise book
+    if (h > 0.85) lay(cx + 0.01, cz - 0.008, 0.148, 0.008, 0.208, ry + 0.25, top + 0.021);      // a second on it
+    if (h > 0.7) lay(cx + 0.13 * Math.cos(ry), cz - 0.13 * Math.sin(ry), 0.007, 0.007, 0.17, ry + 0.3); // pencil
+  }
+}
 
 // Lab bench along `axis`: cupboard base, dark top, a sink and two stools tucked under.
 export function scLabBench(b, P, x, y, z, len, axis = 'x') {
@@ -58,6 +76,7 @@ export function scLockers(b, P, x0, x1, y, z, face) {
   const d = 0.45, h = 1.9, zb = face > 0 ? z : z - d, zf = face > 0 ? z + d : z;
   boxAt(b, P.locker, x0, y, zb, x1, y + h, zf);
   wallFit(b, P.fit, FIT.locker, (x0 + x1) / 2, y, face > 0 ? zf : zb, x1 - x0, h, [0, face], Math.round(Math.abs(x0) * 2) % 16, 0.004);
+  lockerRelief(b, P.fit, (x0 + x1) / 2, y, face > 0 ? zf : zb, x1 - x0, h, [0, face]);
   shade(b, P, x0, Math.min(zb, zf), x1, Math.max(zb, zf), y, 0.5, 2);
   b.collider(x0, y, Math.min(zb, zf), x1, y + h, Math.max(zb, zf), { surface: 'metal' });
 }
@@ -113,6 +132,7 @@ function whiteboard(b, P, x, y, z, len, n, id = 0) {
 // Pin board (1.0 m high) with paper sheets.
 function pinboard(b, P, x, y, z, len, n, id = 0) {
   wallFit(b, P.fit, FIT.pin, x, y + 1.05, z, len, 1.0, n, id);
+  pinSheets(b, P.fit, x, y + 1.05, z, len, 1.0, n, id);
 }
 
 function classroom(b, P, x0, x1, z0, z1, board) {

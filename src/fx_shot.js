@@ -158,8 +158,8 @@ export class ShotFx {
     const p = this.fx.particles, n = frames(f), s = f.size * (0.75 + Math.random() * 0.5) * 1.6;
     // Seen from outside, in daylight, the flash has to beat a sunlit wall: brighter gas, and a small white-hot core
     // at the muzzle that never draws smaller than a few pixels, so a shooter across the square still shows.
-    const cam = this.fx.game?.camera?.position, dist = cam ? cam.distanceTo(m) : 0, col = _fc.copy(col0).multiplyScalar(FLASH_SEEN.gain);
-    if (!f.ring) {
+    const cam = this.fx.game?.camera?.position, dist = cam ? cam.distanceTo(m) : 0, near = cam && dist < FLASH_SEEN.near, col = _fc.copy(col0).multiplyScalar(near ? 1 : FLASH_SEEN.gain);
+    if (!f.ring && !near) {
       opts(); O.color = _core.copy(col0).multiplyScalar(FLASH_SEEN.core); O.additive = true; O.frames = n; O.life = 0.2; O.tile = TILE.glow;
       _p.copy(m).addScaledVector(d, s * 0.12); _v.set(0, 0, 0);
       O.size0 = O.size1 = Math.max(s * FLASH_SEEN.coreSize, Math.min(dist, FLASH_SEEN.farRange) * FLASH_SEEN.farSize);
@@ -322,6 +322,12 @@ export class ShotFx {
         O.rot = (Math.random()-.5)*.9; O.rotVel = (Math.random() - 0.5) * 1.2; O.wind = this.fx.sourceWind(_p); O.fadeIn = 0.15; O.drag = 0.4;
         O.open = this.fx.sourceOpen ? this.fx.sourceOpen(_p) : 1;
         p.spawn(O);
+        // a hot gun also gives off a soft grey haze that hangs about the muzzle: this is what shows in daylight
+        if (h.heat > SMOKE.hazeMin && (this._haze = !this._haze) && this.tokens >= 1) { // it spends from the same tier budget
+          this.tokens -= 1;
+          O.tile = TILE.vapour; O.size0 = SMOKE.hazeSize[0]; O.size1 = SMOKE.hazeSize[1] * (0.7 + Math.random() * 0.6); O.alpha = SMOKE.hazeAlpha * h.heat; O.fadeIn = 0.3;
+          p.spawn(O);
+        }
       }
     }
   }

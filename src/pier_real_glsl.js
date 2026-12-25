@@ -89,12 +89,14 @@ export const PR_PAINT = `
 #ifdef PK_REAL_prhull
   { float k=pkprhull_on*(1.-float(PIER_CORR)); if(k>0.){ float T=pkprhullT;
     pkRS r=pkprhullAt(m*T,mdx*T,mdy*T);
-    diffuseColor.rgb*=mix(vec3(1.),clamp(r.col,.4,1.7)*(.72+.28*r.ao),k*.8);
+    diffuseColor.rgb*=mix(vec3(1.),clamp(r.col,.4,1.22)*(.72+.28*r.ao),k*.8); // capped: the scan's bare chips sparkle on a far girder
     pierRough=mix(pierRough,clamp(pierRough+(r.rough-.6)*.7,.12,1.),k);
     pierSlope+=prSlope(r.nrm,mdx,mdy,k); } }
 #endif
 #ifdef PK_REAL_prrust
   if(PIER_CORR==0){ float T=pkprrustT, gather=clamp(1.2*rust+.6*max(run,weep)+.25*smoothstep(.7,.95,wash)+.8*hullTide*smoothstep(.3,.7,wash),0.,1.);
+    // past 50 m the scan's blooms are smaller than a pixel and only sparkle (the far shed's doors): the family's own rust carries on
+    gather*=1.-smoothstep(50.,95.,length(vViewPosition));
     prRust(m*T+floor(m.y*T*.5)*.43,mdx*T,mdy*T,gather,diffuseColor.rgb,pierRough,pierSlope,mdx,mdy); }
 #endif
 }

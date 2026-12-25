@@ -79,6 +79,8 @@ export const AIR_LOOKS = {
   oceanpark: { sigma: 0.0062, y0: 0, scaleH: 12, floor: 0.35, maxDist: 170, farHaze: 0.4, sun: 0.24, near: 1.0, far: 0.7,
     amb: 0.8, ambTint: [0.9, 1, 1.12], shade: 0.58, indoor: 3, indoorAmb: 0.3, horizon: 0.9 },
   // Victoria Peak ridge: crisp high-elevation air looking down across Central, Victoria Harbour & Kowloon
-  peak: { sigma: 0.0019, y0: 0, scaleH: 18, floor: 0.25, maxDist: 180, farHaze: 0.18, sun: 0.30, near: 1.0, far: 0.60,
+  // (round 7: march 180 -> 110 m and farHaze 0.18 -> 0.03: the veil over everything below the lookout lifted the
+  // city's blacks to mid grey; the backdrop's own haze, PEAK_HAZE in src/peak_hill_config.js, carries the distance)
+  peak: { sigma: 0.0019, y0: 0, scaleH: 18, floor: 0.25, maxDist: 110, farHaze: 0.03, sun: 0.30, near: 1.0, far: 0.60,
     amb: 0.76, ambTint: [0.9, 1, 1.14], shade: 0.56, indoor: 1.6, indoorAmb: 0.46, horizon: 0.88 },
 };

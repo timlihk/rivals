@@ -1,5 +1,6 @@
 // Procedural bilingual Hong Kong road, shopfront and landmark signs for The Peak (1024x1024 canvas atlas).
 // Real Hong Kong road/place names and generic labels only; zero corporate/shop brand names.
+import { signFittings } from './sign_fittings.js';
 import * as THREE from 'three';
 import { withAO } from './materials.js';
 import { boxGeo, cylGeo, place } from './geo.js';
@@ -69,5 +70,6 @@ export const streetSignPost = lightProp('sign', function streetSignPost(b, M, P,
   b.add(P.galv, place(cylGeo(0.045, 0.05, postH, 8), x, y + postH / 2, z));
   b.add(P.dark, place(boxGeo(w + 0.06, h + 0.06, 0.05), x, y + postH - h / 2 - 0.06, z, ry));
   signFace(b, M, key, x, y + postH - h / 2 - 0.06, z, w, h, ry);
+  signFittings(b, P.galv, x, y, z, y + postH, 0.05);
   b.collider(x - 0.12, y, z - 0.12, x + 0.12, y + postH, z + 0.12, { surface: 'metal' });
 });

@@ -9,8 +9,17 @@ export const PEAK_GEO = Object.freeze({
   courseOut: 0.045,     // string course under the parapet: projection from the face
   courseH: 0.16,        // string course height
   drainW: 0.34,         // width of the open drain along the foot of a wall
-  rootClusters: 9,      // clusters of fig roots hanging over the retaining walls (rich tiers)
-  rootClustersLite: 0,  // none on the tablet and low tiers (no added triangles there)
+  rootClusters: 20,      // clusters of fig roots hanging over the retaining walls (rich tiers)
+  rootClustersLite: 6,  // fewer on the tablet and low tiers
+  plateW: 0.46,         // slope registration plate: width (it is half as high)
+  plateMinRun: 12,      // only wall runs at least this long carry one
+  // Rockfall catch fence on the lower road's toe wall (src/peak_catch_fence.js)
+  catchH: 2.0,          // height above the cope
+  catchPost: 2.9,       // post spacing
+  catchCell: 0.075,     // mesh diamond, metres
+  // Scanned boulders in the woodland strip (src/peak_boulders.js)
+  boulderStep: 11,      // mean spacing along the edge
+  boulderSize: [0.7, 1.5], // height in metres: least, spread
   // Lower and upper road (src/peak_geo_road.js)
   postStep: 9.0,        // delineator posts along the outer verge of the lower road
   stepChannel: 15.0,    // spacing of the stepped drainage channels down a netted slope
