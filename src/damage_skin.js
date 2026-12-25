@@ -146,6 +146,23 @@ function narrowed(sk, f, u0, u1, v0, v1, w0, w1) {
   return { ...sk, grid, big };
 }
 
+// Corrugated sheet: the slanted sides of its ribs are not in the skin (it holds axis-aligned faces only), so a
+// mark on it would be cut into strips. A gap of up to `reach` cells between two covered cells of a row or of a
+// column is covered too (a real edge, with nothing beyond it, stays).
+export function bridged(mask, n, reach) {
+  const out = mask.slice();
+  const run = (at) => {
+    let last = -1;
+    for (let k = 0; k < n; k++) {
+      if (!mask[at(k)]) continue;
+      if (last >= 0 && k - last > 1 && k - last <= reach + 1) for (let q = last + 1; q < k; q++) out[at(q)] = 255;
+      last = k;
+    }
+  };
+  for (let j = 0; j < n; j++) { run((k) => j * n + k); run((k) => k * n + j); }
+  return out;
+}
+
 // coverage of a mark's area (DAMAGE.skin.mask square, row v, column u): 255 where its own surface is seen
 export function maskFor(sk, rec) {
   const n = S.mask, out = new Uint8Array(n * n);
@@ -159,5 +176,5 @@ export function maskFor(sk, rec) {
     const s = sampleAt(part, rec.f, u, v, w0, w1);
     out[j * n + i] = (s ? s.code !== GLASS && Math.abs(s.w - cw) < flat : rec.f === 2) ? 255 : 0;
   }
-  return out;
+  return rec.c === DAMAGE.classes.metal && rec.f !== 2 ? bridged(out, n, S.ribs) : out;
 }

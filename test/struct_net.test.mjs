@@ -94,7 +94,8 @@ test('a client burst goes through the host: two grenades open a small hole, two 
   assert.ok(P.A.game.physics.boxFree(0, 0.02, -6.1, 0.34, 1.15), 'a crouched body fits');
   assert.ok(!P.A.game.physics.boxFree(0, 0.02, -6.1, 0.34, 1.8), 'a standing one does not');
   for (const z of [-6, -6.1]) { fire(P.A, { x: 0.3, y: 0.3, z }, FRAG); deliver(bus, P); P.H.update(0.016); P.H.struct.flush(); deliver(bus, P); }
-  assert.equal(P.H.struct.walls[0].holes.length, 2);
+  assert.equal(P.H.struct.walls[0].holes.length, 1, 'the large hole took the small one in');
+  assert.equal(P.A.struct.walls[0].holes.length, 1);
   assert.ok(P.A.game.physics.boxFree(0, 0.02, -6.1, 0.34, 1.8), 'now walked through');
   assert.equal(boxes(P.A), boxes(P.H));
 });

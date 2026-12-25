@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { rankOf, hookAngle, thinkSpecials, shrinkHeld, watchDrone } from '../src/bot_specials.js';
+import { rankOf, hookAngle, hookLook, hookReady, thinkSpecials, shrinkHeld, watchDrone } from '../src/bot_specials.js';
 import { AI_SPECIALS as T, SHRINK } from '../src/config_specials.js';
 import { DIFFICULTY } from '../src/config.js';
 import { DRONEHUNT } from '../src/config_bot_dronehunt.js';
@@ -88,9 +88,24 @@ test('hookAngle finds an elevated hookable ledge along the route and aims toward
     hit.t = len * 0.95;
     return true;
   };
+  bot.yaw = 2; bot.pitch = 0; bot.game.time = 5;
   assert.equal(hookAngle(bot), true);
-  assert.ok(Math.abs(bot.yaw) < 1e-6, 'facing -Z gives yaw ~ 0');
-  assert.ok(bot.pitch > 0, 'aiming upward at ledge');
+  assert.equal(bot.yaw, 2, 'the view is not thrown round in one frame');
+  assert.ok(bot.hookAim && bot.hookAim.z === -dist && bot.hookAim.until > 5, 'the ledge is noted to be turned to');
+  // the view turns to it (bot_aim.js), and the hook is armed only once it is on the point
+  bot.current = 'grapple'; bot.senses.visible = false;
+  const eye = { x: 0, y: 1.6, z: 0 }, look = { y: 0, p: 0 };
+  assert.ok(hookLook(bot, 5.1, eye, look));
+  assert.ok(Math.abs(look.y) < 1e-6 && look.p > 0, 'facing -Z and up at the ledge');
+  assert.equal(hookReady(bot, look.y, look.p, 0.03), false, 'still 2 rad off: not fired');
+  assert.ok(!bot._hookArm);
+  bot.yaw = look.y + 0.02; bot.pitch = look.p - 0.01;
+  assert.equal(hookReady(bot, look.y, look.p, 0.03), true);
+  assert.ok(bot._hookArm && bot.hookAim === null && bot.yaw === look.y && bot.pitch === look.p);
+  // a hook point not reached in time, or with an enemy in sight, is dropped
+  bot.hookAim = { x: 0, y: 3, z: -10, until: 6 };
+  assert.equal(hookLook(bot, 6.5, eye, look), null);
+  assert.equal(bot.hookAim, null);
 });
 
 test('thinkSpecials arms shrink/grapple on eligible ticks, respects guards and returns to previous weapon', () => {
@@ -136,7 +151,8 @@ test('thinkSpecials arms shrink/grapple on eligible ticks, respects guards and r
     bot.game.physics.raycast = (_ox, _oy, _oz, _dx, _dy, _dz, len, hit) => { hit.t = len * 0.95; return true; };
     thinkSpecials(bot, 0.1);
     assert.equal(bot.current, 'grapple');
-    assert.equal(bot._hookArm, true);
+    assert.ok(bot.hookAim, 'the ledge to turn to; the hook fires when the view is on it');
+    assert.ok(!bot._hookArm);
     assert.equal(bot.specialUses.grapple, 1);
   } finally {
     Math.random = prevRand;

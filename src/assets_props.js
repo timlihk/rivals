@@ -47,6 +47,14 @@ const FILES = {
   sc_toolcart: ['props/sc_toolcart.glb'], sc_toolchest: ['props/sc_toolchest.glb'],
   sc_utilbox_a: ['props/sc_utilbox_a.glb'], sc_utilbox_b: ['props/sc_utilbox_b.glb'], sc_wateringcan: ['props/sc_wateringcan.glb'],
   sc_welder: ['props/sc_welder.glb'], sc_woodcrate: ['props/sc_woodcrate.glb'],
+  // Round 4 map pass (the pack-only 'f4trees' group): the scanned tree strip of src/tree_impostor.js
+  f4_canopy: ['props/f4_canopy.glb'], f4_canopy_lite: ['props/f4_canopy_lite.glb'],
+  // Round 4 props pass (pack-only groups 'f4peak', 'f4school'): vehicles of src/vehicle_models.js
+  f4_tree_a: ['props/f4_tree_a.glb'], f4_tree_b: ['props/f4_tree_b.glb'], f4_palm: ['props/f4_palm.glb'],
+  f4_chair: ['props/f4_chair.glb'],
+  f4_taxi: ['props/f4_taxi.glb'], f4_minibus: ['props/f4_minibus.glb'], f4_bus: ['props/f4_bus.glb'], f4_coach: ['props/f4_coach.glb'],
+  // Round 6 (pack-only group 'f4town'): Old Town's hatchback in three paints
+  f4_hatch: ['props/f4_hatch.glb'], f4_hatch_b: ['props/f4_hatch_b.glb'], f4_hatch_c: ['props/f4_hatch_c.glb'],
 };
 
 const PROPS = new Map(); // key -> { parts: [{ geo, mat }], box: THREE.Box3 }

@@ -8,6 +8,7 @@ import { paintMaterial, stain, tyreMarks, grate } from './props_decals.js';
 import { lampPost } from './props_industrial.js';
 import { tint } from './material_tint.js';
 import { withAO } from './materials.js';
+import { bankWoods } from './bridge_banks.js';
 
 export { tint };
 
@@ -218,6 +219,7 @@ export function riverBanks(b, M) {
     b.add(M.wall, place(boxGeo(5, 15, 30, 0.1), s * 38.5, -7.6, 0));
     for (const zz of [-1, 1]) b.add(M.wall, place(boxGeo(27.5, 1.14, 0.5, 0.05), s * 46.25, 0.5, zz * 13.2)); // parapets, from the guard rail to x = 60
   }
+  bankWoods(b, M, rock, bankHeight, (ax, z) => noise.fbm(ax / 90 + 7.3, z / 90 + 2.1, 32, 3) * 1.9); // woods on the far ground
 }
 
 // ------------------------------------------------------------------ office blocks with a procedural facade
@@ -234,6 +236,7 @@ export function riverBanks(b, M) {
 export const FACADE = Object.freeze({
   base: 4.4, floor: 3.4, seedSpan: 512, bays: Object.freeze([1.6, 2.0, 2.4, 3.0]),
   sill: 0.95, head: 2.6, mullion: 0.07, groundSill: 0.6, groundHead: 0.9, litAbove: 0.9, blindAbove: 0.52,
+  reveal: 0.3, revealDark: 0.7, soot: 0.38, paneTilt: 0.07, // window reveal shadow (m, strength), soot runs, pane tilt (rad)
 });
 const FACADE_VS = (vs) => vs
   .replace('#include <common>', '#include <common>\nvarying vec2 vFacUv;\nvarying vec3 vFacN;')
@@ -285,18 +288,29 @@ function facadeCompile(shader) {
       'vec3 fCol = mix(fShell, vec3(0.40, 0.41, 0.42), fMull);',
       'fCol = mix(fCol, vec3(0.09, 0.09, 0.09), fRoof);',
       'vec3 fGlassCol = mix(vec3(0.03, 0.04, 0.05), vec3(0.07, 0.085, 0.10), fH);',
+      // depth: every window sits back in its reveal, so the head and one jamb shade the glass (and nothing reflects there)
+      'float fRev = fPane * max(1.0 - smoothstep(0.0, ' + F.reveal.toFixed(2) + ', fHead - fFy), 1.0 - smoothstep(0.0, ' + (F.reveal * 0.7).toFixed(2) + ', fBu - fMx));',
+      // wear: soot under the parapet and each sill, washed pale where rain runs, darker toward the street
+      'float fRun = facStreak(fu.x * 0.9 + fSeed * 3.1) * facStreak(fu.x * 4.7 + fSeed);',
+      'float fSoot = (1.0 - fWy) * fWin * smoothstep(0.25, 0.8, fRun) * (0.35 + 0.65 * smoothstep(' + F.sill.toFixed(2) + ', 0.0, fFy));',
+      'fCol *= 1.0 - ' + F.soot.toFixed(2) + ' * fSoot;',
+      'fCol *= mix(0.8, 1.04, smoothstep(0.0, 14.0, fu.y)) * mix(0.93, 1.05, facStreak(fu.x * 0.13 + fu.y * 0.07 + fSeed * 5.0));',
       'diffuseColor.rgb = mix(fCol, fGlassCol, fGlass);',
+      'diffuseColor.rgb *= 1.0 - ' + F.revealDark.toFixed(2) + ' * fRev;',
       'diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.24, 0.23, 0.22), vec3(0.44, 0.42, 0.38), fH), fBlind);',
     ].join('\n'))
     .replace('#include <roughnessmap_fragment>', [
       '#include <roughnessmap_fragment>',
       'roughnessFactor = mix(mix(0.86, 0.45, fMull), 0.06, fGlass);',
       'roughnessFactor = mix(roughnessFactor, 0.75, fBlind);',
+      'roughnessFactor = mix(roughnessFactor, 0.9, fRev);',
     ].join('\n'))
     .replace('#include <metalnessmap_fragment>', [
       '#include <metalnessmap_fragment>',
-      'metalnessFactor = mix(mix(0.0, 0.55, fMull), 0.92, fGlass) * (1.0 - fBlind);',
+      'metalnessFactor = mix(mix(0.0, 0.55, fMull), 0.92, fGlass) * (1.0 - fBlind) * (1.0 - fRev);',
     ].join('\n'))
+    // no two panes of a real curtain wall lie in one plane: each tilts a little, so the sky breaks up across them
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + vec3(fH - 0.5, fH2 - 0.5, 0.0) * (' + F.paneTilt.toFixed(3) + ' * fGlass * (1.0 - fBlind)));')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.70, 0.40) * (fLit * 0.5);');
 }
 let facade = null;

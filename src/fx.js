@@ -13,6 +13,8 @@ import { FlightStreaks } from './fx_tracers.js';
 import { PARTICLES, SMOKE, RICOCHET, SHOT_PRESENT } from './config_gunfeel.js';
 import { particleAtlas, photoSmoke, sootTexture, TILE } from './fx_atlas.js';
 import { Fireballs } from './fx_fireball.js';
+import { FlameJets } from './fx_jet.js';
+import { BurnPatches } from './fx_burn.js';
 import { Particles } from './fx_particles.js';
 import { BulletHoles } from './fx_decals.js';
 import { Casings } from './fx_casings.js';
@@ -64,6 +66,10 @@ export class FX {
     for (const m of this.particles.meshes) this.group.add(m);
     this.fireballs = new Fireballs(this.particles, game);
     this.group.add(this.fireballs.mesh);
+    this.jets = new FlameJets(this);
+    this.group.add(this.jets.mesh);
+    this.burns = new BurnPatches(this);
+    this.jets.onLand = (p, n) => this.burns.feed(p, n);
     this.fireballs.load(this.quality === 'low' || this.quality === 'tablet', (sheet, flipY) => {
       photoSmoke(this.atlas, sheet, flipY);
       this.game?.renderer?.initTexture?.(this.atlas);
@@ -286,9 +292,11 @@ export class FX {
     q.pos = o.pos; q.vel = o.vel; q.color = o.color; q.life = o.life; q.size0 = o.size0; q.size1 = o.size1; q.alpha = o.alpha;
     q.additive = o.additive; q.gravity = o.gravity; q.drag = o.drag; q.rot = o.rot; q.rotVel = o.rotVel; q.fadeIn = o.fadeIn;
     q.floor = o.floor; q.stretch = o.stretch; q.frames = o.frames; q.wind = o.wind;
-    q.open = o.open; q.warm = o.warm; q.warmDur = o.warmDur;
+    q.open = o.open; q.warm = o.warm; q.warmDur = o.warmDur; q.hold = o.hold;
     q.tile = t === TILE.flash && Math.random() < 0.5 ? TILE.flash2 : (t === undefined ? TILE.puff : t);
-    return this.particles.spawn(q);
+    const made = this.particles.spawn(q);
+    q.hold = 0; // the scratch object is shared with the splash and spark recipes below
+    return made;
   }
 
   // ---------------------------------------------------------------- debris
@@ -398,7 +406,9 @@ export class FX {
     const prevOpen = this.particles.defaultOpen;
     this.particles.defaultOpen = this.sourceOpen(contactPoint);
     try {
-      impactEffect(this, pos, nx, ny, nz, mat, big, solid, fitted && decalAllowed(mat, solid), surface, flight, contactPoint, contactNormal);
+      // (no hole decal hangs in a hole knocked through a wall: src/struct.js)
+      const open = !!this.game?.destruct?.struct?.removedAt?.(pos.x, pos.y, pos.z);
+      impactEffect(this, pos, nx, ny, nz, mat, big, solid, fitted && !open && decalAllowed(mat, solid), surface, flight, contactPoint, contactNormal);
     } finally {
       this.particles.defaultOpen = prevOpen;
     }
@@ -625,6 +635,8 @@ export class FX {
     this._env(dt);
     this.game?.destruct?.update?.(dt); // building damage (src/damage.js) and wreck smoke (src/destruct_cars.js)
     this.shots.update(dt);
+    this.jets.update(dt, this.game?.camera);
+    this.burns.update(dt);
     this.particles.update(dt);
     this.fireballs.update(dt);
     this.casings.update(dt);
@@ -738,6 +750,8 @@ export class FX {
     this.contacts.invalidate();
     this.particles.clear();
     this.fireballs.clear();
+    this.jets.clear();
+    this.burns.clear();
     this.casings.clear();
     this.shots.clear();
     this.holes.clear();

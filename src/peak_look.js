@@ -44,6 +44,8 @@ export function peakMaterials(M) {
   }), 'pk-veh-glass');
   vehGlass.name = 'Peak Vehicle Glass';
   vehGlass.userData.noShadow = true;
+  // breakable again (round 6): the page without packs builds these vehicles for both players, and where the models
+  // are placed their glass is the embedded pane list of src/vehicle_model_panes.js, also the same for both
 
   const plazaMat = dryGranitePlaza(M), bandMat = dryGraniteBand(M);
   const P = {

@@ -5,20 +5,21 @@
 // then every finger closes joint by joint until its pad touches, and the thumb swings in and closes the same
 // way. So fingers neither float off nor pass through whatever shape the weapon has there.
 
-// Metric hand (m), right-hand-like with the thumb on +X. k: knuckle (MCP pivot); len: phalanx lengths;
+// Metric hand (m), right-hand-like with the thumb on +X: the joints of the glove mesh as tools/handsnew/prep.py found
+// them (ARM_MESH.rig.hand; test/hand_mesh.test.mjs holds the two together). k: knuckle (MCP pivot); len: phalanx lengths;
 // r / rt: radius at the knuckle / tip. thumb.p: base joint, dir: rest direction, toward: the way it flexes.
 // palm: half-width and half-thickness at the wrist and at the cuff end (fore), cuff length, half-widths on
 // the thumb (xr) and little-finger (xl) side at the knuckles, back / front thickness there, `past` = how far
-// the palm runs beyond the knuckle pivots, zPalm = palm surface used for seating.
+// the palm runs beyond the knuckle pivots, zPalm = palm surface of the mesh at rest; press: how far the padded palm gives against a grip (seating uses zPalm + press).
 export const HAND = {
   fingers: [
-    { k: [0.0325, 0.086, -0.002], len: [0.041, 0.024, 0.021], r: 0.0098, rt: 0.0079 },
-    { k: [0.011, 0.0895, -0.0005], len: [0.045, 0.0275, 0.022], r: 0.0101, rt: 0.0081 },
-    { k: [-0.0103, 0.086, -0.002], len: [0.0415, 0.026, 0.0215], r: 0.0096, rt: 0.0077 },
-    { k: [-0.03, 0.0775, -0.005], len: [0.0325, 0.019, 0.0188], r: 0.0086, rt: 0.0071 },
+    { k: [0.034, 0.0868, -0.0045], len: [0.0406, 0.0238, 0.0207], r: 0.0096, rt: 0.0078 },
+    { k: [0.0109, 0.0894, 0.002], len: [0.0448, 0.0273, 0.0218], r: 0.0104, rt: 0.0085 },
+    { k: [-0.0123, 0.0871, -0.0001], len: [0.0414, 0.0255, 0.0212], r: 0.0101, rt: 0.0082 },
+    { k: [-0.0305, 0.0811, -0.0075], len: [0.0323, 0.0188, 0.0186], r: 0.0089, rt: 0.0067 },
   ],
-  thumb: { p: [0.031, 0.021, -0.011], dir: [0.62, 0.72, -0.3], toward: [0, 0, -1], len: [0.044, 0.03, 0.0255], r: [0.0185, 0.0118, 0.0104, 0.0092] },
-  palm: { wrist: [0.029, 0.0185], fore: [0.0335, 0.0265], cuff: 0.062, xr: 0.0425, xl: 0.0395, back: 0.0125, front: 0.0155, past: 0.006, zPalm: -0.017 },
+  thumb: { p: [0.0329, 0.0198, -0.0078], dir: [0.62, 0.72, -0.3], toward: [0, 0, -1], len: [0.044, 0.0279, 0.0247], r: [0.0185, 0.0118, 0.0104, 0.0092] },
+  palm: { wrist: [0.029, 0.0185], fore: [0.0335, 0.0265], cuff: 0.062, xr: 0.0425, xl: 0.0395, back: 0.0125, front: 0.0205, past: 0.006, zPalm: -0.022, press: 0.005 },
   web: { c: [0.043, 0.05, -0.012], r: [0.019, 0.027, 0.0095] },
 };
 
@@ -190,7 +191,7 @@ export function closeThumb(t, ts, th, occ) {
 // from `far` until at least `need` palm sample points are inside it. back: wrist sits this far behind the
 // grip point along Y. Returns def when the palm never touches.
 export function seatPalm(hand, ts, occ, back, def, need = 3, far = 0.085, near = -0.012) {
-  const zp = hand.palm.zPalm;
+  const zp = hand.palm.zPalm + (hand.palm.press || 0);
   for (let s = far; s >= near; s -= 0.001) {
     let n = 0;
     for (let y = 0.03; y <= 0.082; y += 0.0104) for (let x = -0.03; x <= 0.031; x += 0.0122) if (occ(x * ts, y - back, zp + s)) n++;
@@ -215,7 +216,7 @@ export function farEdge(occ, x, zTop) {
 // trigger: [3] (index finger laid along the frame; used when trigger = true), thumb: {...} }.
 // Returns { back, seat, fingers: [[3] x 4], lean: [4], thumb: { dir, e, curls } }.
 export function fitGrip(hand, ts, style, occ, trigger) {
-  const lean = style.lean || [0.05, 0, -0.04, -0.1], zp = hand.palm.zPalm;
+  const lean = style.lean || [0.05, 0, -0.04, -0.1], zp = hand.palm.zPalm + (hand.palm.press || 0);
   let back = style.back ?? 0.08;
   let seat = style.fixedSeat ? style.seat : seatPalm(hand, ts, occ, back, style.seat ?? 0.03, style.need);
   if (style.autoBack) {

@@ -29,15 +29,18 @@ import { facade } from './town_shapes.js';
 import { townGeoFinish } from './town_geo.js';
 import { flushTownFlora } from './town_trees.js';
 import { townModels } from './town_models.js';
+import { paneShell } from './vehicle_models.js';
 
 // Cars that are driven: road dust and a little spray, sound glass, no plates to read.
 const DRIVEN = { story: 'dusty', age: 0.3, rust: 0, primer: null, flat: -1, blocks: -1, broken: [], crazed: [], dents: false, lit: 0 };
 // The collider is the shared prefab's own (taken through a builder that drops its drawing); the vehicle drawn in
 // it is Town's. o.truck: the three-wheel truck; o.turn: nose the other way.
-const colliderOnly = (b) => ({ collider: (...c) => b.collider(...c), add() {}, box() {}, proceduralProps: true });
+const colliderOnly = (b, got) => ({ collider: (...c) => (got.col = b.collider(...c)), add() {}, box() {}, proceduralProps: true });
 function car(b, M, x, z, ry, rgb, o = {}) {
-  parkedCar(colliderOnly(b), M, x, z, ry, rgb, { ...o, covered: false, noPlate: true, look: DRIVEN });
-  townCar(b, M, x, z, ry + (o.turn ? Math.PI : 0), rgb, o.truck ? 'truck' : 'hatch');
+  const got = {};
+  parkedCar(colliderOnly(b, got), M, x, z, ry, rgb, { ...o, covered: false, noPlate: true, look: DRIVEN });
+  // the modelled hatchback where the page has it: a shot that stops on the box goes on for its glass
+  paneShell(got.col, townCar(b, M, x, z, ry + (o.turn ? Math.PI : 0), rgb, o.truck ? 'truck' : 'hatch', true));
 }
 
 const GULLY = { w: 0.46, d: 0.3, bars: 6 };

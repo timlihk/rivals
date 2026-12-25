@@ -109,3 +109,26 @@ test('the campus has the enterable interiors the map promises', () => {
   const rooms = new Set(BLOCKS.flatMap((b) => b.voids.map((v) => v[6])));
   for (const r of ['corridor', 'class', 'lab', 'atrium', 'art', 'library', 'gym', 'pool']) assert.ok(rooms.has(r), `room kind ${r}`);
 });
+
+// round 5: the window bands are cut out of the room walls (the glazing stands back in them)
+import { wallPieces, schoolBlocks as blocksForWindows } from '../src/school_blocks.js';
+import { scWindows as windowsOf } from '../src/school_windows.js';
+import { shellOf as shellForWindows } from '../src/school_shell.js';
+test('room walls are cut at their window bands and nowhere else', () => {
+  const area = (rs) => rs.reduce((s, r) => s + (r[1] - r[0]) * (r[3] - r[2]), 0);
+  let cut = 0;
+  for (const blk of blocksForWindows()) {
+    const wins = windowsOf([blk]);
+    let holes = 0;
+    for (const f of shellForWindows(blk).rooms) {
+      const pieces = wallPieces(f, wins), lost = area([f.rect]) - area(pieces);
+      if (f.kind !== 'wall') assert.equal(lost, 0);
+      assert.ok(lost > -1e-6);
+      holes += lost;
+    }
+    const glazed = wins.reduce((s, w) => s + (w.q - w.p) * (w.y1 - w.y0), 0);
+    assert.ok(Math.abs(holes - glazed) < 1e-6, blk.key + ': cut ' + holes + ' m2, glazed ' + glazed + ' m2');
+    cut += holes;
+  }
+  assert.ok(cut > 100);
+});

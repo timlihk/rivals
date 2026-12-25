@@ -5,8 +5,9 @@
 //   board     a marker board 1.2 m high in an aluminium frame with a pen tray: what the cloth left of rows
 //             of writing, a pair of axes with a curve, a circle and a triangle (no words)
 //   pin       a felt pin board 1.0 m high with plain paper sheets (rules for text, a grey heading, a block)
-//   pane      a window seen from the room: sky, cloud, sun glare, sea or hill and far blocks by the view
-//             direction, dirt at the frame, mullions on the world grid of src/school_windows.js, the roller
+//   pane      a window seen from the room: sky, cloud, sun glare, sea or hill, tree crowns and far blocks by the
+//             view direction, dirt at the frame and dust on the glass (its frame, mullions and transom are
+//             built: src/school_winframe.js; the obscured glass and the rooflight still draw their own), the roller
 //             blinds the sunlight code also knows; variants: 1 hall clerestory, 2 obscured glass, 3 rooflight
 //   locker    a bank of lockers 1.9 m high: two tiers of doors 0.3 m wide with louvres, a hasp, a blank
 //             number plate, dents and scratches
@@ -16,8 +17,12 @@
 // The ceiling (kind 7, a material of its own) is a suspended grid of 0.64 m tiles laid out so that every
 // light fitting takes the place of two tiles.
 import * as THREE from 'three';
+import { SC_CEIL_GLSL, SC_TROFFER_GLSL } from './school_ceiling.js';
 
-export const FIT = { board: 4, pin: 5, pane: 6, ceil: 7, locker: 8, books: 9, door: 10, lamp: 11, vend: 12 };
+export const FIT = { board: 4, pin: 5, pane: 6, ceil: 7, locker: 8, books: 9, door: 10, lamp: 11, vend: 12, alu: 13 };
+// The built frame of a marker board or a pin board: bars SC_FRAME.w wide standing SC_FRAME.d off the wall round
+// the panel (which draws its own face inside them), and under a marker board a pen tray SC_FRAME.tray deep.
+export const SC_FRAME = { w: 0.03, d: 0.032, tray: 0.075 };
 const PACK = 16;
 
 // A panel facing n ([nx, ny, nz], axis-aligned) with its lower-left corner (seen from the front) at p0,
@@ -36,6 +41,24 @@ export function fitPanel(kind, p0, right, up, w, h, id = 0) {
 export function wallFit(b, mat, kind, x, y0, z, w, h, n, id = 0, off = 0.012) {
   const right = [-n[1], 0, n[0]].map((v) => -v), px = x + n[0] * off - right[0] * w / 2, pz = z + n[1] * off - right[2] * w / 2;
   b.add(mat, fitPanel(kind, [px, y0, pz], right, [0, 1, 0], w, h, id));
+  if (kind === FIT.board || kind === FIT.pin) fitFrame(b, mat, [px - n[0] * off, y0, pz - n[1] * off], right, [n[0], 0, n[1]], w, h, kind === FIT.board);
+}
+
+// A box on a wall in the fittings' aluminium, without its back: o the wall point at its lower left, R along the
+// wall, N out of it; u0..u1 along, v0..v1 up, 0..d out.
+function aluBox(b, mat, o, R, N, u0, u1, v0, v1, d) {
+  const at = (u, v, e) => [o[0] + R[0] * u + N[0] * e, o[1] + v, o[2] + R[2] * u + N[2] * e], Y = [0, 1, 0], nN = [-N[0], 0, -N[2]];
+  b.add(mat, fitPanel(FIT.alu, at(u0, v0, d), R, Y, u1 - u0, v1 - v0));        // front
+  b.add(mat, fitPanel(FIT.alu, at(u0, v0, 0), R, N, u1 - u0, d));              // underside
+  b.add(mat, fitPanel(FIT.alu, at(u0, v1, 0), N, R, d, u1 - u0));              // top
+  b.add(mat, fitPanel(FIT.alu, at(u0, v0, 0), N, Y, d, v1 - v0));              // left
+  b.add(mat, fitPanel(FIT.alu, at(u1, v0, d), nN, Y, d, v1 - v0));             // right
+}
+export function fitFrame(b, mat, o, R, N, w, h, tray) {
+  const F = SC_FRAME;
+  aluBox(b, mat, o, R, N, 0, w, 0, F.w, F.d); aluBox(b, mat, o, R, N, 0, w, h - F.w, h, F.d);
+  aluBox(b, mat, o, R, N, 0, F.w, F.w, h - F.w, F.d); aluBox(b, mat, o, R, N, w - F.w, w, F.w, h - F.w, F.d);
+  if (tray) aluBox(b, mat, o, R, N, 0.2, w - 0.2, -0.012, 0.012, F.tray);
 }
 
 // Unpacks a panel (nwP.x < 0) into pt (kind), sd (its number, 0..1), L (metres on the panel) and Lw (width).
@@ -77,6 +100,15 @@ vec3 land=mix(vec3(.18,.28,.15)*(.65+.7*pf(vec2(az*9.,d.y*28.))),sea,south);
 vec3 view=mix(mix(land,vec3(.82,.86,.90),.36),sky,smoothstep(rdg-.006,rdg+.006,d.y));
 float tc=floor(az*8.),tw=step(.72,ph(vec2(tc,3.)))*step(rdg-.02,d.y)*step(d.y,.025+.20*ph(vec2(tc,8.)))*step(abs(fract(az*8.)-.5),.22+.12*ph(vec2(tc,5.)));
 view=mix(view,vec3(.68,.72,.76)*(.90+.10*step(.45,fract(d.y*80.)))*(.8+.25*sg),tw*(1.-south*.65)*.55);
+{float aw=fwidth(d.y)+.0008;
+for(int i=0;i<2;i++){float fi=float(i),zs=mix(1.,.6,fi);
+float hN=pn(vec2(az*13.*zs+fi*9.,2.))*.58+pn(vec2(az*39.*zs,5.+fi))*.30+pn(vec2(az*120.*zs,7.))*.12;
+vec4 cc=scCell(vec2(az,d.y*1.2)*mix(120.,62.,fi)+fi*13.);
+float top=mix(-.032,.030,hN)*(1.-.5*south)-.014-fi*(.056-.022*south)+.006*(cc.w-.5)-.010*smoothstep(.1,.45,cc.z);
+float tm=smoothstep(top+aw,top-aw,d.y),lt=clamp(.5-cc.y*1.3-cc.x*.5*sign(nwSun.x*d.z-nwSun.z*d.x),0.,1.),dn=clamp((top-d.y)/.07,0.,1.);
+vec3 crown=mix(vec3(.022,.042,.022),vec3(.125,.175,.07),lt*(1.-.6*smoothstep(.12,.5,cc.z)))*(.72+.5*cc.w)*(.7+.55*sg)*(1.-.4*dn);
+crown=mix(crown,crown*vec3(1.3,1.18,.7),step(.86,cc.w));
+view=mix(view,mix(crown,vec3(.52,.58,.62),mix(.40,.13,fi)),tm);}}
 float pc=abs(fract(u/1.35+.5)-.5)*1.35,mull=1.-smoothstep(.022,.026+nwPix,pc),bar=0.,edge=min(pc-.025,min(L.y,H-L.y));
 if(vk>2.5){vec2 g=abs(fract(nwPos.xz/1.2+.5)-.5)*1.2;view=sky*.92;mull=1.-smoothstep(.022,.026+nwPix,min(g.x,g.y));edge=min(g.x,g.y)-.025;}
 else if(vk>1.5){view=vec3(.95,1.02,1.08)*(.75+.25*pf(L*2.))*(1.-.22*step(abs(fract(L.x/.025)-.5),.06)-.22*step(abs(fract(L.y/.025)-.5),.06));H=99.;edge=.2;mull=1.-smoothstep(.016,.02+nwPix,abs(fract(L.x/.9)-.5)*.9);}
@@ -85,18 +117,9 @@ float drop=scBlind(floor(u/1.35))*H,bl=step(H-drop,L.y);
 view=mix(view,vec3(1.02,.94,.76)*(.72+.12*pn(vec2(u*380.,L.y*90.)))*(1.-.5*step(L.y,H-drop+.035)),bl);}
 view*=1.-.42*smoothstep(.018,.0,edge)-.05*pf(vec2(u*2.5,nwPos.y*.6));
 view=mix(view,vec3(.62,.66,.72)*(.88+.16*pf(vec2(u*22.,L.y*1.2))),scWx.y*.80);
-float fm=max(mull,bar);base=vec3(.30,.32,.34)*fm;totalEmissiveRadiance+=view*view*(1.-fm)*.95*mix(1.,.80,scWx.y);nwRough=.20;nwHt=0.;}
-else if(pt<7.5){vec2 tq=(nwPos.xz+vec2(.32,0.))/.64,ti=floor(tq),tf=abs(fract(tq)-.5)*.64;float h1=ph(ti+nwP.w*17.),h2=ph(ti*1.3+41.);
-float tb=1.-smoothstep(.306,.312+nwPix,max(tf.x,tf.y)),far=1.-smoothstep(.02,.12,nwPix);
-float fis=smoothstep(.62,.8,pn(nwPos.xz*vec2(160.,55.)+ti*9.))*nwNear;
-base=diffuseColor.rgb*(.93+.08*h1)*(1.-.16*fis)*(1.-.10*smoothstep(.2,.32,max(tf.x,tf.y))*far);
-float st=step(.975,h1)*smoothstep(.5,.2,abs(length(tf-.1)-.16*h2-.05)*8.+.6*pf(nwPos.xz*9.));base=mix(base,vec3(.55,.44,.28),st*.45);
-if(h2>.975){float lv=max(tf.x,tf.y);base=mix(vec3(.82,.83,.82)*(.55+.45*step(.5,fract(lv/.045))),base,step(.26,lv));}
-if(h2<.07){float r=length(tf);base=mix(base,vec3(.75,.55,.3),step(r,.035));base*=1.-.6*step(r,.014);}
-base=mix(vec3(.90,.90,.89)*(1.-.5*step(.975,h2)*step(tf.x,tf.y)),base,tb*far+1.-far);
-if(nwPos.y>18.||nwPos.z>20.){float rb=abs(fract(nwPos.x/.2)-.5);base=diffuseColor.rgb*(.72+.3*smoothstep(.1,.3,rb))*(.92+.1*ph(vec2(floor(nwPos.x/.2),3.)));}
-nwRough=.9;nwHt=0.;}
-else if(pt<8.5){vec2 g=vec2(L.x/.3,L.y/.95),ci=floor(g),f=fract(g)*vec2(.3,.95);float h1=ph(ci+sd*71.),h2=ph(ci*2.3+sd*13.+9.);
+view=mix(view,vec3(.74,.73,.69),.11*pf(vec2(u*44.,L.y*2.2))*smoothstep(.3,.8,pf(vec2(u*1.3,L.y*.7)+sd*9.))+.14*smoothstep(.28,.0,L.y)*pf(vec2(u*9.,L.y*6.)));
+float fm=vk>1.5?max(mull,bar):0.;base=vec3(.30,.32,.34)*fm;totalEmissiveRadiance+=view*view*(1.-fm)*.95*mix(1.,.80,scWx.y);nwRough=.20;nwHt=0.;}
+` + SC_CEIL_GLSL + `else if(pt<8.5){vec2 g=vec2(L.x/.3,L.y/.95),ci=floor(g),f=fract(g)*vec2(.3,.95);float h1=ph(ci+sd*71.),h2=ph(ci*2.3+sd*13.+9.);
 float gap=max(step(min(f.x,.3-f.x),.003),step(min(f.y,.95-f.y),.004));
 float lou=step(.72,f.y)*step(f.y,.86)*step(.05,f.x)*step(f.x,.25)*step(.5,fract(f.y/.028)),pl=step(abs(f.x-.15),.035)*step(abs(f.y-.64),.016);
 float hasp=step(abs(f.x-.262),.012)*step(abs(f.y-.47),.04),lock=step(length(f-vec2(.262,.47)),.007);
@@ -124,8 +147,7 @@ vec2 hq=L-vec2(Lw-fw-.1,1.04);base=mix(base,vec3(.66,.67,.68),step(abs(hq.x+.05)
 base=mix(base,vec3(.80,.80,.76),step(abs(L.x-Lw*.5),.07)*step(abs(L.y-1.72),.035));
 base=mix(base,vec3(.36,.44,.48)*(.9+.2*pf(L*3.)),fr);base*=1.-.8*gp*(1.-fr);
 nwRough=mix(.42,.5,fr)-.2*vis;nwHt=0.;}
-else if(pt<11.5){base=vec3(.12)*(.9+.1*step(.5,fract(L.x/.3)));totalEmissiveRadiance+=vec3(.98,.97,.92)*(1.5*scLampK(floor(nwPos.xz/3.2)*3.2+1.6)*mix(1.,scWx.w*1.12,scWx.y))*(.9+.1*step(.5,fract(L.x/.3)));nwRough=.4;nwHt=0.;}
-else if(pt<12.5){vec2 e=min(L,vec2(Lw,1.72)-L);float fr=step(min(e.x,e.y),.032);
+` + SC_TROFFER_GLSL + `else if(pt<12.5){vec2 e=min(L,vec2(Lw,1.72)-L);float fr=step(min(e.x,e.y),.032);
 float win=step(.06,L.x)*step(L.x,.58)*step(.66,L.y)*step(L.y,1.58);
 float sl=clamp(floor((L.y-.66)/.23),0.,3.),fy=fract((L.y-.66)/.23),bx=floor((L.x-.06)/.086),fx=fract((L.x-.06)/.086);
 float h1=ph(vec2(bx+sl*7.,sd*43.+3.)),can=win*step(.20,fx)*step(fx,.80)*step(.16,fy)*step(fy,.72);
@@ -139,4 +161,5 @@ base=mix(base,disp,win);base=mix(base,vec3(.24,.26,.28),fr);
 base=mix(base,vec3(.55,.57,.60),key);base=mix(base,vec3(.06,.16,.20),lcd);
 base=mix(base,vec3(.03,.033,.036)*(1.+.45*step(.39,L.y)),chute);
 totalEmissiveRadiance+=(disp*.28+vec3(.16,.22,.26)*gl)*win*mix(1.,scWx.w*.70,scWx.y)+vec3(.10,.32,.38)*lcd*.28;
-nwRough=mix(.38,.10,win);nwRough=mix(nwRough,.75,chute);nwHt=-.003*chute*nwNear;}`;
+nwRough=mix(.38,.10,win);nwRough=mix(nwRough,.75,chute);nwHt=-.003*chute*nwNear;}
+else if(pt<13.5){float br=pn(vec2(nwSt.x*5.,nwPos.y*420.)+nwPos.zx*3.);base=vec3(.60,.61,.62)*(.84+.22*br)*(.9+.14*pf(nwSt*2.1));nwRough=.30+.12*br;nwHt=0.;}`;

@@ -27,7 +27,7 @@ const LOADERS = {
   '.glb': 'binary', '.hdr': 'binary', '.bin': 'binary',
 };
 const VEHICLE_IDS = Object.freeze(['boxtruck', 'estate', 'hatch', 'pickup', 'sedan', 'van']);
-const WEAPON_IDS = Object.freeze(['ak12', 'benelli', 'm4a1', 'm82', 'mp7', 'qbu203', 'qbz191']);
+const WEAPON_IDS = Object.freeze(['ak12', 'benelli', 'm4a1', 'm82', 'mp7', 'python', 'qbu203', 'qbz191', 'r700', 'scarl', 'w1300']);
 
 export function minuteStamp(date = new Date()) {
   return date.toISOString().slice(5, 16).replace(/[-:]/g, '').replace('T', '-');

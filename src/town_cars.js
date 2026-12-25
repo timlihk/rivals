@@ -12,6 +12,7 @@ import { TOWN_SKY_GLSL } from './town_glass.js';
 import { townU } from './town_history.js';
 import { sunGlint } from './town_wet.js';
 import { townCarTemplate, townCarLines } from './town_car_shapes.js';
+import { vehicleModel } from './vehicle_models.js';
 
 const DECL = `
 varying vec2 vCar; varying vec4 vCarA; varying vec4 vCarB; varying float vCarC;
@@ -113,8 +114,19 @@ function stand(t, x, z, ry, rgb, lines) {
 }
 
 // One vehicle at (x, z) heading ry (its nose along +x when ry = 0). kind: 'hatch' | 'truck'; rgb: its paint (sRGB).
-export function townCar(b, M, x, z, ry, rgb, kind = 'hatch') {
+// The modelled hatchback (src/vehicle_models.js, three paints) nearest to a colour: red, blue, or the pale one.
+const hatchOf = ([r, g, bl]) => (r > g * 1.6 && r > bl * 1.6 ? 'f4_hatch' : bl > r * 1.25 ? 'f4_hatch_c' : 'f4_hatch_b');
+const HATCH_LEN = 3.7; // of 3.49: with the model's own stretch it nearly fills the 4.4 m box the map collides with
+
+// model: true where a player can walk up to it: the modelled hatchback with its breakable glass when the page has
+// it (packs). Returns the model's key then, so the caller can mark its collider (paneShell).
+export function townCar(b, M, x, z, ry, rgb, kind = 'hatch', model = false) {
+  if (model && kind === 'hatch') {
+    const key = hatchOf(rgb);
+    if (vehicleModel(b, key, x, 0, z, ry, HATCH_LEN, true)) return key;
+  }
   const A = finishes(M);
   const lines = townCarLines(kind);
   townCarTemplate(kind).forEach((m, i) => { if (m.i.length) b.add(i ? A.pane : A.coat, stand(m, x, z, ry, rgb, lines)); });
+  return null;
 }

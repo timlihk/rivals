@@ -2,6 +2,7 @@
 // entrance pavilion on the west promenade, mapped trees + subtropical hillside woodland (instanced via
 // src/oceanpark_foliage.js), and the notice board at the mapped information point.
 // Map data (c) OpenStreetMap contributors (ODbL).
+import { pavilionFloor } from './oceanpark_edging.js';
 import * as THREE from 'three';
 import { cylGeo, planeGeo, place } from './geo.js';
 import { oceanparkGround, pairs } from './oceanpark_ground.js';
@@ -104,6 +105,7 @@ export function buildPavilion(b, M, P) {
   const y = g.yAt((A.x0 + A.x1) / 2, (A.z0 + A.z1) / 2), h = OP_SPAWN.wallH, t = OP_SPAWN.wallT, post = OP_SPAWN.post;
   const cx = (A.x0 + A.x1) / 2, cz = (A.z0 + A.z1) / 2, W = A.x1 - A.x0, D = A.z1 - A.z0;
   const wall = (x0, z0, x1, z1) => b.box(P.hall, (x0 + x1) / 2, y + h / 2 - 0.3, (z0 + z1) / 2, x1 - x0, h + 0.6, z1 - z0, { surface: 'concrete' });
+  pavilionFloor(b, P, A, y);
   // Solid rear (west) wall + south flank wall; north and east sides are an open colonnade looking into the park!
   wall(A.x0, A.z0, A.x0 + t, A.z1);
   wall(A.x0, A.z1 - t, A.x1, A.z1);

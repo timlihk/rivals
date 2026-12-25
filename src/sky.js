@@ -8,6 +8,7 @@ import { CENTRAL_SKY } from './hk_sky.js';
 import { PARK_SKY } from './oceanpark_sky.js';
 import { NW_SUN, NW_LOOK } from './namwai_sky.js';
 import { createEnvBaker } from './render_env.js';
+import { photoTrim, trimLook, photoShadow } from './config_photo.js';
 
 // sun: direct irradiance in scene units (the sky's brightness follows from the photo's measured
 // sun/sky ratio). exposure: tone-mapping exposure. fogD: FogExp2 density. ground: albedo of what lies
@@ -27,9 +28,10 @@ const PROC_SKY = { hkcentral: CENTRAL_SKY, oceanpark: PARK_SKY };
 // Maps lit by the shared cloud plate under their own sun and look: [towards the sun, look] (a map registers its own).
 export const PLATE_LOOKS = { namwai: [NW_SUN, NW_LOOK] };
 // Shadow frustum: the default box covers the 64 x 44 m duel maps; `fitShadow` grows it to a map's bounds.
-const SHADOW = { half: [46, 40], near: 20, far: 190, dist: 95, normalBias: 0.03, casterTop: 30, margin: 4 };
+const SHADOW_TRIM = photoShadow(); // gains on the two biases (src/config_photo.js)
+const SHADOW = { half: [46, 40], near: 20, far: 190, dist: 95, normalBias: 0.03 * SHADOW_TRIM.normalBias, casterTop: 30, margin: 4 };
 // (large maps: the box follows the camera, RENDER.shadow in config_render.js)
-const SHADOW_BIAS = -0.00025, SHADOW_BIAS_SPAN = 230;
+const SHADOW_BIAS = -0.00025 * SHADOW_TRIM.bias, SHADOW_BIAS_SPAN = 230;
 const SKY_RADIUS = 4000;
 const SKY_MAX_E = 0.996; // encoded values are x / (1 + x): 0.996 -> x = 249 (keeps the decode finite)
 const ENV_MAX_E = 0.95; // caps the clipped sun disc in the IBL (the sun is the directional light)
@@ -241,7 +243,7 @@ export function setupLighting(scene, renderer, skies, compactSky = false) {
     linkViewmodel(vmSun, vmHemi) { vm.sun = vmSun; vm.hemi = vmHemi; },
     // Switch sun, sky, fog, exposure and image-based lighting to a map's photographed sky.
     // bounds (optional): fit the shadow frustum to the map's play area.
-    apply(name, bounds, mapId) {
+    applyLook(name, bounds, mapId) {
       // The daylight preset follows the playable map, independently of its environment key.
       const light = DAYLIGHT[mapId];
       if (api.daylight || light) sun.shadow.intensity = 1;
@@ -364,6 +366,12 @@ export function setupLighting(scene, renderer, skies, compactSky = false) {
       }
       rebuildEnvironment();
       scene.environment = environmentTarget.texture;
+    },
+    // A map's look, then the photograph pass's trim of it (src/config_photo.js): the same four values on every map.
+    apply(name, bounds, mapId) {
+      api.applyLook(name, bounds, mapId);
+      const t = trimLook({ sun: sun.intensity, sky: scene.environmentIntensity, exposure: renderer.toneMappingExposure, sat: grade.w }, photoTrim(mapId));
+      sun.intensity = t.sun; scene.environmentIntensity = t.sky; renderer.toneMappingExposure = t.exposure; grade.w = t.sat;
     },
     setShadowSize(n, h = n) {
       if (sun.shadow.mapSize.x === n && sun.shadow.mapSize.y === h) return;

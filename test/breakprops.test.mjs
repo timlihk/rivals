@@ -54,7 +54,8 @@ const EXACT = {
 // peak: 86 + 1 for the boarded kiosk walls of the photo pass of 2026-12-23 (kioskBoarding in src/peak_materials.js).
 const BASELINE_VIS = {
   // hkcentral 171 (was 170): the standing queue beyond the railings (HK_FURNITURE.queue) is one body and one glazing batch, one cell batch went
-  pier: 35, bridge: 33, port: 30, town: 63, hkcentral: 171, namwai: 80, oceanpark: 45, school: 78, peak: 87,
+  // bridge 34 (was 33): the woods on the far banks (src/bridge_banks.js) are one batch
+  pier: 35, bridge: 34, port: 30, town: 63, hkcentral: 171, namwai: 80, oceanpark: 45, school: 78, peak: 87,
 };
 
 function makeRealMaterials() {

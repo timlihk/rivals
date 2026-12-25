@@ -12,12 +12,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test("Old Town's scanned models ship as a pack and never inside the single-file page", () => {
-  assert.deepEqual([...PACK_ONLY_PROPS], ['town', 'scenekit', 'scenestreet', 'sceneworks']);
-  assert.equal(MAP_PROPS.town, 'town');
+  assert.deepEqual([...PACK_ONLY_PROPS], ['town', 'scenekit', 'scenestreet', 'sceneworks', 'f4trees', 'f4near', 'f4peak', 'f4bus', 'f4school', 'f4town', 'f4park']);
+  assert.equal(MAP_PROPS.town, 'town f4town');
   const files = PROP_GROUPS.town.map((k) => `props/${k}.glb`);
   assert.equal(files.length, 15);
   for (const rel of files) assert.ok(fs.existsSync(path.join(root, 'assets', rel)), 'on disk: ' + rel);
-  assert.deepEqual(propGroups('town'), [{ name: 'props-town', paths: files }]);
+  assert.deepEqual(propGroups('town')[0], { name: 'props-town', paths: files });
+  assert.deepEqual(propGroups('town').map((g) => g.name), ['props-town', 'props-f4town']); // and the modelled hatchback (round 6)
   assert.deepEqual(propGroups('town', false), [], 'a page without packs asks for nothing');
   const single = new Set(embeddedAssetFiles(true)), active = new Set(activePropFiles());
   for (const rel of files) {
@@ -30,7 +31,8 @@ test("Old Town's scanned models ship as a pack and never inside the single-file 
 });
 
 test('the other maps keep their prop groups whether or not packs are in use', () => {
-  assert.deepEqual(propGroups('school', false), propGroups('school'));
+  // the School's classroom models are embedded; its modelled coach (round 4) is a pack only
+  assert.deepEqual(propGroups('school', false), propGroups('school').filter((g) => g.name === 'props-school'));
   // the Bridge and the Port add the scene pass's pack-only groups; the single-file page asks for the others only
   for (const map of ['bridge', 'port']) {
     const kept = propGroups(map).filter((g) => !PACK_ONLY_PROPS.includes(g.name.slice('props-'.length)));

@@ -1,11 +1,12 @@
 // Duel mode: rounds (spawns, mirrored for the guest online), round end, match end and the round timer.
 // Mixed into Game (main.js), so game.nextRound() / endRound() / matchEnd() keep working.
 import { roundHold } from './round_hold.js';
-import { DIFFICULTY, RULES, WEAPONS, randInt } from './config.js';
+import { DIFFICULTY, RULES, WEAPONS } from './config.js';
 import { spawnCentre, spawnYaw } from './spawn_facing.js';
 import { t, hasText } from './menu_text.js';
 import { underdogOf, underdogLine } from './duel_underdog.js';
 import { duelPickShow, duelPickEnd } from './duel_pick.js';
+import { pickDuelSpawns, duelSpawnLists } from './duel_spawn_pick.js';
 
 // a weapon's name in the page's language (src/text_data.js keys; that module is not imported here, since it
 // reads the map data, whose spawn modules import this one)
@@ -23,8 +24,8 @@ export class DuelPart {
       if (this.mp.role === 'host') {
         this.round++;
         const flip = this.round % 2 === 0;
-        const ia = randInt(0, (flip ? m.spawnsB : m.spawnsA).length - 1);
-        const ib = randInt(0, (flip ? m.spawnsA : m.spawnsB).length - 1);
+        const [LA, LB] = duelSpawnLists(m);
+        const [ia, ib] = pickDuelSpawns(this.physics, flip ? LB : LA, flip ? LA : LB); // out of each other's sight
         this.net.send({ t: 'round', n: this.round, flip, ia, ib });
         this._beginRound(flip, ia, ib);
       } else if (forced) {
@@ -45,7 +46,10 @@ export class DuelPart {
     }
     this.round++;
     this._waitRound = false;
-    this._beginRound(this.round % 2 === 0, randInt(0, m.spawnsA.length - 1), randInt(0, m.spawnsB.length - 1));
+    const flip = this.round % 2 === 0;
+    const [LA, LB] = duelSpawnLists(m);
+    const [ia, ib] = pickDuelSpawns(this.physics, flip ? LB : LA, flip ? LA : LB);
+    this._beginRound(flip, ia, ib);
   }
 
   _beginRound(flip, ia, ib) {

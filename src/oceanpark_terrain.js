@@ -4,6 +4,7 @@
 // risers, < 30 deg slope) with side handrails, closed yards, smooth headland terrain with grass/rock/soil
 // blending, coastal granite cliff outcrops, animated sea water, and distant Hong Kong islands.
 // Elevation: NASA / USGS SRTM 1 arc-second. Map data (c) OpenStreetMap contributors (ODbL).
+import { stairLandings, wallFootStrip } from './oceanpark_edging.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { planeGeo, boxGeo, rodGeo, place } from './geo.js';
@@ -176,6 +177,11 @@ export function buildTerrain(b, M, P) {
         }
         // Storm drain grate recessed along the foot of the retaining wall on the lower paved terrace
         const nq = jj * g.nx + ii;
+        if (kinds[nq] === 1 && !g.closed[nq]) {
+          // a lawn below: a mowing strip along the wall's foot (src/oceanpark_edging.js)
+          const foot = di === 1 ? x1 : di === -1 ? x0 : dj === 1 ? z1 : z0;
+          for (const [s0, s1] of subtractGaps(a0, a1, cuts)) wallFootStrip(b, P, isX ? 'x' : 'z', foot, di || dj, s0, s1, yl);
+        }
         if (kinds[nq] !== 1 && kinds[nq] !== 2) {
           const dat = di === 1 ? x1 + 0.18 : di === -1 ? x0 - 0.18 : dj === 1 ? z1 + 0.18 : z0 - 0.18;
           for (const [s0, s1] of subtractGaps(a0 + 0.6, a1 - 0.6, cuts)) {
@@ -219,6 +225,8 @@ export function buildTerrain(b, M, P) {
       }
     }
   }
+
+  stairLandings(b, P, g, kinds);
 
   // 4. Closed yards: neat park hoarding + nav cap
   for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {

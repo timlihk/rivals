@@ -19,6 +19,7 @@ import { soup, lining, lumpOf, chunkOf, rock, plate, rod, KIND, madeOf } from '.
 import { WallTints } from './struct_tint.js';
 import { heapHeights } from './struct_heap.js';
 import { StructChunks } from './struct_chunks.js';
+import { houseSoup, breachSoup } from './struct_house_view.js';
 
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
 const PUFF = { pos: _p, vel: _v, color: null, life: 0, size0: 0, size1: 0, alpha: 1, additive: false, gravity: 0, drag: 0.9, tile: TILE.billow, rot: 0, rotVel: 0, fadeIn: 0.12, wind: 0.6, floor: undefined };
@@ -27,11 +28,19 @@ const PIECES_MAX = 40, TRICKLES_MAX = 8;
 export { breakMaterial };
 
 // a triangle soup (src/struct_geo.js) as a mesh
-function meshOf(G, mat) {
+function meshOf(G, mat, out = null) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.pos), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(G.col), 3));
   geo.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(G.kind), 1));
+  // where its light is read, relative to itself (src/struct_mat.js aOut): one offset for the whole mesh, towards
+  // the viewer's side (a wall's section: w 1), or one per vertex as it is (a ruin: out(x, y, z), w 0)
+  const n = G.kind.length, ao = new Float32Array(n * 4), each = typeof out === 'function';
+  if (out) for (let i = 0; i < n; i++) {
+    const o = each ? out(G.pos[i * 3], G.pos[i * 3 + 1], G.pos[i * 3 + 2]) : out;
+    ao[i * 4] = o[0]; ao[i * 4 + 1] = o[1]; ao[i * 4 + 2] = o[2]; ao[i * 4 + 3] = each ? 0 : 1;
+  }
+  geo.setAttribute('aOut', new THREE.BufferAttribute(ao, 4));
   geo.setIndex(G.idx);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -105,7 +114,7 @@ export class StructView {
     const [w0, w1] = depth;
     for (const h of holes) {
       const rnd = makeRnd(h.seed * 40503 + 7);
-      lining(G, h.outline, { at, L: w.L, H: w.H, v0: h.v0, flat: h.flat, w0, w1, cls: w.cls, rnd, colour: (dark, of) => this._colour(w.cls, rnd, dark, of, w.tint) });
+      lining(G, h.outline, { at, L: w.L, H: w.H, v0: h.v0, flat: h.flat, w0, w1, cls: w.cls, rnd, yaw: w.ax === 0 ? Math.PI / 2 : 0, colour: (dark, of) => this._colour(w.cls, rnd, dark, of, w.tint) });
     }
     // what fell out lies at the foot of a hole that reaches the floor, on both sides, thickest by the wall
     for (const h of holes) {
@@ -127,7 +136,8 @@ export class StructView {
         lumpOf(G, w.cls, at(u0 - 0.25 + (u1 - u0 + 0.5) * rnd(), h.v0, d), size, rnd, colour);
       }
     }
-    this._set(key, G.idx.length ? meshOf(G, this.mat) : null);
+    const reach = Math.abs(w1 - w0) + 0.15;
+    this._set(key, G.idx.length ? meshOf(G, this.mat, w.ax === 0 ? [reach, 0, 0] : [0, 0, reach]) : null);
   }
 
   // The broken faces of a collapsed block: stub tops, inner faces and ends, and the rubble heap.
@@ -197,7 +207,29 @@ export class StructView {
       const x = c.minX + W * rnd() + (out ? (rnd() - 0.5) * 2 * spill : 0), z = c.minZ + D * rnd() + (out ? (rnd() - 0.5) * 2 * spill : 0);
       lumpOf(G, b.cls, [x, y0 + at(x, z), z], LU.size[0] + (LU.size[1] - LU.size[0]) * rnd() * rnd(), rnd, colour, 0.2);
     }
-    this._set(key, meshOf(G, this.mat));
+    // the ruin lies where the baked light volume holds the block's solid inside (no sky, no bounce): its light
+    // is read just outside the nearest side of the block, a little above the ground
+    const LO = S.ruinLight, outOf = (x, y, z) => {
+      const d = [x - c.minX, c.maxX - x, z - c.minZ, c.maxZ - z], k = d.indexOf(Math.min(...d));
+      if (d[k] < -LO.out) return [0, LO.up, 0]; // (already outside)
+      const m = d[k] + LO.out;
+      return k === 0 ? [-m, LO.up, 0] : k === 1 ? [m, LO.up, 0] : k === 2 ? [0, LO.up, -m] : [0, LO.up, m];
+    };
+    this._set(key, meshOf(G, this.mat, outOf));
+  }
+
+  // a collapsed house: src/struct_house_view.js
+  // (in two steps: the mesh can be made a slice before the cut is applied, src/struct.js _stageJob)
+  houseRuinMesh(b, layout, seed) {
+    const { G, out } = houseSoup(b, layout, seed, (rnd, dark, of) => this._colour(b.cls, rnd, dark, of, b.tint));
+    return G.idx.length ? meshOf(G, this.mat, out) : null;
+  }
+  houseRuin(key, b, layout, seed, mesh = undefined) { this._set(key, mesh === undefined ? this.houseRuinMesh(b, layout, seed) : mesh); }
+
+  houseHoles(key, b, list) {
+    if (!list.length) { this.clear(key); return; }
+    const { G, out } = breachSoup(b, list, (rnd, dark, of) => this._colour(b.cls, rnd, dark, of, b.tint));
+    this._set(key, G.idx.length ? meshOf(G, this.mat, out) : null);
   }
 
   // The removed part of the world as rigid pieces. removed: [{ mesh, polys }] (src/struct_cut.js); from: where the

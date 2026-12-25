@@ -100,7 +100,7 @@ test('shotgun, shrink and disc keep hands clear below the sight line in ADS', ()
 });
 
 test('benelli ghost-ring framing stays centred on (0, 0) and gives clear eye relief', () => {
-  const g = SERVICE_FRAMING.ghost;
+  const g = SERVICE_FRAMING.line.benelli;
   assert.ok(g.depth <= -0.17 && g.depth >= -0.22, `benelli depth ${g.depth}`);
   assert.ok(FP_BODY.weapons.benelli.ads[1] <= -0.28, 'benelli body ADS drop');
   // Replicate weapon_service_model.js ghost-ring alignment onto (0, sightY, depth)
@@ -121,4 +121,24 @@ test('benelli ghost-ring framing stays centred on (0, 0) and gives clear eye rel
   assert.ok(Math.abs(rearWorld.x) < 1e-6 && Math.abs(rearWorld.y - sightY) < 1e-6, 'rear ghost ring on sight axis');
   assert.ok(Math.abs(frontWorld.x) < 1e-6 && Math.abs(frontWorld.y - sightY) < 1e-6, 'front bead on sight axis');
   assert.ok(frontWorld.z < rearWorld.z, 'front sight forward of rear');
+});
+
+test('the pump shotgun aims over its receiver at the bead: the bead is the screen centre and the receiver lies below', () => {
+  const g = SERVICE_FRAMING.line.w1300;
+  const rear = new THREE.Vector3(...g.rear), line = new THREE.Vector3(...g.front).sub(rear);
+  assert.equal(g.roll, 0);
+  assert.ok(g.front[1] < g.rear[1], 'the eye sits above the bead, looking a little down the barrel');
+  const pitch = Math.atan2(-line.y, -line.z);
+  assert.ok(pitch > 0.03 && pitch < 0.09, `pitch ${pitch}`);
+  assert.ok(Math.abs(g.bead.at[1] + g.bead.r - g.front[1]) < 1e-6, 'the line of sight ends on the top of the bead');
+  assert.ok(g.depth <= -0.2 && g.rear[1] >= 0.05, 'the gun is held out in front of and below the eye: the receiver reads small and the trigger hand stays under the line of sight');
+  const group = new THREE.Group();
+  group.rotation.set(pitch, 0, 0, 'YXZ');
+  rear.applyQuaternion(group.quaternion);
+  group.position.set(-rear.x, g.eye - rear.y, 0);
+  group.updateMatrixWorld(true);
+  const bead = new THREE.Vector3(...g.front).applyMatrix4(group.matrixWorld);
+  assert.ok(Math.abs(bead.x) < 1e-6 && Math.abs(bead.y - g.eye) < 1e-6, 'bead on the sight axis');
+  const receiver = new THREE.Vector3(0, 0.0167, -0.1).applyMatrix4(group.matrixWorld); // receiver top, measured on the model
+  assert.ok(receiver.y < g.eye - 0.005, 'the receiver top stays under the line of sight');
 });

@@ -28,7 +28,7 @@ test('every map: the candidates are the same on every build, masonry only, withi
     const ba = findBlocks(a.physics.solids, a.physics, a.nav, a.map.bounds), bb = findBlocks(b.physics.solids, b.physics, b.nav, b.map.bounds);
     assert.deepEqual(wa.map((x) => x.id), wb.map((x) => x.id), key + ' walls');
     assert.deepEqual(ba.map((x) => x.id), bb.map((x) => x.id), key + ' blocks');
-    assert.ok(ba.length <= S.block.maxPerMap, key);
+    assert.ok(ba.length - Math.max(0, ba.filter((x) => x.house).length - S.block.house.capShare) <= S.block.maxPerMap && ba.filter((x) => x.house).length <= S.block.house.max, key); // (houses past capShare have an allowance of their own)
     for (const x of wa) { assert.ok(S.wall.classes.includes(x.cls), `${key}: wall class ${x.cls}`); assert.ok(x.t <= S.wall.thin[1] + 1e-9 && x.L >= S.wall.minLen - 1e-9); }
     for (const x of ba) assert.ok((x.hollow ? S.block.hollow.classes : S.block.classes).includes(x.cls), `${key}: block class ${x.cls}`);
   }

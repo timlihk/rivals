@@ -10,6 +10,7 @@ import { SC_PLAY, SC_NOTICE_EAVE } from './school_config.js';
 import { registryOf } from './destruct_registry.js';
 import { heavyProp } from './destruct_heavy.js';
 import { SURFACE } from './config_surface.js';
+import { vehicleModel, paneShell } from './vehicle_models.js';
 
 // Raised planter (kerb walls, soil) at ground y; tree: 'broad' | 'palm' | 'shrub' | null.
 export function scPlanter(b, P, foliage, x, y, z, w, d, h = 0.75, tree = 'shrub') {
@@ -22,8 +23,10 @@ export function scPlanter(b, P, foliage, x, y, z, w, d, h = 0.75, tree = 'shrub'
   if (tree === 'shrub') {
     // a hedge clipped square, 0.3 m in from the planter's edge
     const hx = w / 2 - 0.3, hz = d / 2 - 0.3, top = y + h + 0.62;
-    boxAt(b, Math.abs(z + 6) < 3.2 ? P.hedgePale : P.hedge, x - hx, y + h, z - hz, x + hx, top, z + hz);
-    foliage.shoots(x - hx, x + hx, z - hz, z + hz, top);
+    const IN = 0.08; // the box is the dark heart of the hedge: its leaves stand IN proud of it
+    boxAt(b, Math.abs(z + 6) < 3.2 ? P.hedgePale : P.hedge, x - hx + IN, y + h, z - hz + IN, x + hx - IN, top - IN, z + hz - IN);
+    if (foliage.hedge) foliage.hedge(x - hx, x + hx, z - hz, z + hz, y + h, top);
+    else foliage.shoots(x - hx, x + hx, z - hz, z + hz, top);
   } else {
     foliage.add(tree, x, y + h, z, tree === 'palm' ? 0.8 : 0.85, x * 0.3 + z, [1, 1, 1]);
     b.collider(x - 0.22, y + h, z - 0.22, x + 0.22, y + h + 3.2, z + 0.22, { surface: 'wood' });
@@ -157,6 +160,7 @@ export function scHoop(b, P, x, y, z, dir) {
 
 // Plain parked school bus (generic white body, green stripe, dark window band), along x.
 export function scBus(b, P, x, y, z, len, w, h) {
+  if (vehicleModel(b, 'f4_coach', x, y, z, 0, len)) return paneShell(scBusCollider(b, x, y, z, len, w, h), 'f4_coach');
   const x0 = x - len / 2, x1 = x + len / 2, hw = w / 2;
   b.box(P.bus, x, y + 0.55 + (h - 0.55) / 2, z, len, h - 0.55, w, { collide: false, c: 0.08 });
   boxAt(b, P.metalDark, x0 + 0.05, y + 0.32, z - hw + 0.03, x1 - 0.05, y + 0.62, z + hw - 0.03);      // skirt and bumpers
@@ -191,8 +195,9 @@ export function scBus(b, P, x, y, z, len, w, h) {
     boxAt(b, P.tyre, ax - 0.56, y + 0.55, z + s * (hw - 0.18), ax + 0.56, y + 1.04, z + s * hw);
     boxAt(b, P.metalDark, ax - 0.62, y + 0.55, z + s * hw - 0.03, ax + 0.62, y + 1.08, z + s * hw + 0.03);    // wheel arch
   }
-  b.collider(x - len / 2, y, z - w / 2, x + len / 2, y + h, z + w / 2, { surface: 'metal' });
+  scBusCollider(b, x, y, z, len, w, h);
 }
+const scBusCollider = (b, x, y, z, len, w, h) => b.collider(x - len / 2, y, z - w / 2, x + len / 2, y + h, z + w / 2, { surface: 'metal' });
 
 // A shut steel service door on a wall face: frame, leaf, a louvre at the foot, lever handle, kick plate and a
 // threshold. axis 'x': the face is the plane z = w and the door is centred at x = c; axis 'z' the other way

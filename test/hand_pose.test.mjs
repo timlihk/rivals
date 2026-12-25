@@ -70,7 +70,8 @@ test('closeFinger stops on contact and never enters the object', () => {
 
 test('seatPalm rests the palm on the object, else returns the default', () => {
   const top = -0.01, s = seatPalm(HAND, 1, bar(0.02, 0, top), 0.06, 0.5);
-  assert.ok(Math.abs(s - (top - HAND.palm.zPalm)) < 0.004, `seat ${s}`);
+  // the padded palm gives by HAND.palm.press against what it holds
+  assert.ok(Math.abs(s - (top - HAND.palm.zPalm - HAND.palm.press)) < 0.004, `seat ${s}`);
   assert.equal(seatPalm(HAND, 1, () => false, 0.06, 0.5), 0.5);
 });
 

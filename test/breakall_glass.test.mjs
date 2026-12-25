@@ -166,6 +166,8 @@ test('every map: glass is registered above its floor and the object total is und
   const inv = await glassInventory();
   // floors: what BREAKALL registered (2026-12-18), a little under in case a map trims a window or two (hkcentral -1 pane after REALGEO removed bus shelter inside footbridge stair)
   const FLOOR = { pier: 80, bridge: 0, port: 26, town: 1400, hkcentral: 18, namwai: 850, oceanpark: 50, school: 110, peak: 280 };
+  // (peak: 230 for one release, when the parked vehicles' panes were not breakable; back at 280 in round 6. The page
+  // with packs places the vehicle models and their embedded panes instead: test/p6_vehicle_panes.test.mjs)
   // (r.owned: glass a light prop owns, a lamp fitting's globe: it breaks as that prop, not twice: MERGEFIX)
   for (const [key, r] of Object.entries(inv)) {
     assert.ok(r.panes + r.glassware + r.owned >= FLOOR[key], `${key}: ${r.panes} panes + ${r.glassware} glassware + ${r.owned} in light props under the floor ${FLOOR[key]}`);

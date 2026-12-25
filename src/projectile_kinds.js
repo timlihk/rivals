@@ -40,6 +40,7 @@ export function kindUpdate(pr, p, dt) {
   p.age = (p.age || 0) + dt;
   if (p.kind === 'homing') guide(g, p, dt);
   if (p.kind === 'disc') p.mesh.rotation.y += dt * 22;
+  if (p.kind === 'homing') { pr._trail(p, dt); return; } // the motor smoke is laid by distance flown (src/projectiles.js)
   p.trail -= dt;
   if (p.trail > 0) return;
   const fx = g.fx;
@@ -49,8 +50,6 @@ export function kindUpdate(pr, p, dt) {
   } else if (p.kind === 'disc') {
     p.trail = SPECIAL_FX.discTrail;
     fx.spawn({ pos: p.pos, life: 0.3, size0: 0.32, size1: 0.04, color: DISC_COL, additive: true, map: fx.S.glow });
-  } else {
-    pr._trail(p, 0);
   }
 }
 

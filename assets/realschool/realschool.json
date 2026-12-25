@@ -72,16 +72,34 @@
    "licence": "CC0 1.0",
    "page": "https://polyhaven.com/a/brown_mud_leaves_01",
    "checked": "2026-12-23"
+  },
+  "white_plaster_02": {
+   "name": "White Plaster 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/white_plaster_02",
+   "checked": "2026-12-25"
+  },
+  "terrazzo_tiles": {
+   "name": "Terrazzo Tiles",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/terrazzo_tiles",
+   "checked": "2026-12-25"
   }
  },
  "surfaces": {
   "scpaint": {
-   "id": "plaster_grey_04",
-   "metres": 1.5,
+   "id": "white_plaster_02",
+   "metres": 1,
    "meanCol": [
-    0.2801,
-    0.2677,
-    0.2334
+    0.2604,
+    0.2452,
+    0.2164
    ],
    "tiers": [
     {
@@ -92,9 +110,9 @@
       "orh": 512
      },
      "bytes": {
-      "col": 850725,
-      "nor": 426087,
-      "orh": 309949
+      "col": 893016,
+      "nor": 399090,
+      "orh": 303820
      }
     },
     {
@@ -105,20 +123,20 @@
       "orh": 256
      },
      "bytes": {
-      "col": 239946,
-      "nor": 135268,
-      "orh": 71429
+      "col": 250250,
+      "nor": 119687,
+      "orh": 76506
      }
     }
    ]
   },
   "sclino": {
-   "id": "linoleum_brown",
+   "id": "terrazzo_tiles",
    "metres": 2,
    "meanCol": [
-    0.2645,
-    0.1948,
-    0.1328
+    0.2197,
+    0.1648,
+    0.1276
    ],
    "tiers": [
     {
@@ -129,9 +147,9 @@
       "orh": 512
      },
      "bytes": {
-      "col": 781458,
-      "nor": 300959,
-      "orh": 252090
+      "col": 937338,
+      "nor": 61034,
+      "orh": 134297
      }
     },
     {
@@ -142,9 +160,9 @@
       "orh": 256
      },
      "bytes": {
-      "col": 218490,
-      "nor": 58043,
-      "orh": 62131
+      "col": 257682,
+      "nor": 14282,
+      "orh": 41036
      }
     }
    ]

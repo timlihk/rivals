@@ -75,7 +75,7 @@ test('bot strength: the levels stay ordered (faster and more accurate with each 
   const order = Object.keys(BOT_STRENGTH.levels).map((k) => results[k] || duel(k, BOT_STRENGTH.run));
   for (let i = 1; i < order.length; i++) {
     assert.ok(order[i].first < order[i - 1].first, 'first shot sooner at each level');
-    assert.ok(order[i].acc > order[i - 1].acc, 'more hits at each level');
+    assert.ok(order[i].acc > order[i - 1].acc, 'more hits at each level: ' + order.map((o) => o.acc.toFixed(3)).join(' < '));
   }
 });
 

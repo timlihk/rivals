@@ -24,8 +24,8 @@ export const SC_REAL_GROUPS = Object.freeze({
 // kept low on the painted walls so a room is no noisier than before), rk (share of the procedural roughness
 // handed to the scan's).
 export const SC_SURFACES = Object.freeze({
-  scpaint: { tile: 1.5, mean: [1, 1, 1], hue: 0, normal: 0.4, rough: [0.55, 0.9], depth: 0, detail: 0.28, rk: 0.4 },
-  sclino: { tile: 2.0, mean: [1, 1, 1], hue: 0, normal: 0.5, rough: [0.22, 0.55], depth: 0, detail: 0.7, rk: 0.5 },
+  scpaint: { tile: 2.4, mean: [1, 1, 1], hue: 0.1, normal: 0.35, rough: [0.5, 0.9], depth: 0, detail: 0.5, rk: 0.4 },
+  sclino: { tile: 2.0, mean: [1, 1, 1], hue: 0.15, normal: 0.3, rough: [0.07, 0.3], depth: 0, detail: 0.6, rk: 0.6 },
   sctile: { tile: 2.3, mean: [1, 1, 1], hue: 0.15, normal: 0.6, rough: [0.3, 0.7], depth: 0, detail: 0.75, rk: 0.5 },
   scoak: { tile: 1.83, mean: [1, 1, 1], hue: 0.5, normal: 0.4, rough: [0.3, 0.6], depth: 0, detail: 0.9, rk: 0.5 },
   sccast: { tile: 2.0, mean: [1, 1, 1], hue: 0.1, normal: 0.45, rough: [0.7, 0.95], depth: 0, detail: 0.3, rk: 0.6 },

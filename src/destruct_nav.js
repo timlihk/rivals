@@ -149,6 +149,8 @@ export class NavPatcher {
   // search buffers sized for the new node count
   _grow() {
     const N = this.nav, n = N.count;
+    // the wading cost of markWater() covers the nodes of the build: the new ones count as dry ground
+    if (N.nodeCostMul && N.nodeCostMul.length < n) { const b = new Float32Array(Math.ceil(n * 1.1)).fill(1); b.set(N.nodeCostMul); N.nodeCostMul = b; }
     if (N.g.length >= n) return;
     const size = Math.ceil(n * 1.1);
     const grow = (a, T) => { const b = new T(size); b.set(a); return b; };

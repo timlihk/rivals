@@ -111,6 +111,19 @@ so its licence is unclear and it was not shipped.
 | assets/props/sc_welder.glb | Portable Welding Cart | https://polyhaven.com/a/portable_welding_cart | Georgii Gorbunov | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
 | assets/props/sc_ladder.glb | Ladder Sectioned 01 | https://polyhaven.com/a/ladder_sectioned_01 | MP | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
 | assets/props/sc_toolcart.glb | Tool Cart | https://polyhaven.com/a/tool_cart | Savva Zakharov | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/f4_canopy.glb | Jacaranda Tree (three views of the scan baked into one picture, tools/f4-impostor-bake.mjs) | https://polyhaven.com/a/jacaranda_tree | Rob Tuytel, Rico Cilliers | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/f4_taxi.glb | Toyota Crown Comfort (Hong Kong taxi) (changed: see CREDITS.md) | https://sketchfab.com/3d-models/toyota-crown-comfort-hong-kong-taxi-a8f3ad22901643809ca72450ac3cc5f6 | hpgod_3dhub14 (https://sketchfab.com/hpgod_3dhub14) | CC BY 4.0 |
+| assets/props/f4_minibus.glb | toyota coaster 2017 (changed: see CREDITS.md) | https://sketchfab.com/3d-models/toyota-coaster-2017-b59e858adf6944ecba44bd4ce88acfa5 | Emmet3DJFK (https://sketchfab.com/Emmetv96) | CC BY 4.0 |
+| assets/props/f4_bus.glb | Hong Kong KMB Bus Game Ready (changed: see CREDITS.md) | https://sketchfab.com/3d-models/hong-kong-kmb-bus-game-ready-1e0d21d8fb1d426c80f65e11c11abdd7 | Softmind Game Factory (https://sketchfab.com/softmind) | CC BY 4.0 |
+| assets/props/f4_coach.glb | Generic Town Bus (changed: see CREDITS.md) | https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd | own.guest (https://sketchfab.com/own.guest) | CC BY 4.0 |
+| assets/props/f4_hatch.glb | Yugo Koral 45 (changed: see CREDITS.md) | https://sketchfab.com/3d-models/yugo-koral-45-f5d14e34c9064b49b943e0c4a3add6ca | Tomislav Tomljenović (https://sketchfab.com/Tomislav_Tomljenovic) | CC BY 4.0 |
+| assets/props/f4_hatch_b.glb | Yugo Koral 45 (changed: see CREDITS.md) | https://sketchfab.com/3d-models/yugo-koral-45-f5d14e34c9064b49b943e0c4a3add6ca | Tomislav Tomljenović (https://sketchfab.com/Tomislav_Tomljenovic) | CC BY 4.0 |
+| assets/props/f4_hatch_c.glb | Yugo Koral 45 (changed: see CREDITS.md) | https://sketchfab.com/3d-models/yugo-koral-45-f5d14e34c9064b49b943e0c4a3add6ca | Tomislav Tomljenović (https://sketchfab.com/Tomislav_Tomljenovic) | CC BY 4.0 |
+| assets/props/f4_tree_a.glb | Realistic Tree (changed: see CREDITS.md) | https://sketchfab.com/3d-models/realistic-tree-d989c0f801d847b9a74992ec4ddcfdfc | Daniel (https://sketchfab.com/danielpetrov) | CC BY 4.0 |
+| assets/props/f4_tree_b.glb | Oak tree (changed: see CREDITS.md) | https://sketchfab.com/3d-models/oak-tree-6468dd4d3eb240ef902b9057d9913606 | evolveduk (https://sketchfab.com/evolveduk) | CC BY 4.0 |
+| assets/props/f4_palm.glb | Realistic Palm Tree 4 Free (changed: see CREDITS.md) | https://sketchfab.com/3d-models/realistic-palm-tree-4-free-917c18d6b2d04d33950dea6e20bc074f | Next Spring (https://sketchfab.com/NextSpring) | CC BY 4.0 |
+| assets/props/f4_canopy_lite.glb | Jacaranda Tree (the f4_canopy picture at a third of the size, tools/f4-impostor-lite.mjs) | https://polyhaven.com/a/jacaranda_tree | Rob Tuytel, Rico Cilliers | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
+| assets/props/f4_chair.glb | Plastic Monobloc Chair 01 | https://polyhaven.com/a/plastic_monobloc_chair_01 | Kuutti Siitonen | CC0 1.0 (Poly Haven asset licence, https://polyhaven.com/license) |
 
 Processing (tools/fetch-props.mjs, @gltf-transform/cli): 1k glTF welded, simplified with meshoptimizer,
 textures resized to 512 px (car 1024 px, trash bag 256 px) and re-encoded as WebP, packed into one .glb per prop.

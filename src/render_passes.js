@@ -13,6 +13,7 @@ import { LENS_DECL, LENS_BODY, lensUniforms } from './lens_glare.js';
 import { FILMIC_GLSL, mapContrast } from './tone_curve.js';
 import { TONE, LENS_LOOK, displayGain } from './config_camera.js';
 import { LOCAL_VERT, LOCAL_GLSL, MOMENT_GLSL, localUniforms, setLocal } from './local_exposure.js';
+import { photoTrim } from './config_photo.js';
 
 // Draws the weapon scene over the world without clearing colour, so the weapon never clips into walls.
 // Only inside the weapon's screen rectangle (src/viewmodel_rect.js): the depth clear, the draws
@@ -432,7 +433,7 @@ export function setCamera(output, finish, bloom, cfg, tier, mapId = null) {
   u.lineTex.value = lit ? bloom.up[film.streakLevel].texture : null;
   u.bloomMix.value = lit ? film.mix : 0;
   setLocal(u, lit ? bloom.down[bloom.down.length - 1].texture : null);
-  u.contrast.value = mapContrast(f?.curve ?? film.curve);
+  u.contrast.value = mapContrast((f?.curve ?? film.curve) + photoTrim(mapId).curve);
   u.vignette.value = LENS_LOOK.vignette;
   // exposure of the display transform: Ultra's own trim, so both frames expose the same scene alike
   u.gain.value = active ? displayGain(mapId) : 1;

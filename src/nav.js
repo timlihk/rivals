@@ -365,7 +365,9 @@ export class Nav extends NavStore {
         const f = fl[k];
         // the link cost exactly as the object graph stored it (NavStore.linkCost), weighted for wading nodes
         const baseCost = f & LINK_DROP ? cb[f] + Math.abs(NH[m] - ch) * 0.3 : cb[f];
-        const ng = gc + (costMul ? baseCost * costMul[m] : baseCost);
+        // (a node added by NavPatcher after the water was marked has no entry: dry. Without the guard its cost
+        // was NaN, the heap lost its order and half the routes of a map with rubble ran out of expansions)
+        const ng = gc + (costMul ? baseCost * (costMul[m] || 1) : baseCost);
         if (stamp[m] !== tick || ng < g[m]) {
           g[m] = ng; from[m] = cur; stamp[m] = tick;
           // node position as NavStore.x / z (Math.hypot boxes its result on V8)

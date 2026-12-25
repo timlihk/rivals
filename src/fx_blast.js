@@ -27,11 +27,11 @@ function tierCounts(q) {
   if (q === 'low' || q === 'tablet' || q === 'medium' || q === 'high' || q === 'ultra') return t[q];
   return t.tablet;
 }
-function puff(fx, tile, color, life, start, end, alpha, drag, gravity, additive = false, delay = 0, warm = 0, warmDur = B.warmOuterDur, stretch = 0) {
+function puff(fx, tile, color, life, start, end, alpha, drag, gravity, additive = false, delay = 0, warm = 0, warmDur = B.warmOuterDur, stretch = 0, hold = 0) {
   o.tile = tile; o.color = color; o.life = life; o.size0 = start; o.size1 = end; o.alpha = alpha;
   o.drag = drag; o.gravity = gravity; o.additive = additive; o.fadeIn = delay;
   o.warm = additive ? 0 : warm; o.warmDur = warmDur;
-  o.stretch = stretch; o.hot = stretch > 0;
+  o.stretch = stretch; o.hot = stretch > 0; o.hold = hold;
   o.rot = rand() * Math.PI * 2; o.rotVel = (rand() - 0.5) * 1.2;
   fx.particles.spawn(o);
 }
@@ -82,10 +82,10 @@ export function fragBurst(fx, pos) {
     const inner = i < 2 || (look && i < 3 && i % 2 === 1);
     const late = i >= counts.smoke;
     puff(fx, i % 2 ? TILE.billow : TILE.vapour, inner ? hotAsh : late ? soot : i % 3 ? ash : soot,
-      inner ? 0.55 + rand() * 0.28 : late ? B.smokeLateLife[0] + rand() * B.smokeLateLife[1] : B.smokeLife[0] + rand() * B.smokeLife[1],
+      inner ? B.innerLife[0] + rand() * B.innerLife[1] : late ? B.smokeLateLife[0] + rand() * B.smokeLateLife[1] : B.smokeLife[0] + rand() * B.smokeLife[1],
       B.smokeSize0[0] + rand() * B.smokeSize0[1], (B.smokeSize1[0] + rand() * B.smokeSize1[1]) * sS,
       late ? B.smokeLateAlpha : B.smokeAlpha, B.smokeDrag, B.smokeGrav, false, inner ? 0.025 : 0.06,
-      inner ? B.warmInner : B.warmOuter, inner ? B.warmInnerDur : B.warmOuterDur);
+      inner ? B.warmInner : B.warmOuter, inner ? B.warmInnerDur : B.warmOuterDur, 0, inner ? 0 : B.smokeHold);
   }
 
   if (floor === undefined) return;
@@ -102,7 +102,17 @@ export function fragBurst(fx, pos) {
     p.set(centre.x + Math.cos(a) * (0.1 + rand() * 0.35), floor + 0.14 + frac * 0.45, centre.z + Math.sin(a) * (0.1 + rand() * 0.35));
     puff(fx, i % 2 ? TILE.billow : TILE.vapour, dust, B.colLife[0] + rand() * B.colLife[1],
       B.colSize0[0] + rand() * B.colSize0[1], (B.colSize1[0] + rand() * B.colSize1[1]) * rS,
-      B.colAlpha, B.colDrag, B.colGrav, false, 0.02, B.colWarm, B.colWarmDur);
+      B.colAlpha, B.colDrag, B.colGrav, false, 0.02, B.colWarm, B.colWarmDur, 0, B.colHold);
+  }
+
+  // Lingering haze: wide thin veils that fade in as the burst clears and drift off with the wind.
+  tint.copy(dust).lerp(ash, 0.5);
+  for (let i = 0; i < counts.haze; i++) {
+    const a = rand() * Math.PI * 2, r = 0.5 + rand() * B.hazeSpread;
+    v.set(Math.cos(a) * 0.35, 0.10 + rand() * 0.16, Math.sin(a) * 0.35);
+    p.set(centre.x + Math.cos(a) * r, floor + 0.7 + rand() * 0.9, centre.z + Math.sin(a) * r);
+    puff(fx, i % 2 ? TILE.vapour : TILE.billow, tint, B.hazeLife[0] + rand() * B.hazeLife[1], B.hazeSize[0],
+      B.hazeSize[1] + rand() * B.hazeSize[2], B.hazeAlpha, 0.25, -0.03, false, B.hazeFadeIn, 0, B.warmOuterDur, 0, B.hazeHold);
   }
 
   // Expanding ground shock-dust ring (depth-softened where it meets the floor and nearby cover).

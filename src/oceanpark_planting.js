@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { castsIntoPlay } from './oceanpark_far.js';
 import { ATLAS } from './oceanpark_leaves.js';
 import { plantMaterials } from './oceanpark_planting_mat.js';
+import { impostorMap, impostorPlanes } from './tree_impostor.js';
+import { treeQueue } from './tree_models.js';
 
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -167,6 +169,22 @@ function canopy(seed) {
   return s.geometry();
 }
 
+// A broad tree as the scanned tree's photographs on crossed planes (src/tree_impostor.js), in the planting
+// material's attributes: kind 0 (leaf), wind rising with height.
+export const PARK_SCAN = Object.freeze({ height: 7.6, base: -0.2, tone: 1.25, sway: 0.22 });
+function scanTree() {
+  const S = PARK_SCAN, p = impostorPlanes(S.height, S.base), s = new Soup();
+  for (let i = 0; i < p.lift.length; i++) {
+    s.v([p.position[i * 3], p.position[i * 3 + 1], p.position[i * 3 + 2]], [p.normal[i * 3], p.normal[i * 3 + 1], p.normal[i * 3 + 2]],
+      [p.uv[i * 2], p.uv[i * 2 + 1]], [S.tone, S.tone, S.tone], [S.sway * p.lift[i] * p.lift[i], 0, 0, 0]);
+  }
+  s.i.push(...p.index);
+  return s.geometry();
+}
+const SCAN_KINDS = Object.freeze(['broad', 'hill']);
+// model trees (src/tree_models.js): height in metres at plant scale 1, and the most the park places
+export const PARK_MODELS = Object.freeze({ palm: 7.4, broad: 7.6, reach: 4.2, budget: { palm: 24000, broad: 40000 } });
+
 const PROTOS = {};
 const MAKE = {
   palm: () => palm(5), palm2: () => palm(91), broad: () => tree(3), broad2: () => tree(47), shrub: () => shrub(13),
@@ -185,8 +203,16 @@ export class PlantingBatch {
   // through world.userData.passProxies (src/post.js), so they are never drawn into the colour pass.
   flush(b) {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
-    const up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), { leaf, depth } = plantMaterials();
+    const up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), painted = plantMaterials();
+    const strip = impostorMap(), scanned = strip ? plantMaterials(strip) : null;
     let total = 0;
+    // palms and the broad trees that stand by the play area as models, when their pack is loaded
+    const lists = { ...this.lists };
+    for (const kind of ['palm', 'broad']) {
+      const near = treeQueue(PARK_MODELS.budget[kind]);
+      lists[kind] = this.lists[kind].filter((it) => !(castsIntoPlay(it.x, it.z) && near.want(kind, it.x, it.y - 0.05, it.z, PARK_MODELS[kind] * it.s, it.ry, PARK_MODELS.reach * it.s)));
+      total += near.flush(b);
+    }
     const fill = (mesh, list, kind) => {
       let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
       for (let i = 0; i < list.length; i++) {
@@ -205,13 +231,14 @@ export class PlantingBatch {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       return { minX, minY, minZ, maxX, maxY, maxZ };
     };
-    for (const kind of Object.keys(this.lists)) {
+    for (const kind of Object.keys(lists)) {
       const shapes = VARIANT[kind];
       for (let v = 0; v < shapes.length; v++) {
-        const all = this.lists[kind].filter((it) => Math.floor(hash(it.z, it.x) * shapes.length) % shapes.length === v);
+        const all = lists[kind].filter((it) => Math.floor(hash(it.z, it.x) * shapes.length) % shapes.length === v);
         if (!all.length) continue;
         total += all.length;
-        const geo = proto(shapes[v]);
+        const scan = scanned && SCAN_KINDS.includes(kind);
+        const geo = scan ? (PROTOS.scan ||= scanTree()) : proto(shapes[v]), { leaf, depth } = scan ? scanned : painted;
         // colour mesh: every plant of this shape in one instanced draw, culled as a whole
         const colour = new THREE.InstancedMesh(geo, leaf, all.length);
         fill(colour, all, kind);

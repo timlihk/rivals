@@ -105,7 +105,7 @@ test('real maps: the shots tool waits for every scan of the map it opens', () =>
   assert.match(x, /s\.surfaces\.length >= 8/);
   assert.match(x, /s\.sky/);
   assert.match(x, /s\.leaves/);
-  assert.match(readyExpr('bridge'), /s\.surfaces\.length >= 0 && s\.sky\)/);
+  assert.match(readyExpr('bridge'), /s\.surfaces\.length >= 5 && s\.sky\)/);
   assert.match(readyExpr('pier'), /s\.surfaces\.length >= 6 && s\.sky\)/);
   assert.equal(readyExpr('nope'), 'true');
 });

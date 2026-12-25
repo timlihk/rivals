@@ -6,7 +6,7 @@
 import { STAIR } from './config_move.js';
 import { onFlight } from './stair_motion.js';
 import { length2, length3 } from './bot_math.js';
-import { watchDrone } from './bot_specials.js';
+import { watchDrone, hookLook, hookReady } from './bot_specials.js';
 import { huntAim, huntFire, huntEngaged } from './bot_dronehunt.js';
 import * as THREE from 'three';
 import { AI as A, BALLISTICS, NOISE, PLAYER, angleDiff, clamp, gauss, rand } from './config.js';
@@ -56,7 +56,7 @@ export class Gunner {
     this.ys.a = bot.yaw; this.ys.v = 0; this.ps.a = 0; this.ps.v = 0;
     this.errY = 0; this.errP = 0; this.errYT = 0; this.errPT = 0; this.errT = 0;
     this.burstLeft = 0; this.burstShot = 0; this.pauseT = 0;
-    this.nextFlinch = -Infinity; this.unseenUntil = -Infinity; this.react = 9; this.settleT = 0; this.shots = 0; this.headBias = 0.1;
+    this.nextFlinch = -Infinity; this.unseenUntil = -Infinity; this.react = 9; this.settleT = 0; this.shots = 0; this.headBias = 0.1; this.blockedAt = 0;
     this.missSide = 1; this.suppT = 0; this.suppLeft = 0;
     this.onTarget = false; this.scanT = 0; this.tracking = false;
     this.losT = 0; this.headOnly = false; // torso behind cover, head showing: shoot what can be seen
@@ -103,7 +103,10 @@ export class Gunner {
     this.tracking = false;
     let wantY = bot.yaw, wantP = 0, w = D.aimW * 0.55, zeta = 0.9;
     bot.eye(_e);
-    if (S.visible) {
+    if (!S.visible) this.blockedAt = 0;
+    const hook = hookLook(bot, now, _e, this._look); // turning to a ledge to hook (src/bot_specials.js)
+    if (hook) { wantY = hook.y; wantP = hook.p; w = D.aimW; zeta = 1; }
+    else if (S.visible) {
       this._sightCheck(dt);
       this._targetPoint(_t);
       this._error(dt);
@@ -132,6 +135,7 @@ export class Gunner {
     bot.yaw = this.ys.a;
     bot.pitch = clamp(this.ps.a, -1.2, 1.2);
     this.wantY = wantY; this.wantP = wantP;
+    if (hook) hookReady(bot, wantY, wantP, Math.max(turn * dt, 0.009));
   }
 
   // Is the torso behind cover while the head shows over it (a parapet, a wall, the lip of a terrace)?
@@ -160,7 +164,7 @@ export class Gunner {
     const steady = settled / (1 + length2(m.vx, m.vz) + bot.senses.suppression);
     const high = this.headOnly ? 1 : this.headBias + (1 - this.headBias) * D.steadyBias * steady;
     out.lerp(_h.set(tr.headX, tr.headY, tr.headZ), high);
-    if (D.headBias <= 0) out.y -= 0.14; // ROOKIE aims center-of-mass (rare accidental headshots on beginners)
+    if (D.headBias <= 0 && !this.headOnly) out.y -= 0.14; // ROOKIE aims center-of-mass (rare accidental headshots on beginners); a head over a wall is the only target there is
     const def = bot.weapons[bot.current].def;
     const dist = length2(out.x - _e.x, out.z - _e.z);
     leadPoint(_lp, out.x, out.y, out.z, m.vx, m.vz, dist, def, D.lead, BALLISTICS.gravity);
@@ -310,7 +314,10 @@ export class Gunner {
     if (length2(dy, dp) > tol) return;
     const cp = Math.cos(bot.pitch);
     _f.set(-Math.sin(bot.yaw) * cp, Math.sin(bot.pitch), -Math.cos(bot.yaw) * cp);
-    if (!bot.game.physics.los(_e.x,_e.y,_e.z,_t.x,_t.y,_t.z)) return;
+    // in sight, the gun on it, and something between the muzzle and the point it wants to hit: noted, so the
+    // brain moves to where the shot is open (bot_brain.js _unblock) instead of side-stepping there for minutes
+    if (!bot.game.physics.los(_e.x,_e.y,_e.z,_t.x,_t.y,_t.z)) { if (!this.blockedAt) this.blockedAt = bot.game.time; return; }
+    this.blockedAt = 0;
     if (!botCanFire(bot, d, S.dist, _e, _f) || !laneClear(bot, _e, _f, S.dist, d)) return;
     if (d.auto && !d.arc) {
       if (this.burstLeft <= 0) {

@@ -81,3 +81,20 @@ export const KIT = {
 // Glass (eyes, goggle lens): extra share of the map's reflection and of the sun's highlight over the 4 % a
 // plain dielectric returns, so a lens and an eye catch the light at match distances.
 export const GLASS = { env: 2.6, sun: 6 };
+
+// The scarf's share is 0: filmed at 5 m from the front it could not be told from the collar, so nobody wears it.
+// Carried kit (src/soldier_kit.js): the share of ordinary soldiers who carry each piece, the pieces of the co-op
+// kinds (bits in the order of PIECES: pack 1, radio 2, scarf 4, knee pads 8, belt kit 16; by index in KIT.kinds),
+// sizes and places in the bind pose (m; x to his left, y to his back, z up), and the patch's colours (sRGB).
+export const KIT_GEAR = {
+  share: { pack: 0.45, radio: 0.3, scarf: 0, knee: 0.5, belt: 0.5 },
+  kinds: [0, 24, 1, 0, 18, 9],
+  pack: { size: [0.29, 0.15, 0.36], z: 1.2, sink: 0.035, taper: 0.14 },
+  radio: { size: [0.075, 0.05, 0.16], x: 0.13, z: 1.3, whip: [0.035, 0.05, 0.44], whipR: 0.006 },
+  scarf: { ring: 0.1, tube: 0.05, scale: [1.2, 1.3, 0.9], at: [0, -0.02, 1.565] },
+  knee: { size: [0.062, 0.04, 0.085] },
+  belt: { size: [0.21, 0.1, 0.13], z: 0.955 },
+  dump: { size: [0.055, 0.13, 0.17], z: 0.8 },
+  colours: { pack: [0.36, 0.33, 0.22], pouch: [0.3, 0.29, 0.2], strap: [0.2, 0.19, 0.14], buckle: [0.06, 0.06, 0.06],
+    scarf: [0.6, 0.54, 0.4], scarfDark: [0.22, 0.21, 0.17], pad: [0.09, 0.09, 0.09], whip: [0.04, 0.04, 0.04] },
+};

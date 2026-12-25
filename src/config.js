@@ -380,7 +380,8 @@ export const BOT_KITS_ARCADE = {
 // on purpose at the start of each engagement; recoilCtrl = 0..1 of the climb pulled down; cover / flank /
 // crouch = 0..1 skill; retreatHp = hp under which it retreats (0 = never); huntTime = s it searches a
 // last known position; switchTime = s to change weapons; think = goal evaluation rate multiplier;
-// advance = 0..1 chance per positioning decision to close in / climb towards an opponent out of its range.
+// advance = 0..1 chance per positioning decision to close in / climb towards an opponent out of its range
+// (ROOKIE too since round 5: at 0 it watched a player 25 m away on a terrace for minutes without a shot).
 export const DIFFICULTY = {
   easy: {
     label: 'ROOKIE', notice: 0.27, noticeDist: 16, periph: 3.5, fovCentral: 40, fovPeriph: 90, reacquire: 0.7,
@@ -388,16 +389,16 @@ export const DIFFICULTY = {
     headBias: 0, settle: 1.38, burstMul: 0.7, burstPause: [0.45, 0.8], recoilCtrl: 0.65, suppressK: 1.0,
     grenades: 0, dmgMul: 0.34, cover: 0.74, flank: 0, crouch: 0.15, retreatHp: 35, huntTime: 7,
     steadyBias: 0, lateralStep: 0.8, bracePace: 1, openingBrace: 0, fightPace: 0.68, sightTime: 0.4, flinchPause: 0.21,
-    suppressFire: false, switchTime: 1.0, speed: 3.6, strafe: 0.78, think: 0.85, pause: 2.0, simple: true, advance: 0,
+    suppressFire: false, switchTime: 1.0, speed: 3.6, strafe: 0.78, think: 0.85, pause: 2.0, simple: true, advance: 0.4,
     loseSight: 2.0, holdAimTime: 1.4, hearTurnPause: 0.55, hearLookHold: 2.6,
     unseenConeDeg: 28, unseenTurnDelay: 0.32, unseenReact: 0.58, unseenPenaltyTime: 1.8, unseenErrMul: 1.7,
     punchDeg: 2.2, hurtCoverHp: 0.48, hurtCoverTime: 2.8, velTau: 0.36,
   },
   normal: {
     label: 'VETERAN', stepInterval: 0.8, notice: 0.1, noticeDist: 24, periph: 3, fovCentral: 50, fovPeriph: 100, reacquire: 0.5,
-    reaction: 0.30, hearing: 1, aimSigma: 0.7, aimW: 20, aimZeta: 0.6, turn: 200, lead: 0.6, missFirst: 1,
+    reaction: 0.30, hearing: 1, aimSigma: 0.9, aimW: 20, aimZeta: 0.6, turn: 200, lead: 0.6, missFirst: 1,
     headBias: 0.33, settle: 1.22, burstMul: 1.5, burstPause: [0.26, 0.46], recoilCtrl: 0.8, suppressK: 0.56,
-    grenades: 1, dmgMul: 0.53, cover: 0.82, flank: 0.4, crouch: 0.78, retreatHp: 25, huntTime: 14,
+    grenades: 1, dmgMul: 0.36, cover: 0.82, flank: 0.4, crouch: 0.78, retreatHp: 25, huntTime: 14,
     steadyBias: 0.4, lateralStep: 3.2, bracePace: 0.45, openingBrace: 1.28, fightPace: 0.9, sightTime: 0.24, flinchPause: 0.10,
     suppressFire: false, switchTime: 0.25, speed: 5.0, strafe: 0.93, think: 1.2, pause: 1.0, simple: false, advance: 0.75,
     loseSight: 2.5, holdAimTime: 2.0, hearTurnPause: 0.35, hearLookHold: 2.2,
@@ -406,9 +407,9 @@ export const DIFFICULTY = {
   },
   hard: {
     label: 'ELITE', stepInterval: 0.95, triggerDelay: 0.26, notice: 0.07, noticeDist: 32, periph: 2.5, fovCentral: 55, fovPeriph: 105, reacquire: 0.4,
-    reaction: 0.125, hearing: 1.15, aimSigma: 0.31, aimW: 26, aimZeta: 0.76, turn: 330, lead: 0.9, missFirst: 0,
+    reaction: 0.22, hearing: 1.15, aimSigma: 0.55, aimW: 26, aimZeta: 0.76, turn: 330, lead: 0.9, missFirst: 0,
     headBias: 0.72, settle: 1.12, burstMul: 1.3, burstPause: [0.12, 0.24], recoilCtrl: 0.9, suppressK: 0.48,
-    grenades: 2, dmgMul: 0.9, cover: 0.85, flank: 1, crouch: 1, retreatHp: 0, huntTime: 22,
+    grenades: 2, dmgMul: 0.5, cover: 0.85, flank: 1, crouch: 1, retreatHp: 0, huntTime: 22,
     steadyBias: 0.56, lateralStep: 4.2, bracePace: 0.16, openingBrace: 0.75, fightPace: 1, sightTime: 0.15, flinchPause: 0.09,
     suppressFire: true, switchTime: 0.14, speed: 5.8, strafe: 1, think: 1.8, pause: 0.6, simple: false, advance: 1,
     loseSight: 3.2, holdAimTime: 2.6, hearTurnPause: 0.22, hearLookHold: 1.8,

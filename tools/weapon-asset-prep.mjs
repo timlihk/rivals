@@ -63,7 +63,9 @@ if (cfg.level) for (let it = 0; it < 4; it++) {
 }
 
 // 3. origin: bore axis from the muzzle tip, trigger at TRIGGER_Z
-const bore = boreFromMuzzle(flat, cfg.muzzleDepth || 0.012);
+// cfg.bore = [x, y]: the bore axis given outright (source frame after the config rotation), for a gun whose
+// magazine tube ends beside the barrel so that the muzzle end has two centres
+const bore = { ...boreFromMuzzle(flat, cfg.muzzleDepth || 0.012), ...(cfg.bore ? { x: cfg.bore[0], y: cfg.bore[1] } : {}) };
 let trigZ = cfg.triggerZ;
 if (cfg.triggerFrom) { const re = new RegExp(cfg.triggerFrom), b = sceneBox(flat.filter((n) => re.test(n.getName()))); trigZ = (b.mn[2] + b.mx[2]) / 2; }
 const shift = [-bore.x, -bore.y, trigZ !== undefined ? TRIGGER_Z - trigZ : 0];
@@ -77,7 +79,12 @@ for (const [re, f] of Object.entries(cfg.fix || {})) {
   const m = mul(compose([pv[0] + t[0], pv[1] + t[1], pv[2] + t[2]], rq, [1, 1, 1]), compose([-pv[0], -pv[1], -pv[2]], [0, 0, 0, 1], [1, 1, 1]));
   for (const n of flat) if (R.test(n.getName())) fn.transformMesh(n.getMesh(), m);
 }
-for (const [part, b] of Object.entries(cfg.split || {})) { const n = splitInside(flat, b, part); if (n) { flat.push(n); scene.addChild(n); } }
+// splitDrop = [part, ...]: pieces split out only to be deleted (stray geometry the artist left in the scene).
+for (const [part, b] of Object.entries(cfg.split || {})) {
+  const n = splitInside(flat, b, part);
+  if (n && (cfg.splitDrop || []).includes(part)) n.dispose();
+  else if (n) { flat.push(n); scene.addChild(n); }
+}
 const box = sceneBox(flat);
 console.log(`${id}: bore (src) x ${bore.x.toFixed(4)} y ${bore.y.toFixed(4)}, muzzle z ${(bore.z + shift[2]).toFixed(4)}; box [${box.mn.map((v) => v.toFixed(3))}]..[${box.mx.map((v) => v.toFixed(3))}] length ${(box.mx[2] - box.mn[2]).toFixed(3)} m; tris ${tris(doc)}`);
 if (args.includes('--measure')) { await IO.write(path.join(outDir, `${id}_measure.glb`), doc); process.exit(0); }
@@ -96,6 +103,7 @@ if (cfg.flatUv && !cfg.surfaces) for (const mesh of root.listMeshes()) for (cons
 }
 const atlasMat = cfg.surfaces ? null : await atlas(doc, cfg.atlasWork || 2048);
 if (cfg.darkenMetal && atlasMat) await darkenMetal(atlasMat, cfg.darkenMetal);
+if (cfg.walnut && atlasMat) await walnut(atlasMat, cfg.walnut);
 await doc.transform(fn.prune(), fn.dedup());
 // merge nodes of the same part into one node per part, the body into 'body'
 const groups = new Map();
@@ -210,6 +218,30 @@ async function darkenMetal(mat, k) {
     const m = Math.min(1, Math.max(0, (o[i + 2] / 255 - 0.3) / 0.4));
     for (let c = 0; c < 3; c++) b.data[i + c] = Math.round(b.data[i + c] * (1 - m + m * k[c]));
   }
+  bt.setImage(await sharp(b.data, { raw: b.info }).png().toBuffer());
+}
+// walnut = { tone: [r, g, b] (sRGB 0-255, the wood's mean colour), grain: contrast of the source's own figure }:
+// repaints strongly orange wood as oiled walnut. Wood is found by colour (warm, saturated, not metal); each wood
+// texel keeps its own lightness relative to the wood's mean, so the grain of the source stays.
+async function walnut(mat, k) {
+  const bt = mat.getBaseColorTexture(), ot = mat.getMetallicRoughnessTexture();
+  const b = await sharp(Buffer.from(bt.getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const o = ot ? await sharp(Buffer.from(ot.getImage())).resize(b.info.width, b.info.height).ensureAlpha().raw().toBuffer() : null;
+  const n = b.data.length / 4, wgt = new Float32Array(n), lum = new Float32Array(n);
+  let sum = 0, tot = 0;
+  for (let i = 0, p = 0; i < b.data.length; i += 4, p++) {
+    const r = b.data[i] / 255, g = b.data[i + 1] / 255, bl = b.data[i + 2] / 255, mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+    const sat = mx > 0 ? (mx - mn) / mx : 0, warm = r >= g && g >= bl ? 1 : 0, metal = o ? o[i + 2] / 255 : 0;
+    const w = warm * Math.min(1, Math.max(0, (sat - (k.sat ?? 0.25)) / 0.15)) * Math.min(1, Math.max(0, (0.5 - metal) / 0.2)) * Math.min(1, mx / 0.08);
+    wgt[p] = w; lum[p] = 0.2126 * r + 0.7152 * g + 0.0722 * bl; sum += w * lum[p]; tot += w;
+  }
+  const mean = tot ? sum / tot : 1, grain = k.grain ?? 1.2;
+  for (let i = 0, p = 0; i < b.data.length; i += 4, p++) {
+    if (!wgt[p]) continue;
+    const f = Math.pow(lum[p] / mean, grain);
+    for (let c = 0; c < 3; c++) b.data[i + c] = Math.round(Math.min(255, b.data[i + c] * (1 - wgt[p]) + k.tone[c] * f * wgt[p]));
+  }
+  console.log(`walnut: ${(100 * tot / n).toFixed(1)} % of the atlas is wood, mean lightness ${mean.toFixed(3)}`);
   bt.setImage(await sharp(b.data, { raw: b.info }).png().toBuffer());
 }
 // Starting values for the view-model hold (src/viewmodel_grips.js FP_GRIPS fields), derived from the anchors:

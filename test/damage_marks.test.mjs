@@ -98,8 +98,12 @@ test('sustained fire on one cell grows its chip through its bounded levels; timb
   assert.deepEqual(got.map((m) => m.r), DAMAGE.chips.radius);
   assert.ok(got.every((m) => m.x === got[0].x && m.y === got[0].y && m.z === got[0].z), 'one place: the first hit of the cell');
   assert.ok(got.every((m) => m.k === MARK_KIND.chip && m.c === C.render));
-  const steel = box(0, 0, 0, 1, 2, 1, { surface: 'metal' });
-  for (let i = 0; i < 40; i++) assert.equal(cc.hit(steel, 0, { x: 1, y: 1, z: 0.5 }, 30, i), null);
+  // sheet metal is punched through: it chips too (a class of its own); glass takes no marks
+  const steel = box(0, 0, 0, 1, 2, 1, { surface: 'metal' }), sc = [];
+  for (let i = 0; i < 40; i++) { const r = cc.hit(steel, 0, { x: 1, y: 1, z: 0.5 }, 30, i); if (r) sc.push(r); }
+  assert.ok(sc.length > 0 && sc.every((m) => m.c === C.metal && m.k === MARK_KIND.chip));
+  const pane = box(0, 0, 0, 1, 2, 1, { surface: 'glass' });
+  for (let i = 0; i < 40; i++) assert.equal(cc.hit(pane, 0, { x: 1, y: 1, z: 0.5 }, 30, i), null);
 });
 
 const rec = (s, x = 0, o = {}) => ({ x, y: 1, z: 2, f: 0, r: 0.5, c: 0, k: 0, seed: 7, u0: -1, u1: 1, v0: -1, v1: 1, s, ...o });
@@ -168,4 +172,13 @@ test('craters packed on one spot keep at most DAMAGE.marks.crowd + 1 layers, in 
     assert.ok(over.length < DAMAGE.marks.crowd, 'no kept mark has crowd newer craters near it');
   }
   assert.ok(a.list.length < recs.length);
+});
+
+test('bridged: the gaps of corrugated sheet in a mask are covered, a real edge stays', async () => {
+  const { bridged } = await import('../src/damage_skin.js');
+  const n = 8, m = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (const i of [0, 1, 4, 5]) m[j * n + i] = 255; // two ribs, a gap of two cells, nothing past column 5
+  const out = bridged(m, n, 4);
+  for (let j = 0; j < n; j++) { assert.equal(out[j * n + 2], 255); assert.equal(out[j * n + 3], 255); assert.equal(out[j * n + 6], 0); assert.equal(out[j * n + 7], 0); }
+  assert.deepEqual([...bridged(m, n, 1)], [...m], 'a gap wider than the reach stays open');
 });

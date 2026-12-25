@@ -18,7 +18,7 @@ attribute vec4 iTone;  // dust colour, opacity
 attribute vec3 iHeat;  // flame gain, local openness, floor height (m)
 uniform mat4 uToPrevClip;
 varying vec2 vUvA; varying vec2 vUvB; varying float vMix; varying vec2 vLocal;
-varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise;
+varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise; varying float vNear;
 #include <fog_pars_vertex>
 vec2 cellUv(float cell, vec2 q) {
   return (vec2(mod(cell, ${SHEET.cols}.0), ${SHEET.rows - 1}.0 - floor(cell / ${SHEET.cols}.0)) + q) / vec2(${SHEET.cols}.0, ${SHEET.rows}.0);
@@ -39,6 +39,8 @@ void main() {
   vLocal = position.xy * 2.0; vKind = iPlay.x; vTone = iTone; vHeat = iHeat.xy; vSpin = iPlay.z;
   vSoft = iPlay.x < 1.5 ? 1.0 / clamp(iPos.w * ${F.softShare.toFixed(3)}, 0.2, ${F.softMax.toFixed(2)}) : 0.0;
   // height over the floor in fade bands: an upright card must not end in a straight line on the ground
+  vNear = iPlay.x < 1.5 ? smoothstep(iPos.w * 0.12, iPos.w * 0.40, -mvPosition.z) : 1.0;
+  if (vNear <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vRise = (dot(viewMatrix[1].xyz, mvPosition.xyz - viewMatrix[3].xyz) - iHeat.z) / max(0.05, iPos.w * ${F.floorShare.toFixed(3)});
   #include <fog_vertex>
 }`;
@@ -47,14 +49,14 @@ const FRAG = /* glsl */`
 uniform sampler2D uMap; uniform sampler2D uDepthTex; uniform float uDepthMode;
 uniform vec3 uAmb; uniform float uSunPower;
 varying vec2 vUvA; varying vec2 vUvB; varying float vMix; varying vec2 vLocal;
-varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise;
+varying float vKind; varying vec4 vTone; varying vec2 vHeat; varying vec4 vPrevClip; varying float vSoft; varying float vSpin; varying float vRise; varying float vNear;
 #include <fog_pars_fragment>
 void main() {
   vec4 t = mix(texture2D(uMap, vUvA), texture2D(uMap, vUvB), vMix);
   vec3 glow = vec3(0.0), body; float a;
   vec3 light = uAmb * mix(0.62, 1.0, vHeat.y);
   if (vKind < 1.5) {
-    a = t.a * vTone.a;
+    a = t.a * vTone.a * vNear;
     a *= smoothstep(0.0, 1.0, vRise + 0.7 * (t.g - 0.35));
     if (a < 0.004) discard;
     float flame = max(smoothstep(0.03, 0.30, t.r - t.b), smoothstep(0.30, 0.75, t.b));
@@ -96,12 +98,23 @@ void main() {
 
 const NO_FLOOR = -1e4; // a burst in mid-air
 const newBall = () => ({ kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size0: 1, size1: 1, rot: 0, spin: 0, flip: 1,
-  start: 0, heat: 1, alpha: 1, open: 1, floor: NO_FLOOR, r: 1, g: 1, b: 1 });
-const DEFAULTS = Object.freeze({ kind: 0, size0: 1, delay: 0, rot: 0, spin: 0, flip: 1, start: 0, heat: 1, alpha: 1, open: 1, floor: NO_FLOOR });
+  start: 0, heat: 1, alpha: 1, open: 1, floor: NO_FLOOR, r: 1, g: 1, b: 1, flame: 0, drag: F.drag, end: SHEET.frames - 1, cut: F.smokeFrame });
+const DEFAULTS = Object.freeze({ kind: 0, size0: 1, delay: 0, rot: 0, spin: 0, flip: 1, start: 0, heat: 1, alpha: 1, open: 1, floor: NO_FLOOR, flame: 0, drag: F.drag, end: SHEET.frames - 1, cut: F.smokeFrame });
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Flipbook position (0..frames-1) at share t of the life: the burst is violent, the smoke unhurried.
 export const bookFrame = (t, start = 0) => Math.min(SHEET.frames - 1, start + (SHEET.frames - 1 - start) * Math.pow(Math.min(1, Math.max(0, t)), F.playPower));
+
+// The same with the flame given its own time: a detonation burns out in a fraction of a second whatever the
+// life of the smoke it leaves. Frames start..cut (F.smokeFrame: the first with no flame left) play over the
+// first `flame` seconds, the rest (soot thinning out) over what is left of the life. end: the last frame reached;
+// a flame-thrower gob sets an earlier cut and end, so it stays bright fire down the stream and stops short.
+export function timedFrame(age, life, flame, start = 0, end = SHEET.frames - 1, at = F.smokeFrame) {
+  const cut = Math.min(end, Math.max(start, at)), a = Math.max(0, age);
+  if (a < flame) return start + (cut - start) * Math.pow(a / flame, F.flamePower);
+  const rest = Math.max(1e-3, life - flame);
+  return Math.min(end, cut + (end - cut) * Math.pow(Math.min(1, (a - flame) / rest), F.smokePower));
+}
 
 export class Fireballs {
   // particles: src/fx_particles.js, whose light, sun and scene-depth uniforms are shared (same objects)
@@ -152,7 +165,8 @@ export class Fireballs {
     return true;
   }
 
-  // o: { kind, pos, vel?, life, size0?, size1, delay?, rot?, spin?, flip?, start?, heat?, alpha?, open?, floor?, color }
+  // o: { kind, pos, vel?, life, size0?, size1, delay?, rot?, spin?, flip?, start?, heat?, alpha?, open?, floor?, color,
+  //      flame? (s the flame frames take; 0: the whole book eased over the life), drag?, end? (last frame), cut? }
   spawn(o) {
     const q = { ...DEFAULTS, ...o };
     if (!(q.life > 0) || !Number.isFinite(q.pos.x + q.pos.y + q.pos.z)) return null;
@@ -164,6 +178,7 @@ export class Fireballs {
     b.vx = q.vel?.x || 0; b.vy = q.vel?.y || 0; b.vz = q.vel?.z || 0;
     b.age = -q.delay; b.life = q.life; b.size0 = q.size0; b.size1 = q.size1; b.rot = q.rot; b.spin = q.spin; b.flip = q.flip;
     b.start = q.start; b.heat = q.heat; b.alpha = q.alpha; b.open = q.open; b.floor = q.floor ?? NO_FLOOR; b.r = q.color.r; b.g = q.color.g; b.b = q.color.b;
+    b.flame = q.flame > 0 ? q.flame : 0; b.drag = q.drag >= 0 ? q.drag : F.drag; b.end = q.end; b.cut = q.cut;
     return b;
   }
 
@@ -174,13 +189,13 @@ export class Fireballs {
       const b = B[i];
       b.age += step;
       if (b.age >= b.life) continue;
-      const t = Math.max(0, b.age / b.life), slow = Math.exp(-F.drag * Math.max(0, b.age));
+      const t = Math.max(0, b.age / b.life), slow = Math.exp(-b.drag * Math.max(0, b.age));
       if (b.age > 0) { b.x += b.vx * slow * step; b.y += b.vy * slow * step; b.z += b.vz * slow * step; }
       const book = b.kind <= KIND.bookB, grow = 1 - (1 - t) ** 3;
       if (w !== i) { B[i] = B[w]; B[w] = b; }
       const j = w * 4;
       pos[j] = b.x; pos[j + 1] = b.y; pos[j + 2] = b.z; pos[j + 3] = b.size0 + (b.size1 - b.size0) * grow;
-      play[j] = b.kind; play[j + 1] = book ? bookFrame(t, b.start) : 0; play[j + 2] = b.rot + b.spin * t; play[j + 3] = b.flip;
+      play[j] = b.kind; play[j + 1] = !book ? 0 : b.flame > 0 ? timedFrame(b.age, b.life, b.flame, b.start, b.end, b.cut) : bookFrame(t, b.start); play[j + 2] = b.rot + b.spin * t; play[j + 3] = b.flip;
       tone[j] = b.r; tone[j + 1] = b.g; tone[j + 2] = b.b;
       tone[j + 3] = b.age < 0 ? 0 : b.alpha * (book ? 1 - smooth(F.fadeFrom, 1, t) : (1 - t) ** 1.5);
       heat[w * 3] = b.heat; heat[w * 3 + 1] = b.open; heat[w * 3 + 2] = b.floor;

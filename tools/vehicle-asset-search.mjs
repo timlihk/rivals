@@ -1,18 +1,15 @@
 // Sketchfab search helper for the real-vehicle asset pipeline.
 //   node tools/vehicle-asset-search.mjs "<query>" [--license=cc0|by] [--max=150000] [--n=24]
 //   node tools/vehicle-asset-search.mjs --info=<uid>     -> licence, author, face count of one model
-// Reads the API token from ~/.config/rivals/sketchfab-token at run time; never prints or stores it.
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+// Reads the API token from the environment variable SKETCHFAB_TOKEN; never prints or stores it.
 
 const API = 'https://api.sketchfab.com/v3';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 
 export function token() {
-  const t = fs.readFileSync(path.join(os.homedir(), '.config/rivals/sketchfab-token'), 'utf8').trim();
-  if (!t) throw new Error('empty Sketchfab token file');
+  const t = (process.env.SKETCHFAB_TOKEN || '').trim();
+  if (!t) throw new Error('SKETCHFAB_TOKEN is not set');
   return t;
 }
 export async function api(url) {

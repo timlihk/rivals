@@ -111,7 +111,7 @@ test('the loadout picker credits come from the same module', async () => {
   const mine = CREDITS.find((s) => s.title === 'Service weapon models').items;
   const hrefs = [];
   walk(details, (n) => { if (n.tagName === 'A') hrefs.push(n.href); });
-  assert.equal(mine.length, 7);
+  assert.equal(mine.length, 11); // the seven service weapons and the four models of the built-in guns
   for (const it of mine) assert.ok(hrefs.includes(it.url), it.asset + ' link missing');
   assert.ok(hrefs.includes(LICENCES.find((l) => l.name === 'CC BY 4.0').url), 'licence link missing');
 });

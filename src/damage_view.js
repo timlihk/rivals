@@ -9,6 +9,7 @@ import { FRAMES } from './damage_marks.js';
 import { tierCap } from './config_fx_tablet.js';
 import { withAO } from './materials.js';
 import { maskFor } from './damage_skin.js';
+import { litByMap } from './struct_light.js';
 import { MASK_N, MASK_TILES, MASK_SIZE, DMG_VERT_HEAD, DMG_VERT_BODY, DMG_VERT_PULL, DMG_FRAG_HEAD, DMG_FRAG_MAP, DMG_FRAG_ROUGH, DMG_FRAG_METAL, DMG_FRAG_NORMAL, DMG_FRAG_AO, DMG_LIT_OPEN, DMG_FRAG_UNLIT } from './damage_shader.js';
 
 const MAX = Math.max(...Object.values(DAMAGE.marks.show));
@@ -26,6 +27,7 @@ export function damageMaterial() {
   mat.name = 'building damage';
   const bump = { value: DAMAGE.marks.bump }, mask = { value: null };
   mat.userData.dmgMask = mask;   // the coverage-mask atlas (DamageView)
+  mat.userData.dmgBump = bump;
   withAO(mat, 'dmg', (sh) => {
     sh.uniforms.uDmgBump = bump;
     sh.uniforms.uDmgMask = mask;
@@ -45,7 +47,7 @@ export function damageMaterial() {
       .replace('#include <aomap_fragment>', DMG_FRAG_UNLIT + '#include <aomap_fragment>\n' + DMG_FRAG_AO);
   });
   mat.userData.noAO = true;
-  return mat;
+  return litByMap(mat); // (the map's own lamp and room light: src/struct_light.js)
 }
 
 export class DamageView {

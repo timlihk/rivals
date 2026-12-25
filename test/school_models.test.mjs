@@ -30,8 +30,9 @@ test('school models: the placements fit the desk collider and the rooms', () => 
   for (const k of schoolBlocks()) for (const v of k.voids) if (v[6] === 'class' || v[6] === 'lab') assert.ok(v[3] - v[2] - SC_MODEL.fan.drop > 2.6, 'head room under a fan');
 });
 
-test('school models: the school prop group is on disk, credited, and the only one the map asks for', () => {
-  assert.equal(MAP_PROPS.school, 'school');
+test('school models: the school prop group is on disk, credited, and the only embedded one the map asks for', () => {
+  // 'school' is its embedded furniture; the round 4 coach and model trees are packs only (test/f4_props.test.mjs)
+  assert.equal(MAP_PROPS.school, 'school f4school f4near');
   const credits = fs.readFileSync(new URL('CREDITS.md', root), 'utf8');
   for (const key of PROP_GROUPS.school) {
     assert.ok(fs.statSync(new URL(`assets/props/${key}.glb`, root)).size > 1000, key);

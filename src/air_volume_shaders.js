@@ -161,7 +161,7 @@ void airOut(ivec2 p, vec4 a, float ao) {
 float aoAt(ivec2 p) {
   if (aoOn < 0.5) return 1.0;
   vec2 uv = min((vec2(p) + 0.5) / uZRect * uAoK, uAoMax);
-  return mix(1.0, texture2D(tAo, uv).r, aoMix);
+  return max(0.0, mix(1.0, texture2D(tAo, uv).r, aoMix)); // aoMix may exceed 1 (src/config_photo.js PHOTO_AO)
 }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy), last = ivec2(uAirRect) - 1;

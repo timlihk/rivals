@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { hookTree } from './gi_shader.js';
 import { EFFECTS, NET } from './config.js';
+import { ROCKET_TRAIL as TRAIL } from './fx_look.js';
+import { TILE } from './fx_atlas.js';
 import { buildArrow, buildBolt, buildRocket } from './models.js';
 import { compileAsyncCapped } from './load_warm.js';
 import { blast } from './blast.js';
@@ -151,6 +153,9 @@ export class Projectiles {
     const dx = p.vel.x / sp, dy = p.vel.y / sp, dz = p.vel.z / sp;
     let maxT = step, world = false, who = null, zone = null, point = null;
     if (g.physics.raycast(p.pos.x, p.pos.y, p.pos.z, dx, dy, dz, step + SKIN, _hit)) { maxT = Math.max(0, _hit.t - SKIN); world = true; }
+    // an armed rocket crossing a hut that has been blown open bursts among what is left in it (src/struct_fire.js snag)
+    let snag = false;
+    if (explodes(p) && isArmed(p.travel, p.def)) { const st = g.destruct?.struct?.snag?.(p.pos.x, p.pos.y, p.pos.z, dx, dy, dz, maxT) ?? -1; if (st >= 0 && st < maxT) { maxT = st; world = true; snag = true; } }
     // the shooter's targets, plus the shooter itself for a disc that has bounced (its own client only)
     const R = g.roster, h = R.rayHit(p.owner, p.pos.x, p.pos.y, p.pos.z, dx, dy, dz, maxT);
     if (h) { maxT = h.t; who = h.c; zone = h.zone; point = h.point; }
@@ -175,7 +180,7 @@ export class Projectiles {
     if (explodes(p)) {
       // a rocket that has not flown its arming distance only hits what it touches: no blast at all
       const armed = isArmed(p.travel + maxT, p.def);
-      if (armed) this._end(p, _v.addScaledVector(_dir, -0.15), world && !who ? _hit : null);
+      if (armed) this._end(p, _v.addScaledVector(_dir, -0.15), world && !who && !snag ? _hit : null);
       else {
         if (who) this._impact(p, who, zone, _v);
         else g.fx.impact(_v, _hit.nx, _hit.ny, _hit.nz, _hit.solid ? _hit.solid.surface : 'wood', false, _hit.solid, flyOf(p));
@@ -268,12 +273,22 @@ export class Projectiles {
   // thick white motor smoke that hangs in the air, and the glowing exhaust
   _trail(p, dt) {
     const fx = this.game.fx;
-    p.trail -= dt;
-    if (p.trail > 0) return;
-    p.trail = EFFECTS.rocketTrail;
-    _dir.copy(p.vel).normalize();
+    // Puffs are laid by distance flown (a fast rocket used to leave a row of separate beads), each as wide as
+    // the gap to the next, in the photographed smoke of the particle atlas, lit and blown like any other smoke.
+    const gap = TRAIL.gap[fx.quality] || TRAIL.gap.tablet, sp = p.vel.length(), G = TRAIL.glow;
+    _dir.copy(p.vel).divideScalar(sp || 1);
+    const smoke = this._smoke || (this._smoke = new THREE.Color(...TRAIL.color));
+    const wind = fx.sourceWind ? fx.sourceWind(p.pos) : 1, open = fx.sourceOpen ? fx.sourceOpen(p.pos) : 1;
+    p.trail -= sp * dt;
+    for (let back = -p.trail, n = 0; p.trail <= 0 && n < 8; p.trail += gap, back -= gap, n++) {
+      _v.copy(p.pos).addScaledVector(_dir, -0.3 - Math.max(0, back));
+      const r = () => (Math.random() - 0.5) * TRAIL.spread;
+      fx.spawn({ pos: _v, vel: _h.set(-_dir.x * TRAIL.kick + r(), -_dir.y * TRAIL.kick + r() + TRAIL.rise, -_dir.z * TRAIL.kick + r()), life: TRAIL.life[0] + Math.random() * TRAIL.life[1],
+        size0: gap * TRAIL.size0, size1: TRAIL.size1[0] + Math.random() * TRAIL.size1[1], color: smoke, alpha: TRAIL.alpha, drag: TRAIL.drag, hold: TRAIL.hold,
+        tile: n & 1 ? TILE.billow : TILE.vapour, rotVel: (Math.random() - 0.5) * 1.2, gravity: -0.12, wind, open, warm: 0.5, warmDur: 0.12 });
+    }
+    if (p.trail <= 0) p.trail = gap; // a long stall: do not owe the rest
     _v.copy(p.pos).addScaledVector(_dir, -0.3);
-    fx.spawn({ pos: _v, vel: _h.set(-_dir.x * 2 + (Math.random() - 0.5), (Math.random() - 0.5) * 0.6 + 0.15, -_dir.z * 2 + (Math.random() - 0.5)), life: 1.6 + Math.random() * 0.8, size0: 0.22, size1: 1.5, color: this._smoke || (this._smoke = new THREE.Color(0.62, 0.61, 0.6)), alpha: 0.7, drag: 1.4, map: fx.S.smoke, rotVel: (Math.random() - 0.5) * 1.5 });
-    fx.spawn({ pos: _v, life: 0.14, size0: 0.55, size1: 0.12, color: this._glow || (this._glow = new THREE.Color(5, 2.6, 0.8)), additive: true, map: fx.S.glow });
+    fx.spawn({ pos: _v, life: G.life, size0: G.size[0], size1: G.size[1], color: this._glow || (this._glow = new THREE.Color(...G.color)), additive: true, map: fx.S.glow });
   }
 }

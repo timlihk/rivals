@@ -98,8 +98,38 @@ void gunRainSurface(vec3 op, vec3 on, float wet, float t, float ao, out float fi
   film = w * (0.30 + 0.70 * up);
 }`;
 
+// Surface tuning (2026-12-25 photo review): what the eye reads on a real gun is a change of
+// gloss; printed into the colour the same marks read as camouflage, and studs or pebbles a millimetre and more
+// across make a moulded stock look knitted.
+export const GUN_SURFACE = Object.freeze({
+  edgeLo: 300, edgeHi: 1100,     // curvature (1/m) where edge wear starts and is full: radii under about 3 mm
+  studPerM: 2300, studRise: 0.15, // moulded polymer texture: cells per metre, height share
+  pebblePerM: 1100, pebbleRise: 0.07, pebbleTone: 0.03, // cast / painted housings
+  scratchWear: 0.45,             // share of the scratch map that shows as bare metal
+  blotchTone: 0.10, grimeTone: 0.30, oilTone: 0.28, // how much smudges, grime and oil darken the colour
+  blastRise: 0.10,               // height share of the bead-blast speckle
+  woodRings: 150, woodRingTone: 0.30,
+});
+const GS = GUN_SURFACE;
+const SURFACE_GLSL = `
+#define GUN_EDGE_LO ${gf(GS.edgeLo)}
+#define GUN_EDGE_HI ${gf(GS.edgeHi)}
+#define GUN_STUD_PER_M ${gf(GS.studPerM)}
+#define GUN_STUD_RISE ${gf(GS.studRise)}
+#define GUN_PEBBLE_PER_M ${gf(GS.pebblePerM)}
+#define GUN_PEBBLE_RISE ${gf(GS.pebbleRise)}
+#define GUN_PEBBLE_TONE ${gf(GS.pebbleTone)}
+#define GUN_SCRATCH_WEAR ${gf(GS.scratchWear)}
+#define GUN_BLOTCH_TONE ${gf(GS.blotchTone)}
+#define GUN_GRIME_TONE ${gf(GS.grimeTone)}
+#define GUN_OIL_TONE ${gf(GS.oilTone)}
+#define GUN_BLAST_RISE ${gf(GS.blastRise)}
+#define GUN_WOOD_RINGS ${gf(GS.woodRings)}
+#define GUN_WOOD_RING_TONE ${gf(GS.woodRingTone)}
+`;
+
 const FS_DECL = `#include <common>
-uniform sampler2D uDetail; uniform sampler2D uSmudge; uniform float uTri; uniform vec3 uWearCol; uniform float uWearK;
+${SURFACE_GLSL}uniform sampler2D uDetail; uniform sampler2D uSmudge; uniform float uTri; uniform vec3 uWearCol; uniform float uWearK;
 uniform float uScratch; uniform float uGrain; uniform float uBump; uniform float uWearMetal; uniform float uEdge; uniform float uGrime;
 uniform float uMachine; uniform float uFinish; uniform vec3 uFinCol; uniform float uSmear; uniform float uAOk; uniform vec3 uDustCol;
 uniform float uPoly; uniform float uCast; uniform float uGearWet; uniform float uWxTime; uniform float uWeaponFx;
@@ -145,8 +175,8 @@ float gunCurv = length(fwidth(gunN)) / max(length(fwidth(vOP)), 1e-6);
 gunAO = mix(1.0, vGD.z, uAOk);
 // Coherent wear mask: the low-frequency oil/oxide smudge breaks the edge wear into worn zones and keeps
 // the fine blotch/speckle octaves out of chamfer strips, so edges wear as clean metal instead of crackle.
-float gunChip = smoothstep(0.25, 0.60, gunSm.r * 0.86 + gunDet.b * 0.14);
-float gunEdge = smoothstep(135.0, 520.0, gunCurv) * gunChip * uEdge * smoothstep(0.28, 0.72, gunAO);
+float gunChip = smoothstep(0.40, 0.78, gunSm.r * 0.86 + gunDet.b * 0.14);
+float gunEdge = smoothstep(GUN_EDGE_LO, GUN_EDGE_HI, gunCurv) * gunChip * uEdge * smoothstep(0.28, 0.72, gunAO);
 float gunId = floor(vGD.y + 0.5);
 float gunHas = step(0.5, gunId);
 gunPat=1.; gunPatK=0.;
@@ -155,32 +185,32 @@ gunH = 0.0;
 gunStudVis = 1.0; gunPartLine = 0.0; gunGritV = 0.5;
 gunFilm = 0.0; gunBeadH = 0.0; gunDropMask = 0.0; gunRunMask = 0.0; gunBrushV = 0.5; gunPeb = 0.5; gunPebVis = 0.0;
 float gunBevelWear = vGD.x * (0.10 + 0.62 * gunChip);
-gunWear = clamp(gunBevelWear + gunEdge * 1.00 + gunDet.g * uScratch * (0.35 + 0.65 * gunFine)
+gunWear = clamp(gunBevelWear + gunEdge * 1.00 + gunDet.g * uScratch * GUN_SCRATCH_WEAR * (0.35 + 0.65 * gunFine)
   + gunHas * step(gunId, 2.5) * smoothstep(0.75, 1.0, gunPat) * gunPatK * 0.6, 0.0, 1.0) * uWearK;
 gunGrime = (1.0 - clamp(vGD.x + gunEdge, 0.0, 1.0)) * smoothstep(0.40, 0.85, 1.0 - gunDet.b * 0.7 + (1.0 - gunAO) * 0.45) * uGrime;
 gunDust = clamp(smoothstep(0.18, 0.72, 1.0 - gunAO) * (0.60 + gunSm.g * 0.95) * (0.55 + 0.45 * max(0.0, gunN.y)) + gunHas * (1.0 - gunPat) * gunPatK * 0.35, 0.0, 1.0) * uGrime;
 if (uWeaponFx > 0.5) {
   gunGritV = mix(gunDet.r, gunSm.a, 0.55);
   if (uPoly > 0.01) {
-    vec2 studP = vec2(vOP.z + 0.57 * vOP.x, vOP.y + 0.43 * vOP.x) * 870.0;
+    vec2 studP = vec2(vOP.z + 0.57 * vOP.x, vOP.y + 0.43 * vOP.x) * GUN_STUD_PER_M;
     gunStudVis = 1.0 - smoothstep(0.32, 0.95, length(fwidth(studP)));
     vec2 scId = floor(studP), scF = fract(studP);
     vec2 scJ = vec2(gunHash21(scId), gunHash21(scId + 29.1)) - 0.5;
     float stud = max(0.0, 1.0 - length(scF - 0.5 - scJ * 0.28) * 2.15) * gunStudVis * uPoly;
-    gunH += (stud - 0.22 * gunStudVis * uPoly) * 0.42;
+    gunH += (stud - 0.22 * gunStudVis * uPoly) * GUN_STUD_RISE;
   }
   if (uCast > 0.01) {
     // Coarse moulded pebble grain readable at arm's length (high tier); the fine studs above keep the
     // close-up. It fades toward a roughness fold on tablet where the extra procedural work is skipped.
 #ifndef GUN_TABLET
-    vec2 pebP = vec2(vOP.z + 0.41 * vOP.x, vOP.y - 0.37 * vOP.x) * 240.0;
+    vec2 pebP = vec2(vOP.z + 0.41 * vOP.x, vOP.y - 0.37 * vOP.x) * GUN_PEBBLE_PER_M;
     gunPebVis = 1.0 - smoothstep(0.45, 1.35, length(fwidth(pebP)));
     vec2 pbId = floor(pebP), pbF = fract(pebP);
     vec2 pbJ = vec2(gunHash21(pbId), gunHash21(pbId + 31.7)) - 0.5;
     float pebD = length(pbF - 0.5 - pbJ * 0.30) * 2.0;
     float peb = 1.0 - smoothstep(0.35, 1.0, pebD);
     gunPeb = mix(0.5, peb * peb * (3.0 - 2.0 * peb), gunPebVis);
-    gunH += (gunPeb - 0.42) * 0.85 * uCast;
+    gunH += (gunPeb - 0.42) * GUN_PEBBLE_RISE * uCast;
 #endif
     float fwX = max(fwidth(vOP.x), 1e-5);
     gunPartLine = (1.0 - smoothstep(0.00035, 0.00115 + fwX * 1.4, abs(vOP.x)))
@@ -196,29 +226,39 @@ if (uWeaponFx > 0.5) {
   diffuseColor.rgb *= 0.86 + br * 0.28;
   gunH += (br - 0.5) * 0.16 * gunFine;
 #elif defined(GUN_WOOD)
-  float warp = texture2D(uDetail, vec2(vOP.z * 1.2, (vOP.y + vOP.x * 0.6) * 2.0)).b;
-  float ring = fract((vOP.y * 0.9 + vOP.x * 0.35) * 420.0 + warp * 5.0 + vOP.z * 6.0);
-  float late = smoothstep(0.0, 0.12, ring) * (1.0 - smoothstep(0.22, 0.5, ring));
+  // Walnut: growth rings run down the stock as long, soft streaks of uneven width (two warps, one slow and one
+  // quick), over broad darker figure; pores are fine dashes along the grain. Low contrast: a finished stock is
+  // read by its sheen and its figure, not by drawn lines.
+  float warp = texture2D(uDetail, vec2(vOP.z * 0.9, (vOP.y + vOP.x * 0.6) * 1.6)).b;
+  float warp2 = texture2D(uSmudge, vec2(vOP.z * 2.3 + 0.37, (vOP.y * 0.8 - vOP.x * 0.5) * 5.0)).g;
+  float ringX = (vOP.y * 0.9 + vOP.x * 0.35) * GUN_WOOD_RINGS + warp * 7.0 + warp2 * 2.2 + vOP.z * 3.0;
+  float ring = fract(ringX);
+  float ringW = 0.30 + 0.45 * gunHash21(vec2(floor(ringX), 3.7));
+  float late = smoothstep(0.0, 0.5 * ringW, ring) * (1.0 - smoothstep(ringW * 0.6, ringW, ring));
   float pores = texture2D(uDetail, vec2(vOP.z * 0.6, (vOP.y * 0.7 + vOP.x) * 60.0)).r;
   float fig = texture2D(uDetail, vec2(vOP.z * 0.5 + 0.2, (vOP.y + vOP.x) * 6.0)).b;
+  float fig2 = texture2D(uSmudge, vec2(vOP.z * 0.35 + 0.6, (vOP.y - vOP.x * 0.7) * 2.2)).r;
   float woodVis = 1.0 - smoothstep(1.2, 4.5, gunTexel);
-  float wk = clamp(late * 0.48 * woodVis + (pores - 0.5) * 0.42 * gunFine + (fig - 0.42) * 0.85, 0.0, 1.0);
+  float wk = clamp(late * GUN_WOOD_RING_TONE * woodVis + (pores - 0.5) * 0.30 * gunFine + (fig - 0.42) * 0.55 + (fig2 - 0.45) * 0.50, 0.0, 1.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, uFinCol, wk);
-  gunH += ((pores - 0.5) * 0.42 * gunFine - late * 0.16 * woodVis);
+  diffuseColor.rgb *= 0.90 + 0.22 * fig2;
+  gunH += ((pores - 0.5) * 0.42 * gunFine - late * 0.05 * woodVis);
 #elif defined(GUN_BLASTED)
-  diffuseColor.rgb *= 0.92 + gunSm.a * 0.16;
-  gunH += (gunSm.a - 0.5) * 0.50 * gunFine + (gunGritV - 0.5) * 0.24 * gunFine * step(0.5, uWeaponFx);
+  // bead-blasted metal is a satin sheen: the speckle map is a millimetre a texel at arm's length, so as a
+  // height it drew a weave across sight mounts and receivers
+  diffuseColor.rgb *= 0.97 + gunSm.a * 0.06;
+  gunH += (gunSm.a - 0.5) * GUN_BLAST_RISE * gunFine + (gunGritV - 0.5) * 0.10 * gunFine * step(0.5, uWeaponFx);
 #endif
 gunOil = smoothstep(0.20, 0.64, gunSm.r) * uSmear;
 diffuseColor.rgb *= (1.0 + (gunDet.r - 0.5) * uGrain * gunFine)
-  * (1.0 + (gunSm.r - 0.40) * 0.30 * (1.0 - 0.6 * gunWear)) * (1.0 - gunGrime * 0.56);
-diffuseColor.rgb *= mix(1.0, 0.80, gunOil * 0.55);
+  * (1.0 + (gunSm.r - 0.40) * GUN_BLOTCH_TONE * (1.0 - 0.6 * gunWear)) * (1.0 - gunGrime * GUN_GRIME_TONE);
+diffuseColor.rgb *= mix(1.0, 0.80, gunOil * GUN_OIL_TONE);
 diffuseColor.rgb *= mix(1.0, mix(0.8, 0.5 + 0.5 * gunPat, gunPatK), gunHas);
 diffuseColor.rgb = mix(diffuseColor.rgb, uWearCol, gunWear);
 diffuseColor.rgb = mix(diffuseColor.rgb, uDustCol, gunDust * 0.45);
 if (uWeaponFx > 0.5) {
   if (uCast > 0.01) {
-    diffuseColor.rgb *= 1.0 + (gunPeb - 0.42) * 0.38 * uCast;
+    diffuseColor.rgb *= 1.0 + (gunPeb - 0.42) * GUN_PEBBLE_TONE * uCast;
     diffuseColor.rgb *= 1.0 - gunPartLine * 0.24;
   }
   float porous = 1.0 - 0.55 * uWearMetal;

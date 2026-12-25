@@ -12,6 +12,7 @@ import { clampToFace } from './impact_material.js';
 const ZAX = new THREE.Vector3(0, 0, 1);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const METAL_SKY = 0.3; // how much of the image-based sky light a metallic hole decal mirrors
 const LOOK = { // per material: roughness, metalness
   concrete: [0.95, 0], metal: [0.35, 0.75], wood: [0.85, 0], dirt: [1, 0], glass: [0.15, 0], rubber: [0.9, 0],
 };
@@ -27,7 +28,9 @@ export class BulletHoles {
       const [rough, metal] = LOOK[mat] || LOOK.concrete;
       const relief=reliefMaps(mat);
       const material = new THREE.MeshStandardMaterial({ map:relief?.map || holeTexture(mat), normalMap:relief?.normalMap || null, transparent: true, depthWrite: false, roughness: rough, metalness: metal,
-        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+        // (bare metal mirrors the sky at full strength wherever it is: in shade and indoors its ring glowed white)
+        envMapIntensity: metal ? METAL_SKY : 1 });
       const ring = {value:new THREE.Vector2(0,MAX)};
       material.onBeforeCompile = shader => {
         shader.uniforms.holeRing=ring;

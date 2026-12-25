@@ -505,5 +505,14 @@
    "Savva Zakharov"
   ],
   "bytes": 285720
+ },
+ "f4_chair": {
+  "key": "f4_chair",
+  "id": "plastic_monobloc_chair_01",
+  "name": "Plastic Monobloc Chair 01",
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "bytes": 181000
  }
 }

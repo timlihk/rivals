@@ -1,5 +1,5 @@
 // Ride structures of Headland Park, all generic procedural designs (NO real brand/ride copies, NO animals):
-//   - a seaside carousel with striped conical canopy, brass poles & stylized boat/carriage seats;
+//   - a seaside carousel with a striped canvas top, brass poles & little boats (src/oceanpark_carousel.js);
 //   - the swing tower with striped umbrella canopy & 16 double-chain chair swings;
 //   - the overhead roller coaster on real A-frame steel support bents with a parked closed-day train;
 //   - the landmark Ferris wheel in the south-east backdrop rising cleanly above the coastal ridge.
@@ -15,6 +15,7 @@ import { lerp } from './mathx.js';
 import { parkDetail } from './oceanpark_detail.js';
 import { swingDetail, carouselDetail, catwalkSegment, bentDetail, carDetail } from './oceanpark_ride_detail.js';
 import { OP_RIDE_DETAIL } from './oceanpark_geo_config.js';
+import { carouselBody } from './oceanpark_carousel.js';
 
 // Catmull-Rom through pts ([x, y, z] ...), one point every `step` metres.
 function smooth(pts, step) {
@@ -61,37 +62,17 @@ function stripedCanopy(b, matA, matB, x, y, z, r, h, wedges = 12) {
 //    and brass spire, 10 vertical brass poles, and stylized miniature boats/carriages (strictly NO animals).
 function carousel(b, M, P) {
   const g = oceanparkGround(), C = R.carousel, y = g.groundY(C.x, C.z);
-  const red = opPaint(M, OP_PAINT.ride, 0), cream = opPaint(M, OP_PAINT.ride, 4);
-  const blue = opPaint(M, OP_PAINT.ride, 1), gold = opPaint(M, OP_PAINT.ride, 2), teal = opPaint(M, OP_PAINT.ride, 3);
+  const cream = opPaint(M, OP_PAINT.ride, 4);
   // Stepped circular base deck + ornamental rim
   b.add(P.kerb, place(cylGeo(C.r + 0.55, C.r + 0.7, 0.2, 24), C.x, y + 0.1, C.z));
   b.add(P.hoist, place(cylGeo(C.r, C.r + 0.08, C.deckH, 24), C.x, y + C.deckH / 2 + 0.06, C.z));
   b.collider(C.x - C.r * 0.85, y, C.z - C.r * 0.85, C.x + C.r * 0.85, y + C.deckH + 0.04, C.z + C.r * 0.85, { surface: 'wood' });
-  // Central ornate fluted column with brass trim rings (solid cover in the middle of the carousel)
+  // Centre drum (solid cover in the middle of the carousel)
   const colY = y + C.deckH, colH = C.h - C.deckH;
-  b.add(cream, place(cylGeo(0.95, 1.05, colH, 16), C.x, colY + colH / 2, C.z));
-  for (const ry of [0.25, colH * 0.5, colH - 0.3]) b.add(P.brass, place(cylGeo(1.06, 1.06, 0.14, 16), C.x, colY + ry, C.z));
+  b.add(cream, place(cylGeo(0.95, 0.95, colH - 0.3, 20), C.x, colY + (colH - 0.3) / 2, C.z));
   b.collider(C.x - 1.0, y, C.z - 1.0, C.x + 1.0, y + C.h, C.z + 1.0, { surface: 'concrete' });
-  // Striped conical canopy roof + scalloped valance rim + finial spire
-  const eaveY = y + C.h;
-  stripedCanopy(b, red, cream, C.x, eaveY, C.z, C.r + 0.65, C.roofH, 12);
-  b.add(gold, place(cylGeo(C.r + 0.68, C.r + 0.68, 0.42, 24), C.x, eaveY - 0.18, C.z));
-  b.add(red, place(cylGeo(C.r + 0.72, C.r + 0.72, 0.1, 24), C.x, eaveY - 0.4, C.z));
-  b.add(P.brass, place(cylGeo(0.06, 0.16, 1.5, 10), C.x, eaveY + C.roofH + 0.7, C.z));
-  // 10 brass poles + stylized coastal carriages / miniature sailboats (NO animals!)
-  const seatMats = [blue, red, gold, teal];
-  for (let i = 0; i < C.poles; i++) {
-    const a = (i / C.poles) * Math.PI * 2, pr = C.r * 0.74;
-    const px = C.x + Math.cos(a) * pr, pz = C.z + Math.sin(a) * pr;
-    b.add(P.brass, place(cylGeo(0.04, 0.04, colH, 8), px, colY + colH / 2, pz));
-    const sy = colY + 0.75 + (i % 2) * 0.42;
-    const mat = seatMats[i % seatMats.length];
-    // Tangential carriage / boat hull facing along the spin direction
-    const ry = -a;
-    b.add(mat, place(boxGeo(0.62, 0.48, 1.32, 0.06), px, sy, pz, ry));
-    b.add(cream, place(boxGeo(0.54, 0.28, 0.75, 0.04), px, sy + 0.34, pz, ry));
-    b.add(P.brass, place(boxGeo(0.68, 0.06, 1.38, 0.01), px, sy + 0.24, pz, ry));
-  }
+  // canvas top, rounding boards, sweeps, poles and boats: src/oceanpark_carousel.js
+  carouselBody(b, M, P, C, y);
   // Low perimeter safety stanchions round the deck (with two open entry gaps east/west)
   for (let i = 0; i < 16; i++) {
     if (i === 0 || i === 8) continue;

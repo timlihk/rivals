@@ -317,6 +317,7 @@ export const AI_SPECIALS = {
   },
   think: 0.8, deployDelay: 2.2, grappleMin: 2, grappleMax: 25,
   hookRise: 1.3, hookEdge: 0.18, hookHold: 1.8, hookSteps: 10,
+  hookTurn: 1.8, // s a bot may take to turn to the ledge before the hook is given up
   droneTeamGap: 22, droneRepeat: 65, droneMax: 5, droneTick: 1 / 15, droneHeight: 3, scoutMin: 5, scoutAge: 8,
   diveRange: 12, droneSafeTime: 1, scanArc: 0.35, scanRate: 2,
   // the drone gun: shoot an enemy in the drone's sight inside this range (m); dive only to finish one at or

@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeFace } from './soldier_face.js';
 import { EYE, HEADS } from './soldier_look_config.js';
 import { lookAttribute } from './soldier_look.js';
+import { kitGeometry, paintKitPatch } from './soldier_kit.js';
 
 export const ATLAS_W = 2048, ATLAS_H = 2048;
 // material name -> [x, y, w, h] in atlas pixels, roughness, colour multiplier (sRGB)
@@ -21,6 +22,8 @@ export const ATLAS = {
   white: { rect: [1280, 1024, 64, 64], rough: 0.9, col: 1.0 },
   // the eyeballs' own patch, painted by soldier_face.js (their island of the head sheet, EYE.zoom times larger)
   eye: { rect: [1344, 1024, 2 * EYE.radius * EYE.zoom, 2 * EYE.radius * EYE.zoom], rough: EYE.rough, col: 1.0 },
+  // carried kit (pack, pouches, scarf, knee pads), painted by soldier_kit.js
+  kit: { rect: [1024, 1216, 512, 320], rough: 0.92, col: 1.0 },
 };
 const ROUGH_DIV = 4; // roughness atlas is ATLAS / 4
 const GEAR_DARK = [0.07, 0.17]; // luminance (0..1): fully hard gear below the first, cloth above the second
@@ -182,6 +185,7 @@ export function buildAtlasCanvases(mats, k = 1, faces = null) {
     rc.fillStyle = `rgb(${g},${g},${g})`;
     rc.fillRect(Math.round(a.rect[0] * d), Math.round(a.rect[1] * d), Math.max(1, Math.round(a.rect[2] * d)), Math.max(1, Math.round(a.rect[3] * d)));
   }
+  paintKitPatch(cc, rc, ATLAS.kit.rect, k, ROUGH_DIV);
   drawHeadSlots(cc, nc, rc, k, faces);
   hardGear(cc, rc, rough, k);
   bakeClothRoughness(rc, k);
@@ -318,6 +322,17 @@ export function mergeSoldier(scene, k = 1, faces = null) {
     ranges[m.material.name] = [first, g.index.count];
     first += g.index.count;
     geos.push(g);
+  }
+  // carried kit: placed on the body's own surface in the bind pose, then returned to the mesh's space
+  {
+    const src = meshes[0], n = geos.reduce((s, g) => s + g.attributes.position.count, 0), P = new Float32Array(n * 3), v = new THREE.Vector3();
+    let at = 0;
+    for (const g of geos) for (let i = 0; i < g.attributes.position.count; i++) { v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(src.bindMatrix).toArray(P, at); at += 3; }
+    const kit = kitGeometry(geos[0], P, src.skeleton, (u, w, out) => atlasUV('kit', u, w, out));
+    const inv = new THREE.Matrix4().copy(src.bindMatrix).invert();
+    kit.attributes.position.applyMatrix4(inv); kit.attributes.normal.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(inv));
+    ranges.kit = [first, kit.index.count];
+    geos.push(kit);
   }
   const merged = mergeGeometries(geos, false);
   if (!merged) throw new Error('Soldier model: could not merge the avatar meshes');

@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { carve, fanCount } from './struct_math.js';
 
 const SLICE = 1024;        // triangles between two yields
+const CARVE_MS = 3;        // carving work between two yields
 const RING_PASSES = 4;     // rounds of "shares a vertex with a removed triangle"
 const RING_MAX = 6000;     // a mesh whose ring grows past this is one smooth surface: left alone
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -101,9 +102,12 @@ export class CutWorld {
   // [{ planes, box, fresh }] are removed from it. A generator (yields while scanning); returns
   // { tris, removed: [{ mesh, polys, all }] (per visible mesh: what the fresh prisms took, and every triangle
   // touched), hidden, rejected }. accept(result): called before anything changes; false leaves the world as it was.
+  // loose ({ box, pick, ready }, optional): sets of joined triangles lying wholly in loose.box are handed to
+  // loose.pick (a generator), which returns those to remove whole; loose.ready(result) is called once the cut is
+  // accepted, one slice before it is applied.
   // A region cut before is cut afresh from the whole wall (its earlier state stays on screen until the new one
   // is ready: the arrays are put back for the scan, the GPU copy is only replaced at the end).
-  *cut(key, box, prisms, accept = null) {
+  *cut(key, box, prisms, accept = null, loose = null) {
     const root = this.game.world, t0 = performance.now();
     if (!root || typeof root.traverse !== 'function') return { tris: 0, removed: [], hidden: 0, scanned: 0, none: true };
     const old = this.regions.get(key);
@@ -114,6 +118,18 @@ export class CutWorld {
     this.stats.phase = 'scan';
     const found = [];
     let scanned = 0;
+    // loose pieces (loose: { box, pick }): every triangle with a corner in loose.box is joined to those it shares
+    // a corner's place with (to the centimetre, across meshes and their copies for other passes)
+    const W = loose && loose.box, parent = [], open = [], nodes = new Map();
+    const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    const node = (x, y, z) => {
+      if (x < W.minX || x > W.maxX || y > W.maxY || z < W.minZ || z > W.maxZ) return -1;
+      if (y < W.minY) y = W.minY; // (what runs on into the ground is still one piece: a post, a door frame)
+      const k = (Math.round((x - W.minX) * 100) * 131072 + Math.round((y - W.minY) * 100)) * 131072 + Math.round((z - W.minZ) * 100);
+      let i = nodes.get(k);
+      if (i === undefined) { i = parent.length; parent.push(i); open.push(0); nodes.set(k, i); }
+      return i;
+    };
     // a mesh is searched when its bounds meet what the prisms can reach inside the box
     const lim = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity };
     for (const p of prisms) if (!p.sub) for (const k of ['X', 'Y', 'Z']) { lim['min' + k] = Math.min(lim['min' + k], Math.max(box['min' + k], p.box['min' + k])); lim['max' + k] = Math.max(lim['max' + k], Math.min(box['max' + k], p.box['max' + k])); }
@@ -121,14 +137,27 @@ export class CutWorld {
       const g = t.geo;
       if (!g.boundingBox) { g.computeBoundingBox(); yield; }
       const bb = g.boundingBox;
-      if (bb.max.x < lim.minX || bb.min.x > lim.maxX || bb.max.y < lim.minY || bb.min.y > lim.maxY || bb.max.z < lim.minZ || bb.min.z > lim.maxZ) continue;
+      const far = bb.max.x < lim.minX || bb.min.x > lim.maxX || bb.max.y < lim.minY || bb.min.y > lim.maxY || bb.max.z < lim.minZ || bb.min.z > lim.maxZ;
+      if (far && !(W && bb.max.x >= W.minX && bb.min.x <= W.maxX && bb.max.y >= W.minY && bb.min.y <= W.maxY && bb.max.z >= W.minZ && bb.min.z <= W.maxZ)) continue;
       const P = t.pos.array, I = t.index, n = I ? I.length : t.pos.count;
-      const hit = [];
+      const hit = [], near = [];
       let mark = null;
       for (let i = 0; i + 2 < n; i += 3) {
         if ((i / 3) % SLICE === SLICE - 1) { scanned += SLICE; yield; }
         const a = I ? I[i] : i, b = I ? I[i + 1] : i + 1, c = I ? I[i + 2] : i + 2;
         const ax = P[a * 3], bx = P[b * 3], cx = P[c * 3];
+        if (W && !(ax < W.minX && bx < W.minX && cx < W.minX) && !(ax > W.maxX && bx > W.maxX && cx > W.maxX)) {
+          const ay = P[a * 3 + 1], by = P[b * 3 + 1], cy = P[c * 3 + 1], az = P[a * 3 + 2], bz = P[b * 3 + 2], cz = P[c * 3 + 2];
+          if (!(ax === bx && ax === cx && ay === by && ay === cy && az === bz && az === cz)) {
+            const na = node(ax, ay, az), nb = node(bx, by, bz), nc = node(cx, cy, cz), first = na >= 0 ? na : nb >= 0 ? nb : nc;
+            if (first >= 0) {
+              const r = find(first);
+              for (const q of [na, nb, nc]) if (q >= 0) parent[find(q)] = r; else open[r] = 1; // (it runs on out of the box: no loose piece)
+              near.push(i, first);
+            }
+          }
+        }
+        if (far) continue;
         if (ax < box.minX || ax > box.maxX || bx < box.minX || bx > box.maxX || cx < box.minX || cx > box.maxX) continue;
         const az = P[a * 3 + 2], bz = P[b * 3 + 2], cz = P[c * 3 + 2];
         if (az < box.minZ || az > box.maxZ || bz < box.minZ || bz > box.maxZ || cz < box.minZ || cz > box.maxZ) continue;
@@ -140,7 +169,7 @@ export class CutWorld {
         hit.push(i);
         if (I) { mark ||= new Uint8Array(t.pos.count); mark[a] = mark[b] = mark[c] = 1; }
       }
-      if (!hit.length) continue;
+      if (!hit.length) { if (near.length) found.push({ t, hit, ring: [], near }); continue; }
       this.stats.phase = 'ring';
       // the triangles that share a vertex with them (indexed buffers only)
       const ring = [];
@@ -161,31 +190,64 @@ export class CutWorld {
           if (pass === RING_PASSES - 1 && grew) bad = true;
         }
       }
-      if (!bad) found.push({ t, hit, ring });
+      if (!bad) found.push({ t, hit, ring, near });
       this.stats.phase = 'scan';
+    }
+    // the loose pieces: each set of joined triangles that lies wholly in the box, with its bounds; loose.pick
+    // says which of them go whole (their hold is in the removed part: src/struct_house.js looseOf)
+    if (W) {
+      yield;
+      this.stats.phase = 'loose';
+      const comps = new Map();
+      let count = 0;
+      for (const f of found) {
+        const P = f.t.pos.array, I = f.t.index;
+        for (let q = 0; q < f.near.length; q += 2) {
+          if (++count % (SLICE * 4) === 0) yield;
+          const r = find(f.near[q + 1]);
+          let c = comps.get(r);
+          if (!c) comps.set(r, c = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], tris: 0, open: false, of: [] });
+          c.open ||= !!open[r] || !!open[f.near[q + 1]];
+          c.of.push(f, f.near[q]);
+          if (!f.t.real) continue; // (a copy for another pass: the same triangles again)
+          c.tris++;
+          for (let k = 0; k < 3; k++) { const v = (I ? I[f.near[q] + k] : f.near[q] + k) * 3; for (let e = 0; e < 3; e++) { if (P[v + e] < c.lo[e]) c.lo[e] = P[v + e]; if (P[v + e] > c.hi[e]) c.hi[e] = P[v + e]; } }
+        }
+      }
+      // (an open mark may sit on a corner that was joined to another root afterwards)
+      for (let i = 0; i < open.length; i++) if (open[i]) { const c = comps.get(find(i)); if (c) c.open = true; }
+      const list = [...comps.values()].filter((c) => !c.open && c.tris > 0);
+      for (const c of list) c.each = (fn) => { for (let q = 0; q < c.of.length; q += 2) { const f = c.of[q], P = f.t.pos.array, I = f.t.index; if (!f.t.real) continue; for (let k = 0; k < 3; k++) { const v = (I ? I[c.of[q + 1] + k] : c.of[q + 1] + k) * 3; fn(P[v], P[v + 1], P[v + 2]); } } };
+      yield;
+      const gone = (yield* loose.pick(list)) || [];
+      for (const c of gone) for (let q = 0; q < c.of.length; q += 2) (c.of[q].whole ||= new Set()).add(c.of[q + 1]);
     }
     // pieces: what is removed and what stays, for the visible meshes (a slice per mesh)
     const removed = [], plans = [];
     let tris = 0;
     for (const f of found) {
+      if (!f.hit.length && !f.whole) continue;
       yield;
       this.stats.phase = 'carve';
-      const { t, hit, ring } = f, P = t.pos.array, I = t.index;
+      const { t, ring } = f, P = t.pos.array, I = t.index, whole = f.whole ? [...f.whole] : [];
+      const hit = f.whole ? f.hit.filter((i) => !f.whole.has(i)) : f.hit;
       const plan = { t, verts: new Set(), keep: null, names: null, stride: 0 };
-      for (const tl of [hit, ring]) for (const i of tl) for (let k = 0; k < 3; k++) plan.verts.add(I ? I[i + k] : i + k);
+      for (const tl of [hit, ring, whole]) for (const i of tl) for (let k = 0; k < 3; k++) plan.verts.add(I ? I[i + k] : i + k);
       if (t.real) {
-        tris += hit.length;
+        tris += hit.length + whole.length;
         const g = t.real.geometry, names = Object.keys(g.attributes).filter((n) => !g.attributes[n].isInstancedBufferAttribute);
         const stride = names.reduce((s, n) => s + g.attributes[n].itemSize, 0);
         const tri = (i) => [0, 1, 2].map((k) => recordOf(g, names, stride, I ? I[i + k] : i + k, P));
-        const all = hit.map(tri), gone = [];
-        let rest = all;
+        const kept = hit.map(tri), gone = whole.map(tri), all = kept.concat(gone);
+        let rest = kept;
+        let tC = performance.now();
         for (const p of prisms) {
+          if (performance.now() - tC > CARVE_MS) { yield; tC = performance.now(); } // (nothing on screen has changed yet)
           const r = carve(rest, p.planes, p.box);
           if (p.fresh) for (const q of r.inside) gone.push(q);
           rest = r.outside;
         }
-        plan.keep = rest.concat(ring.map(tri)); plan.names = names; plan.stride = stride;
+        plan.keep = rest.concat((f.whole ? ring.filter((i) => !f.whole.has(i)) : ring).map(tri)); plan.names = names; plan.stride = stride;
         removed.push({ mesh: t.real, polys: gone, all });
       }
       plans.push(plan);
@@ -207,6 +269,8 @@ export class CutWorld {
     S.scans++; S.tris += scanned; S.ms += performance.now() - t0;
     const out = { tris, removed, hidden: hidden.length, scanned };
     if (accept && !accept(out)) { if (old) this._arrays(old, false); return { ...out, rejected: true }; }
+    // (what the caller builds from the result is made here, a slice before the picture changes)
+    if (loose && loose.ready) { this.stats.phase = 'ready'; loose.ready(out); }
     yield;
     this.stats.phase = 'apply';
     const tA = performance.now();

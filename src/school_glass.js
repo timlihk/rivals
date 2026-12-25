@@ -9,12 +9,14 @@
 export const rx = (s) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\?[;,{}()=*]/g, (m) => ' *' + m + ' *').replace(/\n/g, '\\s*'));
 
 // The school's wall finish in place of Central's stone panels: painted render with trowel mottling, a band of
-// small mosaic tile under each window row, a movement joint at every floor, damp and algae rising from the foot.
+// small mosaic tile under each window row (single tiles only where they are larger than a pixel: beyond that the
+// band is its mean tone, not blocks of noise), a movement joint at every floor, damp and algae rising from the foot.
 const FINISH = `{
 float near=1.-hkFar,tw=.048;
 vec2 tc=vec2(u,y)/tw; float grout=max(line(fract(tc.x)-.5,.42,aa/tw),line(fract(tc.y)-.5,.42,aa/tw))*(1.-smoothstep(.006,.03,aa));
 float band=step(cy,sill-.06)*step(.12,cy)*step(style,1.5)*step(.3,b3);
-vec3 tileC=mix(vec3(.36,.50,.55),vec3(.52,.57,.50),b1)*(.82+.36*noiseCell(floor(tc)+seed))*(1.-.4*grout);
+float tk=1.-smoothstep(.12,.45,aa/tw);
+vec3 tileC=mix(vec3(.36,.50,.55),vec3(.52,.57,.50),b1)*mix(.97+.10*(vnoise(vec2(u,y)*2.3+seed)-.5),.88+.20*noiseCell(floor(tc)+seed),tk)*(1.-.4*grout);
 wall*=.86+.22*vnoise(vec2(u,y)*.9+seed)+.10*near*(vnoise(vec2(u,y)*23.)-.5);
 wall=mix(wall,tileC*(1.-.3*smoothstep(.45,.85,vnoise(vec2(us*2.2,y*.11)+seed))),band);
 wall*=1.-.45*line(cy,.014,aa)*near;
@@ -25,6 +27,25 @@ onGlass*=1.-.45*opened*step(head-.56,hit.y);
 float ab=box(cu,W*.5-.17,W*.5+.17,aa)*box(cy,.22,.37,aa)*step(.7,noiseCell(vec2(bay*.37,fl+seed)))*near;
 wall*=1.-ab*(.35+.5*step(.5,fract(cy*36.)));}
 wall=mix(wall,vec3(.09,.11,.06)*(.7+.6*vnoise(vec2(u,y)*5.)),smoothstep(1.5,0.,y+vnoise(vec2(u*1.1,seed))*1.6-.4)*.6*step(y,3.));
+if(style>1.5&&style<2.5){ // the neighbours: housing blocks in tile, a recessed balcony stack every third bay, a slab edge
+// at every floor, an air conditioner under most windows with what has run down from it
+float rec=step(mod(bay+floor(b3*3.),3.),.5),nr=1.-hkFar;
+vec3 est=b1<.33?vec3(.86,.70,.60):b1<.66?vec3(.66,.76,.72):vec3(.80,.78,.66);
+wall*=mix(vec3(.80),est*.86,.62*step(cy,sill-.05)+.30);
+wall*=.86+.14*vnoise(vec2(us*.35,y*.11))-.10*smoothstep(.55,.9,vnoise(vec2(us*2.3+seed,y*.045)));   // weathering in tall streaks
+float acx=box(cu,W*.5-.40,W*.5+.40,aa),acOn=step(.3,noiseCell(vec2(bay*1.3,fl+seed)))*(1.-rec);
+float ac=acx*box(cy,sill-.60,sill-.12,aa)*acOn;
+wall*=1.-.38*acx*acOn*smoothstep(sill-1.7,sill-.6,cy)*step(cy,sill-.6)*(.5+.5*vnoise(vec2(us*9.,y*.6)));
+wall=mix(wall,vec3(.60,.61,.60)*(.62+.38*step(.5,fract(cy*14.))*nr+.2*hkFar),ac);
+wall*=1.-.5*box(cu,W*.5-.44,W*.5+.44,aa)*box(cy,sill-.70,sill-.60,aa)*acOn;
+wall=mix(wall,wall*vec3(.50,.52,.56),rec*box(cy,.12,FH-.02,aa));
+wall=mix(wall,vColor.rgb*.9,rec*box(cy,.12,1.15,aa)*.8);
+wall*=1.-.4*line(cy-.06,.05,aa)*nr;
+// seen from the school the blocks stood out paler than the sky behind them: thirty years of rain on tile, in broad
+// runs from the roof and a darker tide under every slab edge, which at this distance is their whole tone
+wall*=vec3(.70,.71,.74)*(1.-.26*smoothstep(.30,.78,vnoise(vec2(us*.8+seed,y*.028))))*(1.-.16*smoothstep(.25,.0,cy/FH)*hkFar);
+onGlass*=1.-.75*rec;
+}
 }`;
 
 // Walls of a classroom. p: metres along the wall and up it; id: the room.
@@ -86,6 +107,8 @@ export const SC_GLASS_PATCHES = [
   ['+.2*exp(-q.z*.55)*dayIn;', '+(.05+.62*exp(-q.z*.6))*dayIn;L*=(.40+.60*exp(-q.z*.3))*(1.-.35*smoothstep(1.6,3.,q.y));'],
   ['float drop=step(.4,office)*pane2*.75;', 'float drop=clamp(noiseCell(vec2(rid,fl+seed*5.))*1.1-.25+(pane2-.5)*.5,0.,.92)*step(.3,pane);'],
   ['vec3 slat=vec3(.60,.58,.53)*', 'vec3 slat=vec3(.66,.64,.58)*(1.-.5*step((hit.y-sill)/(head-sill),1.-drop+.03))*'],
+  // the neighbours' windows are dark openings with a little sky in them, not mirrors (a block of mirrors read as a blank white tower)
+  ['refl*=mix(1.,.14,night);', 'refl*=mix(1.,.14,night)*(style>1.5?.34:1.);'],
 ];
 // The wall-finish anchor carries a character class, so it is assembled by hand; the others go through rx.
 const anchor = (a, i) => (i === 0 || i === 3 ? new RegExp(a.split(/(\[\^[^\]]*\]\*\??)/).map((s, k) => (k % 2 ? s : rx(s).source)).join('')) : rx(a));

@@ -34,7 +34,9 @@ export function hookAngle(bot) {
     const dy = n.h - T.hookEdge - eye.y, length = Math.sqrt(dx*dx + dy*dy + dz*dz);
     if (!bot.game.physics.raycast(eye.x,eye.y,eye.z,dx/length,dy/length,dz/length,length,hit) ||
         eye.y + dy/length * hit.t < b.y + T.hookRise - T.hookEdge) continue;
-    bot.yaw = Math.atan2(-dx,-dz); bot.pitch = Math.atan2(dy,horizontal);
+    // the point to hook: the bot turns to it at its own turn rate (hookLook below) and fires when on it. It
+    // used to face the ledge within one frame, a turn of thousands of degrees a second on a walking soldier.
+    bot.hookAim = { x: n.x, y: n.h - T.hookEdge, z: n.z, until: bot.game.time + T.hookTurn };
     return true;
   }
   return false;
@@ -74,9 +76,29 @@ export function thinkSpecials(bot, dt) {
     sp.slot(bot).drone.cooldown = 0;
     launchScout(bot);
   } else if (!s.visible && bot.path && Math.random() < rate.grapple && hookAngle(bot)) {
-    equipDevice(bot,'grapple',rate,T.hookHold);
-    bot._hookArm = true;
+    equipDevice(bot,'grapple',rate,T.hookHold + T.hookTurn);
   }
+}
+
+// While a hook point is set: where the view wants to be (out.y / out.p), or null once it is dropped (time up,
+// the device put away, an enemy in sight).
+export function hookLook(bot, now, eye, out) {
+  const h = bot.hookAim;
+  if (!h) return null;
+  if (now > h.until || bot.current !== 'grapple' || bot.senses.visible) { bot.hookAim = null; return null; }
+  const dx = h.x - eye.x, dz = h.z - eye.z;
+  out.y = Math.atan2(-dx, -dz); out.p = Math.atan2(h.y - eye.y, Math.sqrt(dx * dx + dz * dz));
+  return out;
+}
+
+// The view has come within `tol` rad of the hook point: the last sliver is taken up and the hook is fired
+// (src/specials_play_grapple.js reads _hookArm on its next step).
+export function hookReady(bot, wantY, wantP, tol) {
+  let dy = wantY - bot.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  if (Math.abs(dy) > tol || Math.abs(wantP - bot.pitch) > tol) return false;
+  bot.yaw = wantY; bot.pitch = wantP;
+  bot.hookAim = null; bot._hookArm = true; bot.switchCd = T.hookHold;
+  return true;
 }
 
 export function shrinkHeld(bot) {

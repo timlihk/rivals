@@ -19,19 +19,45 @@ export const STRUCT = {
   reach: { heavy: 1.3, light: 0.9 }, // m: a burst this near a wall's face damages it
   gather: 1.0,             // m: damage within this of an earlier wound adds to it
   // Hole sizes [width, height]. large: walked through standing; small: crouched through, or a firing port.
-  hole: { large: [1.5, 2.05], small: [1.05, 1.3] },
+  hole: { large: [1.5, 2.05], small: [1.05, 1.3], loop: [0.44, 0.4] }, // loop: a loophole shot through a thin wall (seen and fired through, not passed)
+  loopJag: [0.02, 0.13],   // ... its drawn outline's reach outside the opening (`jag` below for the others)
+  // Sustained fire. The shooter's client gathers its rounds on one cell of a wall or block and hands them to the
+  // host in quanta (a burst request, weapon 'fire1'..'fire8'); the host adds them to the wound there.
+  //   cell      m, the grid on the wall the shooter's rounds are gathered in
+  //   quantum   weighted damage in one quantum; every: s, a cell sends at most this often
+  //   heavyAt / heavyMul   a round of at least this damage (a .50, a marksman's rifle) counts this many times
+  //   hp        weighted damage that shoots a loophole through 0.2 m of each class (in proportion to thickness,
+  //             between hpThick's shares); thin: a wall thicker than this only craters
+  //   levels    share of hp at which the wound is a crater (1) and a deep, cracked one (2)
+  //   widen     share at which a loophole becomes the small hole; weaken: explosive damage a wall shot through is spared
+  fire: { cell: 0.5, quantum: 100, every: 0.18, maxQuanta: 8, heavyAt: 90, heavyMul: 2,
+    hp: { wood: 500, render: 1100, brick: 1300, tile: 1500, concrete: 1500 }, hpThick: [0.6, 1.5], thin: 0.46,
+    levels: [0.15, 0.5], widen: 2.6, weaken: 0.5, blockLevels: [330, 1100] }, // blockLevels: weighted damage for a block's wound levels (it never opens)
+  // Wounds: damage short of a hole, the same on every client (a record each): 1 a crater, 2 a deep crater with
+  // cracks running out of it and the far face cracked and scabbed, 3 the same round a loophole or after more.
+  //   max       wounds kept per map; gather: fire within this of a wound adds to it
+  //   radius    m per level (the crater on the struck face); crack: reach of the cracks per level; scab: the far face's
+  //   blast     the level one lighter explosive leaves at once
+  //   through   m: the far face of a wall no thicker than this shows the wound
+  wound: { max: 36, gather: 0.55, radius: [0.15, 0.24, 0.33], crack: [0, 0.75, 1.15], scab: [0, 0.12, 0.2], blast: 2, through: 0.45 },
+  // Scars round what broke (src/struct_scars.js): rim, m the spalled coat and the cracks reach past an opening; dust, m the settled
+  // dust lies out from the foot of an opening; heapDust, m it lies round a collapsed block's heap
+  ruinLight: { out: 0.45, up: 0.4 }, // m: a ruin's light is read this far outside the block's nearest side, this far up
+  scar: { rim: 1.0, dust: 1.5, heapDust: 1.7 },
   doorReach: 1.5,          // m: a burst this far above the floor or less opens the hole down to the floor
   minGap: 0.32,            // m: a strip of wall narrower than this beside a hole goes with it
-  jag: [0.04, 0.32],       // m: the drawn outline runs this far outside the collision opening (ragged)
+  jag: [0.04, 0.46],       // m: the drawn outline runs this far outside the collision opening (ragged)
   // the broken teeth along a hole's outline (src/struct_math.js holeShape): core, the share of the jag the
   // convex core takes; step, the width range of one tooth; spike, how much longer teeth on level edges are
   // (boards split along the grain); gap, the share of teeth left out
-  teeth: { masonry: { core: 0.45, step: [0.14, 0.34], spike: 1, gap: 0.22 }, wood: { core: 0.25, step: [0.09, 0.15], spike: 2.4, gap: 0.3 } },
+  teeth: { masonry: { core: 0.5, step: [0.1, 0.26], spike: 1, gap: 0.14 }, wood: { core: 0.25, step: [0.09, 0.15], spike: 2.4, gap: 0.3 } },
   slab: 0.28,              // m either side of the collider: drawn surfaces this near belong to the wall
   cover: 0.55,             // share of both faces that must be drawn for a wall to be cut (else it stays whole)
   maxPerWall: 4,           // holes one wall takes
   maxHoles: 24,            // holes per round on the whole map
+  maxLoops: 8,             // ... and loopholes on top of them
   minimap: { after: 0.4, under: 1.7 }, // s after the last change the plan is redrawn; m above a wall's foot from which a left-over box is overhead (not drawn)
+  fringe: { row: 0.22, snap: 0.1 }, // m: a hole's collision opening follows its drawn outline in rows this high, their ends on this grid (src/struct_plan.js holeRects)
   navMargin: 0.9,          // m around a change whose nav cells are recomputed
 
   // Solid blocks that collapse: a free-standing box collider of this size on open ground with nothing on it.
@@ -67,6 +93,46 @@ export const STRUCT = {
     // hollow structures (a hut's walls, tagged `shell` by src/prefabs.js): footprint side range, classes,
     // sides with walkable ground, dressing margins, the length of one stub, stub heights per stage (shares of
     // its height), and how far from where it was hit the first stage leaves nothing (m)
+    // a house built of several boxes over one footprint (src/struct_house.js): footprint side range; tallest
+    // above the ground; the boxes cover at least `fill` of its outline; at most `max` a map, of which capShare
+    // count towards maxPerMap; the ground beside it is looked for up to `probe` m above the boxes' underside
+    // and differs by no more than `slope` m round the house; `hp` times a plain block's damage brings it down
+    house: { side: [2, 16], height: 10.2, fill: 0.9, probe: 2.6, slope: 1.2, margin: [0.3, 0.5, 1.0], max: 26, capShare: 14, hp: 2, over: 4.5, roof: [0.45, 0.6, 0.8, 1.0, 1.5], // over: m above its roof the cut reaches (a pitched roof)
+      // what is left follows the true outline (src/struct_house.js houseLayout): colliders are cells about `cell`
+      // m across, a wall's stubs `shell` thick; the cut reaches `inward` m into a wall and out of it as far as
+      // nothing else stands (up to outMax, found to within outFine, outGap short of it, at least outMin); `inset`: the inside of each box is cut this
+      // far in from its sides; the heap stands a step higher `core` m from the outline (stage 2)
+      cell: 0.22, shell: 0.36, inward: 0.5, outMax: 1.4, outStep: 0.1, outFine: 0.02, outGap: 0.03, outMin: 0.03, fin: 0.9, inset: 0.75, core: 1.3, fillMax: 0.6,
+      // the drawn wall's broken line: over each stub a nearly level run `drop` m off its height, tilted up to `tilt` m,
+      // ending `ramp` to `ramp` + `wander` m short of the stub's ends, with a notch of one or two courses (`course` m) on the
+      // share `notch` of them; between two stubs it steps down once per `stair` m of difference (three steps at most)
+      sky: { drop: [-0.16, 0.06], ramp: 0.07, wander: 0.16, tilt: 0.07, notch: 0.4, course: 0.075, stair: 0.24 },
+      // (fin: at stage 1 no stub stands more than this above the lower of its neighbours)
+      // stage 1: the stubs within `near` (share of the way round) of where it was hit stand `low` m, those `far` away their full share
+      breach: { low: [0.5, 0.95], near: 0.1, far: 0.4 },
+      // a blast wound of at least `level` is a hole knocked through the wall (drawn only): its size, at least `edge` m
+      // from the wall's ends and top and `sill` above the base, its ragged outline `jag` m outside that, cut
+      // `depth` m into the wall; the dark room behind is `room` m deep and reaches `wide` m past the hole all round
+      hole: { level: 2, size: [0.9, 1.0], edge: 0.4, sill: 0.3, jag: [0.04, 0.27], depth: 0.34, room: 2.6, wide: 1.25, dark: 0.1,
+        // the room: its floor `step` m above the base when the hole is within `low` m of it, else `under` m under the
+        // hole; `high` m to its ceiling; surfaces in cells of `cell` m (each corner its own share of the light that
+        // comes in by the hole); albedos of its walls, floor, ceiling and timber
+        teeth: { core: 0.55, step: [0.06, 0.15], spike: 1, gap: 0.34 },
+        step: 0.1, low: 1.5, under: 0.8, high: 2.5, cell: 0.42, wall: [0.56, 0.54, 0.48], floor: [0.34, 0.31, 0.28], ceil: [0.6, 0.6, 0.57], wood: [0.3, 0.2, 0.12] },
+      // fittings that go with it (src/struct_house.js looseOf): looked for up to `reach` m
+      // from its outline, from `foot` m below its base; a set of joined triangles not within `ground` m of the ground
+      // under it, with a corner within `touch` m of the outline; what lies within `join` m of one that goes, goes too
+      // when it is no longer than `size` m and no taller than `tall`. What stands on the ground goes only when it is
+      // `stand` m tall, not further than `wall` m inside the outline, within `near` m of it and `clear` m above the
+      // broken line there. The search yields after `slice` ms.
+      loose: { reach: 2.6, foot: 0.6, size: 6.5, tall: 5, ground: 0.15, stand: 1.6, wall: 0.5, near: 2, clear: 0.4, touch: 0.2, join: 0.06, slice: 2 },
+      wallT: 0.24,           // m: how thick its broken walls are drawn
+      // drawn only: the coat is off the outside in a band this wide under the break (its width waves along the wall,
+      // `wave` rad/m; drawn `proud` of the wall); a loose stone on this share of the break's stretches; at stage 2
+      // the heap runs `skirt` m out where walls are down; pieces of the roof slab per stage, at least slabRoom m
+      // from a wall, half length range, half thickness, how steeply they lean while walls stand (rad); bricks lie
+      // up to `spill` m outside walls lower than spillUnder
+      view: { band: [0.08, 0.4], wave: 1.7, proud: 0.012, crown: 0.45, skirt: 0.6, slabs: [3, 2], slabRoom: 1.0, slab: [0.8, 1.7], slabT: 0.07, lean: [0.18, 0.42], spill: 1.2, spillUnder: 1.3 } },
     hollow: { side: [1.6, 8], classes: ['wood', 'render', 'brick', 'concrete'], sides: 2, margin: [0.5, 0.8], column: 0.55, stub: [[0.4, 0.9], [0.0, 0.3]], breach: 0.85 },
   },
 
@@ -98,13 +164,15 @@ export const STRUCT = {
   // the broken section round a hole (src/struct_geo.js lining): coat thickness, a wall thinner than `thin` has no
   // separate coat rows, how far the core bulges into the opening, how far the coat is knocked off round the
   // outline (and the share of the outline where it is not), reinforcing bars per hole, splinters per hole
-  lining: { coat: 0.028, thin: 0.14, bulge: [0.004, 0.035], spall: [0.012, 0.085], spallGap: 0.15, lift: 0.004, bars: [3, 6], bar: 0.007, rust: [0.16, 0.075, 0.04], splinters: 16 },
+  lining: { coat: 0.028, thin: 0.14, bulge: [0.004, 0.035], spall: [0.012, 0.09], spallGap: 0.12, hang: 7, lift: 0.004, bars: [3, 6], bar: 0.007, rust: [0.16, 0.075, 0.04], splinters: 16 },
   // linear colours of broken faces per damage class: [core, variation] (albedo: fresh concrete is mid grey, not
   // white; in sunlight anything over about 0.5 reads as chalk)
   look: {
-    render: [[0.26, 0.115, 0.075], [0.2, 0.095, 0.065]],
-    brick: [[0.26, 0.115, 0.075], [0.2, 0.095, 0.065]],
-    dust: [0.3, 0.29, 0.27],
+    // (fired clay broken open is a dusty salmon to tan, not orange: in sun a saturated red reads as paint)
+    // (and not darker than this: beside a white wall in shade a darker brick is a black hole)
+    render: [[0.34, 0.195, 0.14], [0.27, 0.165, 0.12]],
+    brick: [[0.34, 0.195, 0.14], [0.27, 0.165, 0.12]],
+    dust: [0.44, 0.42, 0.385],
     concrete: [[0.36, 0.35, 0.33], [0.27, 0.265, 0.25]],
     tile: [[0.36, 0.35, 0.33], [0.27, 0.265, 0.25]],
     wood: [[0.5, 0.34, 0.19], [0.4, 0.26, 0.14]],
@@ -120,5 +188,10 @@ export const STRUCT = {
 //   collapse  [1, block id, stage, 0, 0, 0, seed]
 // A request to the host (`q: 1`) carries one burst instead: [x, y, z (cm), weapon code].
 export const STRUCT_FIELDS = 7;
-export const STRUCT_KIND = { hole: 0, collapse: 1 };
-export const STRUCT_WEAPONS = ['other', 'bazooka', 'homing', 'sticky', 'gl', 'grenade', 'dronebomb'];
+//   wound     [2, wall or block id, u, v (cm in the struck face's frame), level 1..3, face + 8 x source, seed]
+//             face: 0 / 1 a wall's low / high face along its thin axis; a block's -x, +x, -z, +z side (0..3);
+//             source: 0 rounds, 1 a blast
+export const STRUCT_KIND = { hole: 0, collapse: 1, wound: 2 };
+// (codes 7..14, 'fire1'..'fire8': that many quanta of sustained fire, STRUCT.fire)
+export const STRUCT_WEAPONS = ['other', 'bazooka', 'homing', 'sticky', 'gl', 'grenade', 'dronebomb', 'fire1', 'fire2', 'fire3', 'fire4', 'fire5', 'fire6', 'fire7', 'fire8'];
+export const STRUCT_MSG = 48; // records in one 'dx' message (NET limit dxStruct / STRUCT_FIELDS); a longer set goes in several

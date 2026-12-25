@@ -9,7 +9,7 @@ import { AI as A, PLAYER, angleDiff, rand } from './config.js';
 import { chooseGoal } from './bot_eval.js';
 import { wantedWeapon, switchTo, reload, throwGrenade } from './bot_arms.js';
 import { jitterXZ } from './bot_perception.js';
-import { approach, fightGun, fightRange } from './bot_approach.js';
+import { approach, approachNode, fightGun, fightRange } from './bot_approach.js';
 import { spacing, fragSafe, reloadingMate, mateFighting, calloutCover } from './bot_team.js';
 import { nearbyHazard } from './bot_escape.js';
 import { regroup } from './companion.js';
@@ -51,6 +51,7 @@ export class Brain {
     this._postOut = { node: null, low: false }; this._coverOut = { node: null, low: false };
     this.wasInCover = false; this.wantLean = 0;
     this.investigateX = 0; this.investigateZ = 0; this.hearPauseUntil = -Infinity; this.flankDone = false;
+    this.unblocking = false; this.unblockUntil = 0;
     this.fresh = this.bot.game.mode !== 'duel'; // team play, just spawned: the first patrol leg starts at once
     this.openingMove = this.fresh && (this.bot.game.time || 0) < SEARCH.openingWindow;
   }
@@ -124,7 +125,7 @@ export class Brain {
     this.goal = goal; this.goalT = 0;
     this.dest = null; this.waiting = false; this.hold = false; this.closing = false; this.engageT = 0;
     this.coverNode = null; this.coverNone = false; this.wantLean = 0;
-    this.post = null; this.postShots = 0; this.relocating = false;
+    this.post = null; this.postShots = 0; this.relocating = false; this.unblocking = false;
     if (goal === 'retreat') this.retreated = true;
     if (goal === 'patrol' || goal === 'investigate') this.retreated = false;
     if (goal === 'cover' || goal === 'retreat') { this.exposedT = 0; this.burstsDone = 0; }
@@ -275,6 +276,7 @@ export class Brain {
     const bot = this.bot, S = bot.senses, m = S.mem, b = bot.body, nav = bot.game.nav;
     if (S.visible) {
       if (isMarksman(bot)) return this._post(); // the long gun holds an angle instead of brawling
+      if (this._unblock()) return;
       this.speed = this.D.speed * (this.closing ? 0.95 : this.D.fightPace);
       if ((this.hold && this.ctx.underFire) || this.engageT <= 0 || (this.arrived() && !this.hold)) this._position();
       const opening = !this.D.simple && bot.gun.react <= 0 && bot.gun.settleT < this.D.openingBrace;
@@ -288,6 +290,23 @@ export class Brain {
     const tryFlank = this.D.flank > 0.25 && (mateFighting(bot, S.focusId) || bot.game.time - this.peekGiveUp < 10 || Math.random() < this.D.flank * 0.35);
     const dest = (tryFlank && this._flankSpot(m)) || nav.findPeek(b.x, b.y, b.z, m.x, m.y + 1.2, m.z, 4, A.eyeStand) || nav.nodeAt(m.x, m.y, m.z, 4);
     this._go(dest);
+  }
+
+  // In sight but no shot for blockedShot s (the bot_aim.js trigger found something between the muzzle and the
+  // point it aims at: the lip of a terrace, a parapet, the rim of a hole): walk to a spot with an open line to
+  // the opponent's chest, or up to their level. Every level does this; a Rookie used to side-step in place for
+  // minutes, watching a standing player it could not hit.
+  _unblock() {
+    const bot = this.bot, b = bot.body, m = bot.senses.mem, nav = bot.game.nav, now = bot.game.time;
+    if (this.unblocking && !this.arrived() && now < this.unblockUntil) return true;
+    this.unblocking = false;
+    if (!bot.gun.blockedAt || now - bot.gun.blockedAt < BOT_TUNING.blockedShot || !nav) return false;
+    const n = nav.findPeek(b.x, b.y, b.z, m.x, m.y + 1.0, m.z, BOT_TUNING.unblockReach, A.eyeStand) || approachNode(bot, m, fightRange(fightGun(bot), bot), true);
+    bot.gun.blockedAt = now; // one try at a time
+    if (!n || !this._go(n)) return false;
+    this.unblocking = true; this.unblockUntil = now + BOT_TUNING.unblockTime;
+    this.hold = false; this.closing = true; this.crouch = false; this.speed = this.D.speed * 0.95; this.engageT = BOT_TUNING.unblockTime;
+    return true;
   }
 
   // Pick a walkable flank waypoint 10-18 m perpendicular to the bot-to-enemy line (uses another lane)

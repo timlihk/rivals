@@ -38,8 +38,8 @@ function rocketTier(q) {
   return t.tablet;
 }
 
-function puff(fx, tile, color, life, size0, size1, alpha, drag, gravity, additive, wind, open, fadeIn = 0, warm = 0, warmDur = R.warmDur, floor = undefined, stretch = 0) {
-  _o.stretch = stretch; _o.hot = stretch > 0;
+function puff(fx, tile, color, life, size0, size1, alpha, drag, gravity, additive, wind, open, fadeIn = 0, warm = 0, warmDur = R.warmDur, floor = undefined, stretch = 0, hold = 0) {
+  _o.stretch = stretch; _o.hot = stretch > 0; _o.hold = hold;
   _o.tile = tile; _o.color = color; _o.life = life; _o.size0 = size0; _o.size1 = size1;
   _o.alpha = alpha; _o.drag = drag; _o.gravity = gravity; _o.additive = additive;
   _o.wind = wind; _o.open = open; _o.fadeIn = fadeIn; _o.floor = floor;
@@ -95,7 +95,7 @@ export function bigExplosion(fx, pos, normal) {
     _p.copy(_centre).addScaledVector(_v, 0.05);
     puff(fx, i % 2 ? TILE.billow : TILE.vapour, i % 3 === 0 ? C.ash : C.smoke,
       R.smokeLife[0] + rand() * R.smokeLife[1], R.smokeSize[0], R.smokeSize[1] + rand() * R.smokeSize[2],
-      R.smokeAlpha, R.smokeDrag, R.smokeGrav, false, wind, open, 0.10, R.warmSmoke, R.warmDur);
+      R.smokeAlpha, R.smokeDrag, R.smokeGrav, false, wind, open, 0.10, R.warmSmoke, R.warmDur, undefined, 0, R.smokeHold);
   }
 
   // Rising dust column stem climbing vertically out of the impact point
@@ -106,7 +106,17 @@ export function bigExplosion(fx, pos, normal) {
     _p.set(_centre.x + Math.cos(a) * (0.15 + rand() * 0.55), floor + 0.2 + frac * 0.8, _centre.z + Math.sin(a) * (0.15 + rand() * 0.55));
     puff(fx, i % 2 ? TILE.billow : TILE.vapour, _dustCol, R.colLife[0] + rand() * R.colLife[1],
       R.colSize[0] + rand() * R.colSize[1], R.colSize[2] + rand() * R.colSize[3],
-      R.colAlpha, R.colDrag, R.colGrav, false, wind, open, 0.04, R.warmSmoke, R.warmDur);
+      R.colAlpha, R.colDrag, R.colGrav, false, wind, open, 0.04, R.warmSmoke, R.warmDur, undefined, 0, R.colHold);
+  }
+
+  // Lingering haze over the spot: wide thin veils that fade in as the burst clears and drift with the wind
+  _tint.copy(_dustCol).lerp(C.ash, 0.5);
+  for (let i = 0; support && i < counts.haze; i++) {
+    const a = rand() * Math.PI * 2, r = 0.8 + rand() * R.hazeSpread;
+    _v.set(Math.cos(a) * 0.45, 0.12 + rand() * 0.2, Math.sin(a) * 0.45);
+    _p.set(_centre.x + Math.cos(a) * r, floor + 1.0 + rand() * 1.4, _centre.z + Math.sin(a) * r);
+    puff(fx, i % 2 ? TILE.vapour : TILE.billow, _tint, R.hazeLife[0] + rand() * R.hazeLife[1], R.hazeSize[0],
+      R.hazeSize[1] + rand() * R.hazeSize[2], R.hazeAlpha, 0.25, -0.03, false, wind, open, R.hazeFadeIn, 0, R.warmDur, undefined, 0, R.hazeHold);
   }
 
   // Expanding ground shock-dust ring (depth-softened against the ground and nearby walls)

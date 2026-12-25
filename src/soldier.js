@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { soldierStates } from './soldier_surfaces.js';
 import { withSoldierAsset } from './soldier_asset.js';
 import { requireModelMaterials } from './soldier_materials.js';
-import { BODY, HANDLING, HIT_REACT, MODEL_YAW, SOLDIER, SOLDIER_LOD } from './soldier_config.js';
+import { BODY, HANDLING, HEAD_LOOK, HIT_REACT, MODEL_YAW, SOLDIER, SOLDIER_LOD } from './soldier_config.js';
 import { cloneGuns, gunLod, ensureWorldGun } from './soldier_guns.js';
 import { teamControl, TEAM_IDS } from './soldier_team.js';
 import { FACE_COUNT, faceOf, kindIndex } from './soldier_look.js';
@@ -29,11 +29,12 @@ import { HitReact, hitPart } from './soldier_react.js';
 import { skinnedDepthMaterial } from './skinned_depth.js';
 import { baseMaterial, flashMaterial } from './soldier_team_shader.js';
 import { idleShift, strideSwing } from './soldier_weight.js';
+import { HeadLook, manGait } from './soldier_gait.js';
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 const _cp = new THREE.Vector3(), _sp = new THREE.Vector3();
-const _mod = { leanP: 0, leanR: 0, twist: 0, breath: 0, low: 0 };
+const _mod = { leanP: 0, leanR: 0, twist: 0, breath: 0, low: 0, hunch: 0, headYaw: 0, headPitch: 0, gestureTwist: 0, lookDown: 0 };
 const _swing = { twist: 0, bob: 0, gun: 0 };
 let built = 0; // soldiers made so far: each starts as a different man until a match gives him an id
 
@@ -76,9 +77,11 @@ export function buildSoldier(M, opts = {}) {
   const parts = [];
   const st = { gun: 'ar', yaw: 0, aimPitch: 0, crouch: 0, air: 0, ready: false, rig: null, loco: null, corpse: null,
     camDist: 0.1, seen: 0, drawn: 0, react: new HitReact(), flashT: 0, body: null, baseMat: null, slide: 0, team: opts.team ?? -1, teamCtl: null,
-    kind: 0, face: (built++ * 7) % FACE_COUNT, faceRig: null,
+    kind: 0, face: (built++ * 7) % FACE_COUNT, faceRig: null, man: null, head: new HeadLook(),
     peekBase: new THREE.Vector3(), wasPeeking: false, legs: null, motion: new BodyMotion(), handling: new Handling() };
 
+  const setMan = () => { st.man = manGait(st.face); st.head.seed = st.man.seed; };
+  setMan();
   const api = {
     root, parts, torso, guns, dead: false, state: st, team: null, tagAnchor: null,
     setGun(id) {
@@ -129,7 +132,7 @@ export function buildSoldier(M, opts = {}) {
       st.air += ((onGround ? 0 : 1) - st.air) * (snap ? 1 : ease(onGround ? SOLDIER.landRate : SOLDIER.airRate, dt));
       st.slide += (slide - st.slide) * (snap ? 1 : ease(SOLDIER.crouchRate * 1.5, dt));
       root.updateMatrixWorld(true);
-      const k = root.scale.x, M = st.motion, H = st.handling, L = st.legs, carry = w.carry;
+      const k = root.scale.x, M = st.motion, H = st.handling, L = st.legs, carry = w.carry, man = st.man;
       // sliding: the feet glide, so the stride slows to a stop instead of skating at slide speed
       const glide = 1 - Math.min(1, st.slide * 1.5);
       if (st.wasPeeking) st.rig.chest[0].position.copy(st.peekBase);
@@ -144,8 +147,11 @@ export function buildSoldier(M, opts = {}) {
       I.hip = st.loco.hip; I.stride = st.loco.stride; I.scale = st.loco.scale; I.back = st.loco.back;
       I.crouch = st.crouch * stand; I.air = st.air; I.vy = M.vy; I.ground = onGround && st.slide < 0.3;
       I.drop = M.drop * stand;
+      // moving with the weapon up: the knees stay bent under a level upper body
+      I.drop += (SOLDIER.glide * (1 - H.low) * Math.min(1, Math.hypot(vx, vz) / (k * SOLDIER.glideAt)) + man.drop * L.stand) * stand * (onGround ? 1 : 0);
+      I.width = man.width;
       I.shiftX = onGround ? -BODY.stepShift * Math.sin(2*Math.PI*st.loco.phase) *
-        Math.min(1,Math.hypot(vx,vz)/(k*BODY.shiftSpeed))*stand : 0; I.shiftZ = 0; I.pitch = M.pitch * stand; I.roll = M.roll * stand;
+        Math.min(1,Math.hypot(vx,vz)/(k*BODY.shiftSpeed))*stand : 0; I.shiftZ = 0; I.pitch = M.pitch * man.lean * stand; I.roll = M.roll * stand;
       I.stair = I.ground && !travel ? move?.stair : null;
       I.vx = vx; I.vz = vz; I.legsYaw = st.loco.legsYaw; I.pivot = Math.abs(M.twist) > .005;
       if (I.ground && !travel) I.drop += move?.stairDrop || 0;
@@ -165,8 +171,12 @@ export function buildSoldier(M, opts = {}) {
       // the shoulders swing against the hips with each stride and the weapon rides the footfalls; the aim line
       // itself stays where the soldier is pointing
       strideSwing(st.loco.phase, onGround && !travel ? Math.min(1, I.speed / (k * BODY.runSpeed)) * stand * glide : 0, _swing);
-      _mod.leanP = I.pitch; _mod.leanR = M.roll * stand; _mod.twist = H.twist + M.twist + _swing.twist; _mod.gestureTwist = H.twist;
-      _mod.leanP += HANDLING.recoil.shoulder*H.kick; _mod.lookDown = HANDLING.reloadLook*H.cant; _mod.breath = M.breath; _mod.low = carry.cfg.low ? H.low : 0;
+      _swing.twist *= man.swing; _swing.gun *= man.swing;
+      st.head.update(dt, M.turn, H.fireT < HEAD_LOOK.calmAfter || H.reloadF >= 0 || H.low > 0.5 && M.sprint < 0.5 ? 1 : 0, I.speed / k, man.head);
+      _mod.leanP = I.pitch + H.lean; _mod.leanR = M.roll * stand; _mod.twist = H.twist + M.twist + _swing.twist; _mod.gestureTwist = H.twist;
+      _mod.hunch = (SOLDIER.hunch + man.hunch) * stand; _mod.headYaw = travel ? 0 : st.head.yaw; _mod.headPitch = travel ? 0 : st.head.pitch;
+      _mod.leanP += HANDLING.recoil.shoulder*H.kick; _mod.twist -= HANDLING.recoil.twist*H.kick; // the firing shoulder is driven back
+      _mod.lookDown = HANDLING.reloadLook*H.cant; _mod.breath = M.breath; _mod.low = carry.cfg.low ? H.low : 0;
       if (travel) _mod.low = Math.max(_mod.low, travel.plant);
       aimUpperBody(st.rig, carry, st.aimPitch, torso.rotation.x, _mod);
       st.react.upper(st.rig);
@@ -209,7 +219,7 @@ export function buildSoldier(M, opts = {}) {
       st.wasPeeking = false;
       st.rig.restoreBind();
       st.loco.reset(root.rotation.y);
-      st.react.reset(); st.legs.reset(); st.motion.reset(); st.handling.reset(); st.faceRig.reset();
+      st.react.reset(); st.legs.reset(); st.motion.reset(); st.handling.reset(); st.faceRig.reset(); st.head.reset();
       api.setGun(st.gun);
     },
     showHitboxes(on) { for (const p of parts) p.visible = !!on; },
@@ -231,6 +241,7 @@ export function buildSoldier(M, opts = {}) {
     // a face number directly (0 .. FACE_COUNT - 1): the kill replay's stand-ins, the review tools
     setFaceNumber(face) {
       st.face = ((face | 0) % FACE_COUNT + FACE_COUNT) % FACE_COUNT;
+      setMan();
       if (st.teamCtl) st.teamCtl.look(st.kind, st.face);
     },
   };

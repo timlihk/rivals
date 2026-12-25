@@ -157,6 +157,12 @@ body.touch #stbar { width: 170px; }
 @keyframes num { 0% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -190%); } }
 #toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 8px 16px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; letter-spacing: 0.24em; opacity: 0; transition: opacity 0.3s; }
 #toast.show { opacity: 1; }
+.card-note { color: #ffdb83; font-size: 14px; line-height: 1.4; margin: 10px 0 0; }
+#restartAsk { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 40; min-width: 280px; max-width: 92vw; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); text-align: center; }
+#restartAsk .ra-text { font-size: 15px; letter-spacing: 0.08em; margin-bottom: 10px; }
+#restartAsk .ra-btns { display: flex; gap: 10px; justify-content: center; }
+#restartAsk .ra-btns button { flex: 1; min-height: 44px; }
+#restartAsk .ra-keys { margin-top: 8px; font-size: 12px; letter-spacing: 0.2em; opacity: 0.8; }
 #fps { position: absolute; left: 10px; top: 8px; font-size: 11px; color: var(--dim); letter-spacing: 0.1em; }
 
 /* ---------- menus ---------- */
@@ -670,6 +676,8 @@ touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0}
   <div class="card">
     <h2 data-t="paused">Paused</h2>
     <div class="btns" id="pauseBtns"><button class="cta" id="resumeBtn" data-t="resume">Resume</button><button class="ghost" id="restartBtn" data-t="restartMatch">Restart match</button><button class="ghost fs-btn" id="fsPauseBtn" type="button" hidden>Full screen</button><button class="ghost" id="helpPauseBtn" data-t="gControls">Controls</button><button class="ghost" id="quitBtn" data-t="quitMenu">Quit to menu</button></div>
+    <p id="pauseNote" class="card-note hidden"></p>
+    <p id="pauseOnline" class="card-note hidden"></p>
     <p id="routeGuide" style="color:#ffdb83;font-size:14px;line-height:1.4"></p>
     <div class="sec" data-t="settings">Settings</div>
     <div id="settingsPause"></div>
@@ -683,6 +691,7 @@ touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0}
     <div class="score"><span id="endYou">5</span> &ndash; <span id="endFoe">3</span></div>
     <div class="grid4"><div><b id="stAcc">0%</b><small data-t="stAcc">Accuracy</small></div><div><b id="stHead">0</b><small data-t="stHead">Headshots</small></div><div><b id="stDmg">0</b><small data-t="stDmg">Damage</small></div><div><b id="stTaken">0</b><small data-t="stTaken">Taken</small></div></div>
     <div class="btns"><button class="cta" id="againBtn" data-t="rematch">Rematch</button><button class="ghost" id="menuBtn" data-t="mainMenu">Main menu</button></div>
+    <p id="endNote" class="card-note hidden"></p>
   </div>
 </div>
 

@@ -87,7 +87,12 @@ export class Legs {
         const widen = Math.max(0,L.bootGap-lateral)*sign;
         _t.x += ch*widen; _t.z -= sh*widen;
       }
-      if (stand > 0.01) crouchStance(_t, Math.sign(rig.bindP.get(side.foot).x), lead, I.hip, stand, L.stand);
+      if (stand > 0.01) {
+        crouchStance(_t, Math.sign(rig.bindP.get(side.foot).x), lead, I.hip, stand, L.stand);
+        // the man's own stance: a little wider or narrower than the next man's
+        const own = Math.sign(rig.bindP.get(side.foot).x) * (I.width || 0) * stand;
+        _t.x += own * Math.cos(I.hip); _t.z -= own * Math.sin(I.hip);
+      }
       if (I.crouch > 0.01 && !I.travel) crouchStance(_t, Math.sign(rig.bindP.get(side.foot).x), lead, I.hip, I.crouch * (1 - air), L.crouchStance);
       if (air > 0.01) {
         // airborne: the stride gives way to a jump pose: lead knee up and forward, the other leg trailing;

@@ -15,6 +15,7 @@ import { riverPiers, underDeck } from './bridge_under.js';
 import { officeExtras } from './bridge_skyline.js';
 import { BRIDGE_GEO } from './config_bridge_geo.js';
 import './bridge_sky.js';
+import { bridgeMaterials } from './bridge_real.js';
 
 export const BRIDGE = { minX: -32, maxX: 32, minZ: -13, maxZ: 13 };
 const BRIDGE_CABLES = Object.freeze({
@@ -23,7 +24,8 @@ const BRIDGE_CABLES = Object.freeze({
   lowerNode: 6, upperNode: 3, lowerR: 0.09, upperR: 0.07, gusset: 0.46,
 });
 
-export function buildBridge(b, M, D) {
+export function buildBridge(b, library, D) {
+  const M = bridgeMaterials(library); // the shared library with the bridge's scanned steel, road, concrete and banks
   setSurfaceWaterY(SURFACE.shoreline.bridgeWaterY);
   const W = 13;
   const steel = M.paint(0.42, 0.16, 0.1);

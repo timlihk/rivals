@@ -62,7 +62,9 @@ export const SEARCH = {
   clearStart: -0.6,         // rad, the angle round their spawn area the first leg starts at
   legStall: 2.6,            // s a leg may make no progress before it is given up
   legMove: 2,               // m of movement in that time that counts as progress
-  legGiveUp: 6,             // s a leg may go without getting legMove m closer to its goal (stuck shuffling at a stair)
+  legGiveUp: 6,             // s a leg may go without getting legMove m closer to its goal or moving legMove m (stuck shuffling at a stair)
+  legDetour: 8,             // m of real travel that also counts as progress (the way round a terrace wall leads away first)
+  legMax: 40,               // s a leg may take in all
   listenPause: [0.35, 1.0], // s stopped and looking while searching (a person stops to listen)
   scanEvery: 1.9,           // s between glances off the path while a search leg is being walked
   scanReach: 11,            // m ahead the glance lands, off to the side
@@ -87,6 +89,8 @@ export const SEARCH = {
   // after levelQuiet s without a contact, goes to the floor it has walked longest ago
   levelGap: 2.5,            // m of height that makes another floor (also: a leg is done only on its floor)
   levelReach: 3,            // m around a leg's spot searched for the floors stacked over it
+  pointSee: 14,             // m inside which a spawn point the bot can see counts as looked at...
+  pointCone: 0.45,          // ...when it is within this many rad of where the bot faces (else it glances there)
   pointLegs: 9,             // most enemy spawn points a lone bot walks to after clearing round their area
   levelQuiet: 20,           // s without a contact before a team bot's patrol changes floor
 };

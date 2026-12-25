@@ -21,6 +21,6 @@ for (const [name, text] of [['source', body], ['built (tight)', tight(body)]]) {
     assert.deepEqual(missed, []);
     assert.ok(out.includes('scBack(q.xy,RW') && out.includes('float RW=W*6.;') && out.includes('tileC'));
     assert.ok(!out.includes('stoneMap,vec2(u,y)'), 'Central stone panels are gone from the School walls');
-    assert.equal(SC_GLASS_PATCHES.length, 7);
+    assert.equal(SC_GLASS_PATCHES.length, 8);
   });
 }

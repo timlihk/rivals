@@ -97,7 +97,7 @@ const SCHEMA = {
   dx: { req: { r: int(0, 1e9), ts }, opt: { i: int(0, L.dxObj), s: int(1, L.dxLevel), p: P, v: vec(1), a: (v) => list(v, L.dxList, int(0, L.dxObj), true),
     m: (v) => list(v, L.dxMarks, int(-L.dxMarkInt, L.dxMarkInt), true), w: bit,
     b: (v) => list(v, L.dxStruct, int(-L.dxMarkInt, L.dxMarkInt), true), q: bit } }, // b: structural records, q: a burst for the host (src/struct.js) // src/destruct.js; m: building damage marks (src/damage.js)
-  again: { req: { ts } },
+  again: { req: { ts }, opt: { a: bit } }, // a guest's restart request; a: 0 is the host's "keep playing" (src/duel_restart.js)
   ku: { req: { k: oneOf(new Set(KU_KINDS)), ts }, opt: { p: P, y: num(L.yaw), i: int(1, 1e6), o: id, s: id, dmg: pos(L.dmg), w: oneOf(HIT_WEAPONS) } },
   ready: { req: { id: int(0, 1e9), ts } },
   quit: { req: { ts } },

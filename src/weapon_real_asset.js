@@ -1,8 +1,8 @@
-// Bytes for the seven real weapon models. The pack reader is optional: a missing
+// Bytes for the real weapon models (the seven service weapons and the three that replace built-in guns). The pack reader is optional: a missing
 // pack, a bad id, or a released reader returns null and never throws. The
 // procedural builders provide a fallback until the packed model is ready.
 
-const WEAPON_IDS = Object.freeze(['ak12', 'benelli', 'm4a1', 'm82', 'mp7', 'qbu203', 'qbz191']);
+const WEAPON_IDS = Object.freeze(['ak12', 'benelli', 'm4a1', 'm82', 'mp7', 'python', 'qbu203', 'qbz191', 'r700', 'scarl', 'w1300']);
 const LOD_SUFFIX = Object.freeze({ full: '.glb', lod: '_lod.glb', manifest: '.json' });
 
 let reader = null;
@@ -16,7 +16,7 @@ export function bindRealWeaponReader(next) {
 }
 
 /**
- * @param {string} id one of ak12, benelli, m4a1, m82, mp7, qbu203, qbz191
+ * @param {string} id one of ak12, benelli, m4a1, m82, mp7, qbu203, qbz191, r700, scarl, w1300
  * @param {'full'|'lod'|'manifest'} [lod] full glb, lod glb, or the json manifest
  * @returns {Promise<{ id: string, lod: string, name: string, bytes: Uint8Array, json: object|null }|null>}
  */

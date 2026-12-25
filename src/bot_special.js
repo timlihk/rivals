@@ -40,7 +40,7 @@ export function resetBotSpecial(bot) {
   if (bot.style && !bot.diff.simple && bot.game.tdm && Math.random() < STYLE_ROUTE.kitBias) bot.kit.mid = bot.style.mid;
   // the marksman style always carries the long gun its post is for (not a random rocket pod or crossbow)
   if (bot.style && !bot.diff.simple && bot.style.name === 'marksman' && bot.game.tdm) bot.kit.long = 'm82';
-  bot._hookArm = false;
+  bot._hookArm = false; bot.hookAim = null;
   bot.piloting = false;
   bot.specialSpawn = bot.game.time;
   bot._specThink = 0;

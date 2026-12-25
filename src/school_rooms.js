@@ -7,12 +7,18 @@ import { flatRect, wallQuad, boxAt, railing, sidesBox } from './school_geo.js';
 import { SC_ATRIUM, SC_PAVILION, SC_HALL, SC_SHELL } from './school_config.js';
 import { FIT, fitPanel } from './school_fit.js';
 import { registryOf } from './destruct_registry.js';
+import { laneRopes } from './school_pool.js';
+import { fanConduit } from './school_steel.js';
+
+export const SC_LAMP_FRAME = 0.03;   // m a ceiling fitting's frame stands below the ceiling
 
 export function buildRooms(b, P, blocks) {
   atriumInside(b, P);
   partition(b, P);
   pool(b, P);
   for (const blk of blocks) for (const v of blk.voids) if (v[6] && v[6] !== 'door') lights(b, P, v);
+  const g = (u) => Math.round(u / 3.2) * 3.2; // the fans' places: src/school_models.js
+  for (const blk of blocks) for (const v of blk.voids) if (v[6] === 'class' || v[6] === 'lab') fanConduit(b, P, v, [g((v[0] + v[1]) / 2 - 1.7), g((v[0] + v[1]) / 2 + 1.7)], g((v[4] + v[5]) / 2));
 }
 
 function atriumInside(b, P) {
@@ -43,6 +49,23 @@ function atriumInside(b, P) {
   b.box(P.timber, 0, A.y0 + 0.47, -23.8, 14, 0.94, 0.7, { surface: 'wood' });
   boxAt(b, P.rail, -7.05, A.y0 + 0.94, -24.2, 7.05, A.y0 + 0.98, -23.4);
   boxAt(b, P.shutter, -6.5, A.y0 + 1.3, z0, 6.5, yb - 0.2, z0 + 0.06);
+  servery(b, P, A.y0, yb, z0);
+}
+
+// What makes the servery a servery (drawn only): the hatch in four bays between steel guides under a shutter box,
+// a steel sill, a three-tube tray slide on brackets along the counter front and a kick plinth under it.
+function servery(b, P, y0, yb, z0) {
+  const zf = -23.45, top = y0 + 0.98;
+  for (let i = 0; i <= 4; i++) { const x = -6.5 + i * 3.25; boxAt(b, P.rail, x - 0.045, y0 + 1.22, z0, x + 0.045, yb - 0.2, z0 + 0.1); }
+  boxAt(b, P.steelIn, -6.62, yb - 0.5, z0, 6.62, yb - 0.02, z0 + 0.26);
+  boxAt(b, P.rail, -6.56, y0 + 1.22, z0, 6.56, y0 + 1.3, z0 + 0.16);
+  boxAt(b, P.metalDark, -7, y0, zf, 7, y0 + 0.11, zf + 0.006);
+  boxAt(b, P.rail, -7.07, top - 0.05, zf - 0.02, 7.07, top, zf + 0.035);          // the top's turned-down front edge
+  for (const dz of [0.1, 0.2, 0.3]) boxAt(b, P.rail, -6.9, y0 + 0.86, zf + dz - 0.013, 6.9, y0 + 0.886, zf + dz + 0.013);
+  for (let x = -6.8; x <= 6.81; x += 1.7) {
+    boxAt(b, P.rail, x - 0.015, y0 + 0.835, zf, x + 0.015, y0 + 0.86, zf + 0.33);
+    boxAt(b, P.rail, x - 0.015, y0 + 0.66, zf, x + 0.015, y0 + 0.835, zf + 0.02);
+  }
 }
 
 // Art room / music room partition with a wide opening.
@@ -67,20 +90,19 @@ function pool(b, P) {
   flatRect(b, P.poolTile, px0, px1, pz0, pz1, 0.01);
   P.water.userData.waterDepth = p.water - 0.01;
   flatRect(b, P.water, px0, px1, pz0, pz1, p.water);
-  for (let i = 1; i < p.lanes; i++) {
-    const z = pz0 + ((pz1 - pz0) * i) / p.lanes;
-    for (let x = px0 + 0.2; x < px1 - 0.1; x += 0.5) boxAt(b, i % 2 ? P.chairA : P.chairB, x, p.water - 0.03, z - 0.06, x + 0.36, p.water + 0.07, z + 0.06);
-  }
+  laneRopes(b, P);
 }
 
 // Ceiling light panels of a room void, on a world grid of 3.2 m (the indoor finishes draw the pool of light
 // under each: school_surface.js POOL).
 function lights(b, P, v) {
-  const [x0, x1, , y1, z0, z1] = v, G = 3.2, w = 1.2, d = 0.6, reg = registryOf(b);
+  const [x0, x1, , y1, z0, z1] = v, G = 3.2, w = 1.2, d = 0.6, F = SC_LAMP_FRAME, reg = registryOf(b);
   for (let i = Math.ceil(x0 / G - 0.2); (i + 0.5) * G < x1 - 0.7; i++) for (let k = Math.ceil(z0 / G - 0.3); (k + 0.5) * G < z1 - 0.4; k++) {
     const cx = (i + 0.5) * G, cz = (k + 0.5) * G;
-    sidesBox(b, P.metalDark, cx - w / 2 - 0.03, y1 - 0.05, cz - d / 2 - 0.03, cx + w / 2 + 0.03, y1, cz + d / 2 + 0.03, true);
-    const draw = () => b.add(P.fit, fitPanel(FIT.lamp, [cx - w / 2, y1 - 0.052, cz - d / 2], [1, 0, 0], [0, 0, 1], w, d)); // its diffuser, lit by its own state (scLampK)
+    // a recessed louvre fitting: its white frame stands SC_LAMP_FRAME below the tiles, the dark housing shows only when the louvre is shot out
+    sidesBox(b, P.steelIn, cx - w / 2, y1 - F, cz - d / 2, cx + w / 2, y1, cz + d / 2);
+    flatRect(b, P.metalDark, cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, y1 - 0.004, false);
+    const draw = () => b.add(P.fit, fitPanel(FIT.lamp, [cx - w / 2, y1 - F - 0.002, cz - d / 2], [1, 0, 0], [0, 0, 1], w, d)); // the louvre and tubes, lit by its own state (scLampK)
     if (reg) reg.decor('lampFit', reg.capture(draw)); else draw();
   }
 }

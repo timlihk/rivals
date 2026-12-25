@@ -7,8 +7,8 @@
 export { TIERS } from '../peakreal/sources.mjs';
 
 export const SURFACES = Object.freeze([
-  { key: 'scpaint', id: 'plaster_grey_04', col: 2048, nor: 1024, orh: 512, sat: 0.6, use: 'painted plaster of every room, corridor and hall' },
-  { key: 'sclino', id: 'linoleum_brown', col: 2048, nor: 1024, orh: 512, sat: 0.6, use: 'sheet vinyl of the corridors, classrooms, labs and art rooms' },
+  { key: 'scpaint', id: 'white_plaster_02', col: 2048, nor: 1024, orh: 512, sat: 0.6, use: 'painted plaster of every room, corridor and hall: its trowel marks, patches and grime' },
+  { key: 'sclino', id: 'terrazzo_tiles', col: 2048, nor: 1024, orh: 512, sat: 0.6, use: 'terrazzo tiles (0.25 m, 8 x 8 to the scan) of the corridors, classrooms, labs and art rooms' },
   { key: 'sctile', id: 'granite_tile', col: 2048, nor: 1024, orh: 512, sat: 0.6, use: 'stone tiles of the atrium (canteen) floor and the pool surround' },
   { key: 'scoak', id: 'oak_veneer_01', col: 2048, nor: 1024, orh: 512, sat: 0.75, use: 'sprung boards of the sports hall and library, desks, doors and timber fittings' },
   { key: 'sccast', id: 'concrete_wall_006', col: 2048, nor: 1024, orh: 512, sat: 0.6, use: 'cast concrete walls, stairs, kerbs, copings and the painted render outdoors' },

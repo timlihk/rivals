@@ -13,6 +13,7 @@ import { contactTick, resetContact, ticks, supported } from './loose_contact.js'
 import { initSettle, resetSettle, beginCasingSettle, stepSettle } from './loose_settle.js';
 import { CONTACT } from './config_contacts.js';
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const GROW = { value: new THREE.Vector2(0, 1) }; // metres of radius per metre of depth that make C.minPx, and the cap
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _o = new THREE.Vector3();
 const _velocity = new THREE.Vector3();
 const srgb = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
@@ -32,6 +33,25 @@ function makeMesh(color, metal, rough) {
     [[0,-.5],[1,-.5],[.96,.47],[.86,.5],[.75,.44],[.72,.34],[0,.3]];
   const geo = new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),10);
   const mat = new THREE.MeshStandardMaterial({ color, metalness: metal ? 0.9 : 0, roughness: rough, envMapIntensity: 1.16 });
+  // A case is a centimetre across: past a few metres it is under a pixel and flickers out. Each one is grown about
+  // its own centre, just enough to stay C.minPx thick on screen (at most C.maxGrow), and keeps a little of its own
+  // colour where the surroundings it mirrors are dark, so brass on the ground still reads as brass.
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uCaseGrow = GROW;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uCaseGrow;')
+      .replace('#include <begin_vertex>', [
+        '#include <begin_vertex>',
+        '#ifdef USE_INSTANCING',
+        '  float caseDepth = max(0.1, -(modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).z);',
+        '  float caseR = max(1.0e-4, length(instanceMatrix[0].xyz));',
+        '  transformed *= clamp(caseDepth * uCaseGrow.x / caseR, 1.0, uCaseGrow.y);',
+        '#endif',
+      ].join('\n'));
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${C.glow.toFixed(3)};`);
+  };
+  mat.customProgramCacheKey = () => 'fx-case-grow-v1';
   const mesh = new THREE.InstancedMesh(geo, mat, MAX);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let i = 0; i < MAX; i++) mesh.setMatrixAt(i, ZERO);
@@ -83,6 +103,8 @@ export class Casings {
 
   update(dt) {
     dt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, CONTACT.catchUp * CONTACT.step)) : 0;
+    const cam = this.fx.game?.camera, h = this.fx.game?.renderer?.domElement?.height;
+    if (cam && h > 1 && cam.fov > 1) GROW.value.set(C.minPx * 0.5 * Math.tan(cam.fov * Math.PI / 360) / (h * 0.5), C.maxGrow);
     let n = 0, moved = false;
     for (let i = 0; i < MAX; i++) {
       const k = this.pool[i];

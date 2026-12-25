@@ -1,7 +1,8 @@
 // Material of the first-person arms (viewmodel_hand.js): the photographed-looking glove and sleeve maps of the arm
 // model, plus what the game adds on top: fine weave and leather grain for close views, a grazing cloth sheen,
 // wetness (uGearWet: soaked cloth, beads on the glove), the glove's own dye (uLeather) and the Pier outfit's oilskin sleeve (uOil).
-// Vertex attribute `cloth`: 0 on the glove, 1 on the cuff and sleeve.
+// Vertex attribute `cloth`: 0 on the glove, 1 on the cuff and sleeve, 0.5 on bare skin (shown as painted: no dye,
+// weave or cloth sheen).
 import * as THREE from 'three';
 import { contactShadows } from './viewmodel_shadow_filter.js';
 import { gloveSwatch } from './viewmodel_textile.js';
@@ -16,10 +17,12 @@ const VS = '#include <uv_vertex>\nvCloth = cloth; vArmUv = uv;';
 const FS_DECL = `#include <common>
 uniform sampler2D uWeave; uniform float uGearWet, uWeaponFx, uOil; uniform vec3 uOilCol; uniform vec4 uArm, uLeather; uniform vec2 uGlove;
 varying float vCloth; varying vec2 vArmUv;
-float armH; float armBead; float armWet;
+float armH; float armBead; float armWet; float armSkin;
 `;
 // uArm: sleeve pattern contrast, weave repeats over the map, bump height (m), sheen
 const FS_MAP = `#include <map_fragment>
+armSkin = step(0.25, vCloth) * step(vCloth, 0.75);
+vec3 armRaw = diffuseColor.rgb;
 float armLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
 vec3 armCloth = mix(vec3(armLum) * vec3(1.06, 1.0, 0.86), diffuseColor.rgb, uArm.x);
 armCloth = mix(armCloth, uOilCol * (0.72 + armLum * 2.4), uOil);
@@ -28,14 +31,14 @@ armCloth = mix(armCloth, uOilCol * (0.72 + armLum * 2.4), uOil);
 vec3 armOwn = diffuseColor.rgb;
 armOwn.g -= max(0.0, armOwn.g - max(armOwn.r, armOwn.b)) * 0.7;
 vec3 armGlove = mix(uLeather.rgb * (0.35 + armLum * 6.5), armOwn * uGlove.x, uGlove.y);
-diffuseColor.rgb = mix(armGlove, armCloth, vCloth);
+diffuseColor.rgb = mix(mix(armGlove, armCloth, vCloth), armRaw, armSkin);
 armH = 0.0; armBead = 0.0; armWet = 0.0;`;
 const FS_DETAIL = `
 {
-  vec2 weaveUv = vArmUv * uArm.y;
+  vec2 weaveUv = vArmUv * uArm.y * vec2(mix(1.0, 0.5, vCloth), 1.0); // the sleeve's block is laid out twice as fine along the arm
   float weaveVis = 1.0 - smoothstep(0.3, 1.2, length(fwidth(weaveUv)) * 8.0);
   vec4 weave = texture2D(uWeave, weaveUv);
-  float thread = mix(weave.g, weave.r, vCloth) - 0.5;
+  float thread = (mix(weave.g, weave.r, vCloth) - 0.5) * (1.0 - armSkin);
   armH = thread * weaveVis;
   if (uWeaponFx > 0.5) diffuseColor.rgb *= 1.0 + thread * 0.26 * weaveVis;
 }`;
@@ -63,7 +66,7 @@ const FS_NORMAL = `#include <normal_fragment_maps>
 }
 {
   float graze = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 + uArm.w * graze * graze * graze * (1.0 - metalnessFactor) * (1.0 - armWet * 0.6);
+  diffuseColor.rgb *= 1.0 + uArm.w * graze * graze * graze * (1.0 - metalnessFactor) * (1.0 - armWet * 0.6) * (1.0 - armSkin);
 }`;
 
 const shared = {};

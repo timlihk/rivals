@@ -4,6 +4,7 @@
 // HK Central bus shelter inside footbridge stair, and School scStore duplicate inner fascia shadow acne.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { bridgeMaterials } from '../src/bridge_real.js';
 import * as THREE from 'three';
 import { loadMaps } from './helpers/map_harness.mjs';
 import { WorldBuilder } from '../src/geo.js';
@@ -35,7 +36,7 @@ function buildMap(key) {
 test('bridge: stay cables anchor cleanly into truss bottom chord / arch chord nodes (no mid-air termination)', () => {
   const { wb, M } = buildMap('bridge');
   // Collect all steel geometries from bridge and check stay-cable-sized diagonals (span > 15 m)
-  const steelGeos = wb.batches.get(M.steel) || [];
+  const steelGeos = wb.batches.get(bridgeMaterials(M).steel) || []; // the bridge builds with its own scan-layered copy of the library
   const cables = steelGeos.filter((g) => {
     g.computeBoundingBox();
     const bb = g.boundingBox;

@@ -49,7 +49,7 @@ export function scMaterials(M) {
     kerb: sc('scconc', [0.68, 0.67, 0.63], [0, 0, 0.8, 0.7]),               // copings, planters, kerbs
     render: sc('scconc', [0.82, 0.80, 0.75], [0, 0, 0.65, 0.4]), // painted render outdoors, weathered without crack scribbles
     plaster: room([0.84, 0.83, 0.78]),
-    plasterCool: room([0.80, 0.85, 0.83], 0.5),   // pale green-white (0.70, 0.79, 0.81 turned a lamp-lit classroom blue)
+    plasterCool: room([0.83, 0.85, 0.80], 0.5),   // off-white with a breath of green (0.80, 0.85, 0.83 still read as a blue room in round 4's frames)
     plasterWarm: room([0.88, 0.80, 0.66], 0.8),
     vinyl: prop([0.50, 0.56, 0.55], 2),                 // corridor and classroom floors
     vinylWarm: prop([0.60, 0.52, 0.44], 2, 0.5, 0, 0.7),

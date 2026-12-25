@@ -10,6 +10,7 @@ import { SC_DAY_GLSL, SC_SUN_DIR, scWalls } from '../src/school_day.js';
 import { scWindows } from '../src/school_windows.js';
 
 const rooms = scRooms();
+import { SC_WIN } from '../src/school_winframe.js';
 const inside = (b, p, e = 0.02) => p[0] >= b[0] - e && p[0] <= b[1] + e && p[1] >= b[2] - e && p[1] <= b[3] + e && p[2] >= b[4] - e && p[2] <= b[5] + e;
 
 test('every enterable void is a room with a look and at least one opening', () => {
@@ -23,7 +24,8 @@ test('every enterable void is a room with a look and at least one opening', () =
 
 test('openings lie on the walls of their room and patches inside it', () => {
   for (const r of rooms) for (const a of r.aps) {
-    assert.ok(inside(r.box, a.lo) && inside(r.box, a.hi), `${r.key}/${r.name}: opening outside the room ${a.lo} ${a.hi}`);
+    // a window's opening stands at its glass, SC_WIN.back behind the room face (src/school_winframe.js)
+    assert.ok(inside(r.box, a.lo, SC_WIN.back + 0.02) && inside(r.box, a.hi, SC_WIN.back + 0.02), `${r.key}/${r.name}: opening outside the room ${a.lo} ${a.hi}`);
     assert.ok(a.A > 0 && a.col.every((c) => c > 0 && Number.isFinite(c)));
     assert.equal(a.w.reduce((s, c) => s + Math.abs(c), 0), 1);
     assert.equal(a.lo.filter((c, i) => c === a.hi[i]).length, 1, 'an opening is flat');

@@ -80,7 +80,7 @@ const NO_MOD = { leanP: 0, leanR: 0, twist: 0, breath: 0, low: 0 };
 export function aimUpperBody(rig, carry, pitch, extraPitch, m = NO_MOD) {
   const cfg = carry.cfg, up = 1 - m.low;
   worldQ(rig.root, _rq);
-  EU[0] = pitch * SOLDIER.chestPitch * (1 - 0.5 * m.low) + extraPitch + m.leanP + m.breath;
+  EU[0] = pitch * SOLDIER.chestPitch * (1 - 0.5 * m.low) + extraPitch + m.leanP + m.breath - (m.hunch ?? SOLDIER.hunch) * up;
   EU[1] = cfg.twist * (1 - 0.7 * m.low) + m.twist;
   EU[2] = m.leanR;
   eulerOrder(0); eulerQuat(_q2);
@@ -88,7 +88,8 @@ export function aimUpperBody(rig, carry, pitch, extraPitch, m = NO_MOD) {
   rig.chainTo(rig.chest, _q, SOLDIER.animKeep);
   EU[0] = pitch - cfg.headDip * up + m.leanP * 0.3;
   EU[0] -= m.lookDown || 0;
-  EU[1] = (m.gestureTwist ?? m.twist) * 0.3;
+  EU[0] += m.headPitch || 0;
+  EU[1] = (m.gestureTwist ?? m.twist) * 0.3 + (m.headYaw || 0);
   EU[2] = -cfg.headTilt * up;
   eulerOrder(0); eulerQuat(_q2);
   _q.copy(_rq).multiply(_q2).multiply(rig.bindQ.get(rig.head));
@@ -160,6 +161,7 @@ export function gripGun(rig, w, h0 = null, travel = null) {
       if (s === 'l' && h0 && h0.wMag > 0.001) _T.lerp(c.mag, h0.wMag);
       g.localToWorld(_T);
       _T.addScaledVector(_F, -0.075 * k).addScaledVector(_Nn, -0.028 * k);
+      if (s === 'l' && c.butt && !(h0 && h0.wMag > 0.001)) _T.addScaledVector(_ax.set(0, 0, 1).applyQuaternion(_gq), SOLDIER.supportBack * k);
     } else worldP(side.hand, _T);
     if (free) _T.lerp(rig.root.localToWorld(_b.fromArray(h0.body)), h0.wBody);
     if (travel) plantHand(rig, side, travel, _T);
@@ -170,7 +172,7 @@ export function gripGun(rig, w, h0 = null, travel = null) {
       SL[0] = (side.arm.l1 + side.arm.l2) * k * SOLDIER.reachSlack; SL[1] = 0.2 * k;
       slideToReachScratch(_T, _ax, _S, _T);
     }
-    _pole.x = s === 'r' ? 0.75 : -0.35; _pole.y = -1; _pole.z = 0.15;
+    _pole.x = s === 'r' ? 0.5 : -0.35; _pole.y = -1; _pole.z = 0.15;
     _pole.applyQuaternion(_rq);
     rig.limb(side.arm, _T, _pole);
     if (free) {

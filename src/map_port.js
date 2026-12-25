@@ -9,7 +9,7 @@ import { gantryCrane, shed } from './props_industrial.js';
 import { placeProp } from './assets_props.js';
 import { registryOf } from './destruct_registry.js';
 import { stain, tyreMarks, bayNumber, paintMaterial, grate } from './props_decals.js';
-import { cargoShed, quayEdge, ship, stack, flipDir, cargoBlock, craneDressing, laneMaterial, liteTier } from './props_port.js';
+import { cargoShed, quayEdge, ship, stack, flipDir, cargoBlock, craneDressing, liteTier } from './props_port.js';
 import { fence } from './prefabs_large.js';
 import { installTintRedirect, rustTint, wrapBuild, batchShadowCasters } from './map_opt.js';
 import { setSurfaceWaterY } from './surface_detail.js';
@@ -18,6 +18,8 @@ import './port_sky.js';
 import { currentVariety, tintColour, rustShare, variedContainer } from './port_containers.js';
 import { installDents, portDetail } from './port_detail.js';
 import { portScene } from './port_scene.js';
+import { scanLayer } from './scan_layer.js';
+import { portMaterials, boxLayer, plateLayer, weathered } from './port_real.js';
 
 export const PORT = { minX: -68, maxX: 68, minZ: -46, maxZ: 46 };
 const COLS = ['red', 'blue', 'green', 'ochre', 'grey', 'orange', 'teal', 'white'];
@@ -30,7 +32,8 @@ const CRANE_X = -36;
 
 export const PORT_SPAWNS = [-34, -11, 11, 34];
 
-export function buildPort(b, M, D) {
+export function buildPort(b, library, D) {
+  const M = portMaterials(library); // the shared library with the port's scanned ground, concrete and steel
   setSurfaceWaterY(SURFACE.shoreline.portWaterY);
   // Every painted / corrugated piece of the port shares one vertex-tinted material per texture set:
   // the colour lives in the geometry's colour attribute and the rust share in aRust (same formula
@@ -41,13 +44,13 @@ export function buildPort(b, M, D) {
   M.corr = (r, g, b, seed) => {
     const m = origCorr(r, g, b, seed);
     if (!family.has(m)) family.set(m, { corr: true, amt: 0.45 + 0.55 * Math.abs(Math.sin(r * 91.7 + g * 47.3 + b * 13.1)) });
-    if (!corrMat) corrMat = rustTint(m);
+    if (!corrMat) corrMat = scanLayer(rustTint(m), boxLayer({ lite: liteTier() }));
     return m;
   };
   M.paint = (r, g, b, o = {}) => {
     const m = origPaint(r, g, b, o);
     if (!family.has(m)) family.set(m, { corr: false, amt: 0.85 });
-    if (!paintMat) paintMat = rustTint(m);
+    if (!paintMat) paintMat = scanLayer(rustTint(m), plateLayer({ lite: liteTier() }));
     return m;
   };
   try {
@@ -55,7 +58,7 @@ export function buildPort(b, M, D) {
       const f = family.get(mat);
       if (!f) return null;
       const v = liteTier() ? null : currentVariety();
-      return { mat: f.corr ? corrMat : paintMat, color: tintColour([mat.color.r, mat.color.g, mat.color.b], v), rust: rustShare(f.amt, v) };
+      return { mat: f.corr ? corrMat : paintMat, color: weathered(tintColour([mat.color.r, mat.color.g, mat.color.b], v)), rust: rustShare(f.amt, v) };
     });
     if (!liteTier()) installDents(b);
     ground(b, M);
@@ -86,7 +89,7 @@ export function buildPort(b, M, D) {
 
 // concrete apron and yard, asphalt on the two quay lanes, water beyond the quays
 function ground(b, M) {
-  const lane = liteTier() ? M.asphalt : laneMaterial(M);
+  const lane = M.lane;
   const strip = (mat, z0, z1) => b.add(mat, place(planeGeo(PORT.maxX - PORT.minX + 30, z1 - z0, 0, (z0 + z1) / 2), 0, 0, (z0 + z1) / 2));
   strip(M.floor, -46.6, -40); strip(lane, -40, -28); strip(M.floor, -28, 28); strip(lane, 28, 40); strip(M.floor, 40, 46.6);
   // flush kerb between lane and apron, in the apron's own concrete so it does not read as paint

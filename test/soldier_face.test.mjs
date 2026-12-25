@@ -1,4 +1,5 @@
 // Face bake, eye patch, vest islands and look variants (src/soldier_face.js, src/soldier_look.js).
+import { KIND_BITS, kitBits } from '../src/soldier_kit.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -106,17 +107,16 @@ test('a look variant shares every buffer but `look` and is cached', () => {
   g.setAttribute('look', new THREE.Uint8BufferAttribute(new Uint8Array([0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 4, true));
   g.setIndex([0, 1, 2]);
   g.userData.ranges = { a: [0, 3] };
-  assert.equal(lookGeometry(g, 0, 0), g);
-  const v = lookGeometry(g, 2, 5);
+  if (!kitBits(0, 0)) assert.equal(lookGeometry(g, 0, 0), g);
+  const v = lookGeometry(g, 2, 5), x = 2 | (kitBits(5, 2) << KIND_BITS); // the kind and, above it, the kit bits
   assert.notEqual(v, g);
   assert.equal(v.attributes.position, g.attributes.position);
   assert.equal(v.index, g.index);
   assert.equal(v.userData.ranges, g.userData.ranges);
   assert.equal(v.userData.lookBase, g);
-  assert.deepEqual(Array.from(v.attributes.look.array.slice(0, 8)), [2, 5, 255, 0, 2, 5, 0, 0]);
+  assert.deepEqual(Array.from(v.attributes.look.array.slice(0, 8)), [x, 5, 255, 0, x, 5, 0, 0]);
   assert.equal(g.attributes.look.array[0], 0, 'the base is untouched');
   assert.equal(lookGeometry(g, 2, 5), v);
-  assert.equal(lookGeometry(v, 0, 0), v);
 });
 
 test('every co-op kind has kit colours, and ids spread over the faces', () => {

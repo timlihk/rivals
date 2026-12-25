@@ -65,11 +65,11 @@ function planOf(bot) {
 // cover, then sweep the band between the two ends
 function advance(st, n, b) {
   st.legNo++;
-  if (st.stage === 'close') { st.stage = 'clear'; st.k = 0; }
+  if (st.stage === 'close') { st.stage = 'points'; st.k = 0; st.order = pointOrder(n, b); }
+  else if (st.stage === 'points') st.k++;
   else if (st.stage === 'clear') {
-    if (++st.k >= SEARCH.clearLegs) { st.stage = 'points'; st.k = 0; st.order = pointOrder(st, n, b); }
-  } else if (st.stage === 'points') st.k++;
-  else {
+    if (++st.k >= SEARCH.clearLegs) { st.stage = 'sweep'; st.k = 0; st.share = SEARCH.sweepShare[1]; st.dir = -1; }
+  } else {
     // each sweep leg is off to the other side of the line, so a pass checks both sets of routes
     const [lo, hi] = SEARCH.sweepShare;
     st.side = -st.side;
@@ -77,16 +77,16 @@ function advance(st, n, b) {
     if (st.share > hi) { st.share = hi; st.dir = -1; }
     else if (st.share < lo) { st.share = lo; st.dir = 1; }
   }
-  if (st.stage === 'points' && st.k >= st.order.length) {
-    st.stage = 'sweep'; st.k = 0; st.share = SEARCH.sweepShare[1]; st.dir = -1;
-  }
+  if (st.stage === 'points' && st.k >= st.order.length) { st.stage = 'clear'; st.k = 0; }
 }
 
-// Their spawn points the ring has not covered (out beyond the ring, or on a floor the bot did not walk while
-// clearing), as a walk: each next one the nearest to the last, climbs counted at twice their height.
-function pointOrder(st, n, b) {
-  const left = n.pts.filter((p) => length2(p[0] - n.enemy.x, p[2] - n.enemy.z) > SEARCH.clearRing[1] ||
-    !st.walked.has(levelKey(p[1])));
+// Their spawn points as a walk: each next one the nearest to the last, climbs counted at twice their height.
+// The points come before the ring round the area: a round starts with the opponent standing on one of them,
+// and a player who knows the map looks there first. (The ring came first once, on whatever floor the bot was
+// on; on The Peak's terraces a Rookie then circled for a minute and a half one floor away from a player who
+// had not moved.)
+function pointOrder(n, b) {
+  const left = n.pts.slice();
   const order = [];
   let x = b.x, y = b.y, z = b.z;
   while (left.length && order.length < SEARCH.pointLegs) {
@@ -99,6 +99,19 @@ function pointOrder(st, n, b) {
     order.push(p); x = p[0]; y = p[1]; z = p[2];
   }
   return order;
+}
+
+// Has the bot looked at spawn point p from where it stands? With a clear line to it and the point in front of
+// its eyes, yes (had the opponent stood there, the senses would have it). With a clear line but the eyes
+// elsewhere it glances at the point, and the answer comes on a later call.
+function lookedAt(bot, p) {
+  const b = bot.body, ph = bot.game.physics;
+  if (!ph || !ph.los || !ph.los(b.x, b.y + 1.6, b.z, p.x, p.y + 1.2, p.z)) return false;
+  const want = Math.atan2(-(p.x - b.x), -(p.z - b.z));
+  let d = want - (bot.yaw || 0); d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+  if (d < SEARCH.pointCone) return true;
+  if (bot.senses && bot.senses.glance) bot.senses.glance(p.x, p.z, 0.05, SEARCH.scanHold);
+  return false;
 }
 
 const share = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
@@ -139,22 +152,29 @@ export function searchGoal(bot) {
   // it for a while
   for (let guard = 0; guard < 4 + SEARCH.pointLegs; guard++) {
     const cur = st.lid === st.legNo, y = goal.y !== undefined ? goal.y : cur ? st.legY : null;
-    const there = length2(b.x - goal.x, b.z - goal.z) < goal.r && (y === null || Math.abs(b.y - y) < SEARCH.levelGap);
+    const flat = length2(b.x - goal.x, b.z - goal.z);
+    // a spawn point is also done once the bot has looked at it from close by and found it empty
+    const seen = st.stage === 'points' && flat < SEARCH.pointSee && lookedAt(bot, goal);
+    const there = seen || (flat < goal.r && (y === null || Math.abs(b.y - y) < SEARCH.levelGap));
     // how close the bot has come (height counted too): no metre gained for legGiveUp s and the leg is dropped
     const d = length2(b.x - goal.x, b.z - goal.z) + (y === null ? 0 : Math.abs(b.y - y));
     if (cur && d < st.bestD - SEARCH.legMove) { st.bestD = d; st.tBest = now; }
+    // (a walk round a terrace wall first leads away from the goal: that is not being stuck, so the count
+    // also restarts when the bot stands legDetour m from where it last did; shuffling at a stair never does)
+    if (cur && length2(b.x - st.cx, b.z - st.cz) > SEARCH.legDetour) { st.cx = b.x; st.cz = b.z; st.tBest = now; }
     const stalled = cur && ((now - st.t0 > SEARCH.legStall && length2(b.x - st.x0, b.z - st.z0) < SEARCH.legMove) ||
-      now - st.tBest > SEARCH.legGiveUp);
+      now - st.tBest > SEARCH.legGiveUp || now - st.t0 > SEARCH.legMax);
     if (!there && !stalled) break;
     advance(st, n, b);
     goal = legGoal(st, n, bot, px, pz);
   }
   if (st.lid !== st.legNo) {
-    st.lid = st.legNo; st.x0 = b.x; st.z0 = b.z; st.t0 = now; st.tBest = now; st.bestD = Infinity;
+    st.lid = st.legNo; st.x0 = b.x; st.z0 = b.z; st.cx = b.x; st.cz = b.z; st.t0 = now; st.tBest = now; st.bestD = Infinity;
     // crossing and the ring stay on the floor the bot is on (quick); the spawn points carry their own floor
     // and the sweep takes the floor walked longest ago
     st.legY = goal.y !== undefined ? goal.y : st.stage === 'sweep' ? levelFor(bot, nav, goal.x, goal.z) : b.y;
   }
+  bot.searchLeg = st.stage + st.k; // for tools
   const node = nav.nodeAt(goal.x, st.legY, goal.z, 6);
   return node && nav.main[node.id] ? node : null;
 }

@@ -5,6 +5,16 @@ export const SERVICE_BASE = Object.freeze({
   m4a1: 'ar', ak12: 'ar', qbz191: 'ar', mp7: 'ar', m82: 'sniper', benelli: 'shotgun', qbu203: 'sniper',
 });
 export const SERVICE_IDS = Object.keys(SERVICE_BASE);
+// Built-in weapons drawn with a real model when the weapons pack is there: weapon id -> pack asset id
+// (assets/weapons_real). Looks only: the weapon keeps its name and every gameplay value, and the single-file
+// page (and a pack page until the model has arrived) draws the procedural model.
+export const REAL_BUILTIN = Object.freeze({ ar: 'scarl', shotgun: 'w1300', sniper: 'r700', revolver: 'python' });
+export const REAL_ASSET_IDS = Object.freeze([...SERVICE_IDS, ...Object.values(REAL_BUILTIN)]);
+// The pack asset drawn for weapon id (a service weapon's own), or undefined.
+export const realAsset = (id) => (Object.hasOwn(REAL_BUILTIN, id) ? REAL_BUILTIN[id] : Object.hasOwn(SERVICE_BASE, id) ? id : undefined);
+// The procedural weapon a real model stands on (its mechanics and the hands' starting poses): a service weapon's
+// base, a replaced built-in itself.
+export const realBase = (id) => (Object.hasOwn(REAL_BUILTIN, id) ? id : Object.hasOwn(SERVICE_BASE, id) ? SERVICE_BASE[id] : undefined);
 
 const tuning = {
   m4a1: {
@@ -67,10 +77,11 @@ export const SERVICE_DOT = {
   m4a1: { rail: 0.029, axis: 0.088, z: -0.022 },
   ak12: { rail: 0.037, axis: 0.086, z: -0.048 },
   mp7: { rail: 0.052, axis: 0.100, z: -0.045 },
+  scarl: { rail: 0.0489, axis: 0.094, z: -0.07 }, // the dot sits on the tip of the rifle's own front post
 };
 // Bolt-action service rifles: the bolt part turns about its own axis (pivot, gun space) and slides back travel m
 // through the LONGBOW's bolt cycle, with the right hand on the knob (src/weapon_service_model.js).
-export const SERVICE_BOLT = { qbu203: { pivot: [0, -0.012, 0], travel: 0.075 } };
+export const SERVICE_BOLT = { qbu203: { pivot: [0, -0.012, 0], travel: 0.075 }, r700: { pivot: [0, 0, 0], travel: 0.085 } };
 // Service rifles whose model carries a scope: its objective lens glints (scope_glint.js).
 // Surface classes of the untextured service models (assets/weapons_real/prep.json "surfaces": each class is one
 // glTF material of that name). The first-person view replaces each by a procedural gun material (weapon_shader.js
@@ -89,13 +100,40 @@ export const SERVICE_SURFACE = {
   lens: { use: 'scopeLens' },
 };
 export const SERVICE_GLINT = ['m82', 'qbu203'];
+// Record fields a real model of a built-in weapon takes over from the procedural one it replaces.
+// Replacement models that are held exactly as the built-in model they stand in for (a handgun: the rifle hold
+// suggested from the anchors does not apply), and the parts that turn about a point of their own [x, y, z].
+export const REAL_HOLD = Object.freeze(['python']);
+export const REAL_PIVOT = Object.freeze({ python: { cyl: [0, -0.0108, -0.0128], hammer: [0, -0.019, 0.025] } });
+export const REAL_KEEP = ['reloadPose', 'reloadYaw', 'pumpTravel', 'flashCol', 'brass', 'kick'];
+// Hand poses on the real models of the built-in guns, where the manifest's grip point with the procedural gun's
+// hand directions does not fit: the shotgun and the bolt-action rifle have a plain stock wrist, not a pistol grip
+// (patch fields as FP_GRIPS hands in viewmodel_grips.js: at, shift, elbow, axis, palm; gun space).
+export const REAL_HANDS = {
+  // the Python's grip is longer than the procedural revolver's: both hands sit 11 mm further down it
+  python: { r: { shift: [0, -0.01, 0.005] }, l: { shift: [0, -0.01, 0.005] } },
+  w1300: { r: { axis: [0, -0.82, 0.57], elbow: [0.24, -0.5, 0.36] }, l: { elbow: [-0.3, -0.5, -0.06] } },
+  r700: { r: { axis: [0, -0.8, 0.6], elbow: [0.2, -0.4, 0.46] } },
+};
+// A box magazine built for a model that has none of its own (the hunting rifle's is internal; the game's reload
+// takes a magazine out): [x, y, z] centre of its top face in the well, w, h, d (m), rake (rad, bottom forward).
+export const REAL_MAG = { r700: { at: [0, -0.036, -0.094], w: 0.0225, h: 0.05, d: 0.078, rake: 0.05 } };
 export const SERVICE_ANIM = { chargeTravel: 0.041, chargeStart: 0.72, chargeEnd: 0.93, magDrop: [0, -0.24, 0.035] };
 
 export const SERVICE_FRAMING = {
   hipDepth: -0.065, compactDepth: -0.095, hipYaw: 0.12,
   prism: { rail: 0.032, axis: 0.083, front: -0.165, rear: 0.008, rings: [-0.095, -0.04] },
+  // Scopes added to a model that carries a bare rail (the builder's own 34 mm scope, weapon_scope.js): the prism
+  // above for the QBZ-191, a full-length one in two rings for the bolt-action rifle.
+  scope: { r700: { rail: 0.0216, axis: 0.0536, front: -0.3, rear: 0.0715, rings: [-0.155, -0.045] } },
   // Optical centres measured on the imported artwork. The ghost-ring assembly is canted in gun space.
-  ghost: { rear: [-0.0028, 0.03325, -0.005], front: [-0.0073, 0.038, -0.5524], roll: -0.17, depth: -0.175 },
+  // line: rear and front point of the iron-sight line, the roll of the assembly, and the aimed depth. The pump
+  // shotgun has a bead and no rear sight: its rear point is where the eye sits over the receiver.
+  line: {
+    benelli: { rear: [-0.0028, 0.03325, -0.005], front: [-0.0073, 0.038, -0.5524], roll: -0.17, depth: -0.175 },
+    // bead: a brass bead the game sets on the muzzle end of the barrel (the model's own is a 2 mm stub).
+    w1300: { rear: [0, 0.06, 0.05], front: [0, 0.0182, -0.622], roll: 0, depth: -0.27, eye: 0.06, bead: { at: [0, 0.0147, -0.622], r: 0.0035 } },
+  },
   // Per-gun hip carry on top of the manifest's grip-derived pose: shift [dx, dy, dz] (m, camera space), yaw and
   // pitch (rad; pitch < 0 dips the muzzle). The QBU-203's grip sits 25 mm lower than the others' and its long scope
   // rides close to the eye: carried a little lower and right with the muzzle dipped, it frames like the LONGBOW
@@ -103,3 +141,9 @@ export const SERVICE_FRAMING = {
   // Aiming is unchanged (hipRot fades out in ADS).
   hold: { qbu203: { shift: [0.025, -0.065, 0.01], yaw: 0.13, pitch: -0.06 } },
 };
+
+// Which copy of a service weapon the first-person view draws. The 2,000-triangle copy is made for soldiers seen
+// across a street: held 30 cm from the camera its facets and its 128-pixel colours show, and the built-in weapons
+// draw 7,000 to 25,000 triangles in the same place on every tier. So every tier holds the full model (the pack
+// carries both copies either way); soldiers and the loadout pictures keep the small one.
+export const serviceViewDetail = () => 'full';

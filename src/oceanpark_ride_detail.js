@@ -59,19 +59,14 @@ export function swingDetail(D, M, P, S, y, topY) {
 
 // Carousel: C the ride (OP_RIDES.carousel), y its ground.
 export function carouselDetail(D, M, P, C, y) {
-  const eave = y + C.h, colY = y + C.deckH, gold = opPaint(M, OP_PAINT.ride, 2);
+  // the crank ring that carries the pole heads (the drum's panels, the rounding boards and the sweeps are drawn
+  // by src/oceanpark_carousel.js)
+  const eave = y + C.h;
   for (let i = 0; i < C.poles; i++) {
     const a = (i / C.poles) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), pr = C.r * 0.74;
-    D.add(P.galv, rodGeo(C.x + c * 1.05, eave - 0.55, C.z + s * 1.05, C.x + c * (C.r + 0.5), eave - 0.3, C.z + s * (C.r + 0.5), 0.05, 5));
-    D.box(P.dark, C.x + c * pr, eave - 0.62, C.z + s * pr, 0.26, 0.2, 0.18, -a);   // crank box
-    D.box(gold, C.x + c * (C.r + 0.66), eave - 0.18, C.z + s * (C.r + 0.66), 0.05, 0.32, 2 * Math.PI * C.r / C.poles * 0.7, -a);
+    D.box(P.dark, C.x + c * pr, eave - 0.58, C.z + s * pr, 0.2, 0.12, 0.14, -a);   // crank box
   }
-  D.add(P.galv, ring(C.r * 0.74, 0.05, C.x, eave - 0.52, C.z, 40));
-  D.add(P.dark, place(cylGeo(1.25, 1.3, 0.22, 20), C.x, colY + 0.11, C.z));   // drive ring at the column foot
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    D.box(gold, C.x + Math.cos(a) * 1.04, colY + 1.8, C.z + Math.sin(a) * 1.04, 0.04, 1.4, 0.62, -a);
-  }
+  D.add(P.galv, ring(C.r * 0.74, 0.04, C.x, eave - 0.5, C.z, 40));
   console1(D, M, P, C.x + C.r + K.consoleOut + 0.7, y, C.z - 2.2, -Math.PI / 2);
 }
 

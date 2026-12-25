@@ -24,6 +24,10 @@ import { OP_REAL_GROUPS, OP_SURFACES } from './oceanpark_real_config.js';
 import { OCEANPARK_REAL_META } from './oceanpark_real_meta.js';
 import { PIER_REAL_GROUPS, PIER_SURFACES } from './pier_real_config.js';
 import { PIER_REAL_META } from './pier_real_meta.js';
+import { PORT_REAL_GROUPS, PORT_SURFACES } from './port_real_config.js';
+import { PORT_REAL_META } from './port_real_meta.js';
+import { BRIDGE_REAL_GROUPS, BRIDGE_SURFACES } from './bridge_real_config.js';
+import { BRIDGE_REAL_META } from './bridge_real_meta.js';
 
 export const REAL_CODEC = 'real-codec';
 
@@ -41,8 +45,8 @@ export const REAL_MAPS = Object.freeze({
   town: Object.freeze({ dir: 'realtown', prefix: 'real-town', groups: Object.freeze({ ...SKY_GROUP, ...TOWN_REAL_GROUPS, ...FLORA_GROUP }), surfaces: TOWN_SURFACES, leaves: FLORA_KEYS, meta: TOWN_REAL_META }),
   school: Object.freeze({ dir: 'realschool', prefix: 'real-school', groups: Object.freeze({ ...SKY_GROUP, ...SC_REAL_GROUPS, ...FLORA_GROUP }), surfaces: SC_SURFACES, leaves: FLORA_KEYS, meta: SCHOOL_REAL_META }),
   pier: Object.freeze({ dir: 'realpier', prefix: 'real-pier', groups: Object.freeze({ ...SKY_GROUP, ...PIER_REAL_GROUPS }), surfaces: PIER_SURFACES, leaves: [], meta: PIER_REAL_META }),
-  bridge: skyMap('bridge'),
-  port: skyMap('port'),
+  bridge: Object.freeze({ dir: 'realbridge', prefix: 'real-bridge', groups: Object.freeze({ ...SKY_GROUP, ...BRIDGE_REAL_GROUPS }), surfaces: BRIDGE_SURFACES, leaves: [], meta: BRIDGE_REAL_META }),
+  port: Object.freeze({ dir: 'realport', prefix: 'real-port', groups: Object.freeze({ ...SKY_GROUP, ...PORT_REAL_GROUPS }), surfaces: PORT_SURFACES, leaves: [], meta: PORT_REAL_META }),
   hkcentral: skyMap('hkcentral', Object.freeze({ ...SKY_GROUP, ...FLORA_GROUP }), CENTRAL_LEAVES),
   namwai: skyMap('namwai', Object.freeze({ ...SKY_GROUP, ...FLORA_GROUP }), FLORA_KEYS),
   oceanpark: Object.freeze({ dir: 'realoceanpark', prefix: 'real-oceanpark', groups: Object.freeze({ ...SKY_GROUP, ...OP_REAL_GROUPS }), surfaces: OP_SURFACES, leaves: [], meta: OCEANPARK_REAL_META }),

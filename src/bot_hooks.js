@@ -29,6 +29,7 @@ export const BOT_TUNING = {
   coverCommit: 2.5,
   flinchRecovery: 0.9,    // minimum time before another hit can interrupt the trigger
   braceRange: 11, braceLead: 0.14, braceShots: 3, // briefly settle the opening part of a ranged burst
+  blockedShot: 1.8, unblockReach: 7, unblockTime: 4, // s in sight with the shot blocked before it moves; m searched for an open line; s given to the move
   sightCheckT: 0.14,        // s between checks of "torso behind cover, head showing" (bot_aim.js)
   utilityLongRange: 17, utilityLongHold: 14, // use the long slot beyond a support weapon’s reach
   lateralStepMax: 4,      // metres of cross-lane displacement rewarded per position decision

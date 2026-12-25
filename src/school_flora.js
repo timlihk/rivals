@@ -4,6 +4,7 @@
 import { createFlora } from './namwai_flora.js';
 import { rng } from './namwai_geo.js';
 import { SC_FRAME } from './school_fx.js';
+import { treeQueue } from './tree_models.js';
 
 let TURF;
 function turfMat(m) {
@@ -14,11 +15,14 @@ function turfMat(m) {
   return TURF;
 }
 
-export function scFlora(seed = 71) {
-  const F = createFlora({ fine: true }), rnd = rng(seed);
+// models: the trees in planters and beds become model trees when their pack is loaded (src/tree_models.js)
+export function scFlora(seed = 71, models = false) {
+  const F = createFlora({ fine: true }), rnd = rng(seed), near = models ? treeQueue() : null;
   return {
     F, rnd,
     add(kind, x, y, z, s = 1, turn = 0) {
+      if (near && kind === 'broad' && near.want('upright', x, y - 0.05, z, 4.6 + 3 * s, turn, 3.9 * s)) return;
+      if (near && kind === 'palm' && near.want('palm', x, y - 0.05, z, 5.4 * s + 1.6, turn)) return;
       if (kind === 'broad') {
         const h = 2.1 + 1.2 * s + rnd() * 0.5, R = 2.9 * s + rnd() * 0.5, C = [x, y + h + R * 0.42, z];
         F.tree('broad', x, y, z, Math.abs(turn) + 1, h, R, 0.15 * s);
@@ -43,6 +47,17 @@ export function scFlora(seed = 71) {
     shoots(x0, x1, z0, z1, y) {
       for (let i = Math.round((x1 - x0 + z1 - z0) * 5); i > 0; i--) F.puff('shrub', x0 + rnd() * (x1 - x0), y + 0.02, z0 + rnd() * (z1 - z0), 0.16, 0.12, 0.16, 2, rnd, { card: 0.75, wind: 0.6, tone: 0.95 });
     },
+    // a clipped hedge (round 4): sprays of scanned leaves over the top and the sides of its box (x0..x1, z0..z1,
+    // y0..y1), shaded as one mass from the hedge's middle, so its outline is leaves and not a razor edge
+    hedge(x0, x1, z0, z1, y0, y1) {
+      const C = [(x0 + x1) / 2, y0, (z0 + z1) / 2], st = 0.27, j = (k) => (rnd() - 0.5) * k;
+      const put = (x, y, z) => F.puff('shrub', x, y, z, 0.2, 0.15, 0.2, 2, rnd, { centre: C, card: 0.8, wind: 0.45, tone: 0.84 + 0.22 * rnd() });
+      for (let x = x0; x <= x1 + 1e-3; x += st) for (let z = z0; z <= z1 + 1e-3; z += st) put(x + j(0.14), y1 + j(0.09), z + j(0.14));
+      for (let y = y0 + 0.14; y < y1 - 0.06; y += st) {
+        for (let x = x0; x <= x1 + 1e-3; x += st) for (const z of [z0, z1]) put(x + j(0.14), y + j(0.1), z + j(0.08));
+        for (let z = z0 + st; z < z1 - 1e-3; z += st) for (const x of [x0, x1]) put(x + j(0.08), y + j(0.1), z + j(0.14));
+      }
+    },
     // grass clumps over a rectangle of ground at height y (n per square metre, blades up to h)
     lawn(x0, x1, z0, z1, y, n = 5, h = 0.3) {
       const hm = Math.min(h, 0.26);
@@ -53,6 +68,7 @@ export function scFlora(seed = 71) {
     },
     // turf: this set is the lawns, drawn with their own copy of the grass material so that a tier can leave them out.
     flush(b, turf, bark) {
+      if (near) near.flush(b);
       F.flush({ add(m, g) {
         b.add(turf ? turfMat(m) : (!m.alphaTest && bark) || m, g);
       } });

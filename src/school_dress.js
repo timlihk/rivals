@@ -10,9 +10,14 @@ import { rectMinus } from './school_shell.js';
 import { scWindows } from './school_windows.js';
 import { SC_ROOFLIGHT } from './school_day.js';
 import { FIT, fitPanel, wallFit } from './school_fit.js';
+import { windowBand } from './school_winframe.js';
+
+// the wall finish of each room with windows (src/school_blocks.js FINISH), for the reveals
+const WIN_WALL = { class: 'plasterCool', lab: 'plaster', art: 'plasterWarm', library: 'plasterWarm', pool: 'plasterCool' };
 import { SC_LAMPS, SC_LAMP_H } from './school_light.js';
 import { SC_Y, SC_SHELL, SC_STAIRS, SC_STAIR, SC_RAMPS, SC_WALK, SC_COURT, SC_WELLS, SC_ATRIUM, SC_LOOP, SC_HALL, SC_BRIDGE } from './school_config.js';
 import { registryOf } from './destruct_registry.js';
+import { buildSteel, entranceSoffit, gymPads } from './school_steel.js';
 
 const { low: Y0, court: Y1, mid: Y2, top: Y3 } = SC_Y, T = SC_SHELL.wall;
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -36,6 +41,7 @@ export function buildDress(b, P, M, blocks, foliage) {
   fittings(b, P);
   hallKit(b, P, M);
   stairRails(b, P);
+  buildSteel(b, P);
   wallLife(b, P, M, foliage);
   entrance(b, P, M);
 }
@@ -164,8 +170,8 @@ function wallLife(b, P, M, foliage) {
   };
   for (const s of [-1, 1]) {
     for (const [x, y, z] of SC_LAMPS.bulkhead) lamp(s * x, y, z);
-    wallSign(b, M, 'level1', s * 12, Y0 + 2.1, 17, 1.6, 0.4, [0, 1]);
-    wallSign(b, M, 'level2', s * 6.8, Y1 + 2.1, -3, 1.6, 0.4, [0, 1]);
+    wallSign(b, M, 'level1', s * 12, Y0 + 2.1, 17, 1.6, 0.4, [0, 1], P);
+    wallSign(b, M, 'level2', s * 6.8, Y1 + 2.1, -3, 1.6, 0.4, [0, 1], P);
     for (const x of [5, 8.5, 12, 22, 26, 31.5, 35, 43.5, 49, 53, 58]) foliage.add('shrub', s * x, Y1 + 1.8, 16.95, 0.42 + 0.2 * ((x * 7) % 3) / 3, x);
     for (const x of [5, 8, 11.5, 20, 22.5, 48.5, 53, 57.5]) foliage.add('shrub', s * x, Y2 + 1.8, -3.38, 0.42 + 0.2 * ((x * 5) % 3) / 3, x);
   }
@@ -176,10 +182,11 @@ function wallLife(b, P, M, foliage) {
 function entrance(b, P, M) {
   const [x0, x1, y0, y1] = SC_ATRIUM.northDoor, z = SC_ATRIUM.rect[2];
   boxAt(b, P.soffit0, x0 - 1.2, y1 + 0.25, z - 2.4, x1 + 1.2, y1 + 0.43, z);
+  entranceSoffit(b, P, x0 - 1.2, x1 + 1.2, y1 + 0.25, z - 2.4, z);
   boxAt(b, P.metalDark, x0 - 1.25, y1 + 0.43, z - 2.45, x1 + 1.25, y1 + 0.5, z);
   for (const x of [x0 - 0.9, x1 + 0.9]) b.add(P.rail, beamGeo(x, y1 + 0.45, z - 2.2, x, y1 + 2.1, z - 0.02, 0.03, 0.03));
   for (const s of [-1, 1]) for (const [x, lz] of SC_LAMPS.entrance) downlight(b, P, s * x, y1 + 0.25, lz);
-  wallSign(b, M, 'name', 0, y1 + 1.35, z, 6.4, 0.8, [0, -1]);
+  wallSign(b, M, 'name', 0, y1 + 1.35, z, 6.4, 0.8, [0, -1], P);
   boxAt(b, P.metalDark, x0 + 0.36, y0 + 0.002, z - 1.54, x1 - 0.36, y0 + 0.012, z - 0.26);
   flatRect(b, P.tyre, x0 + 0.42, x1 - 0.42, z - 1.48, z - 0.32, y0 + 0.014);
 }
@@ -233,8 +240,7 @@ function door(b, P, box, v) {
 function daylight(b, P, blocks) {
   for (const w of scWindows(blocks)) {
     const { p, q, y0, y1, hall } = w, [nx, nz] = w.n, zs = w.axis === 'z', o = zs ? nz : nx, at = w.at - o * 0.012, ax = zs ? 'x' : 'z';
-    wallFit(b, P.fit, FIT.pane, zs ? (p + q) / 2 : w.at, y0, zs ? w.at : (p + q) / 2, q - p, y1 - y0, zs ? [0, -nz] : [-nx, 0], hall ? 1 : 0);
-    slab(b, P.rail, ax, p - 0.03, q + 0.03, at, at - o * 0.13, y0 - 0.04, y0);
+    windowBand(b, P, w, P[WIN_WALL[w.room] || 'plaster']);
     if (!hall) continue;
     const n = Math.round((q - p) / 1.35), e = w.shell + o * 0.02;
     slab(b, P.pane, ax, p, q, e, e + o * 0.02, y0, y1);
@@ -330,12 +336,13 @@ function hallKit(b, P, M) {
   boxAt(b, P.metalDark, wx, Y0 + 4.1, 31, wx + 0.1, Y0 + 5.3, 34);
   for (const [a, c] of [[31.3, 32.2], [32.8, 33.7]]) boxAt(b, P.light, wx + 0.1, Y0 + 4.4, a, wx + 0.105, Y0 + 5, c);
   b.add(P.line, place(cylGeo(0.3, 0.3, 0.04, 20), wx + 0.03, Y0 + 4.7, 36.5, 0, 0, Math.PI / 2));
+  gymPads(b, P, wx);
   const ex = 46 - T;
   boxAt(b, P.busTrim, ex - 0.01, Y0 + 0.4 + 1.5, 28.5, ex, Y0 + 0.4 + 1.62, 40);
   boxAt(b, P.rail, ex - 0.09, Y0 + 2.1, 30, ex - 0.06, Y0 + 2.13, 34.5);
   b.add(P.chairA, place(cylGeo(0.36, 0.36, 0.09, 18), ex - 0.06, Y0 + 1.9, 37, 0, 0, Math.PI / 2));
-  wallSign(b, M, 'gym', -32, Y0 + 3.5, 23 + T, 3.2, 0.8, [0, 1]);
-  wallSign(b, M, 'pool', 32, Y0 + 3.5, 23 + T, 3.2, 0.8, [0, 1]);
+  wallSign(b, M, 'gym', -32, Y0 + 3.5, 23 + T, 3.2, 0.8, [0, 1], P);
+  wallSign(b, M, 'pool', 32, Y0 + 3.5, 23 + T, 3.2, 0.8, [0, 1], P);
   const [px0, px1, pz0, pz1] = SC_HALL.pool.rect; // backstroke flags over both ends of the pool, lane numbers on the end wall
   for (const x of [px0 + 4, px1 - 4]) {
     boxAt(b, P.rail, x - 0.008, Y0 + 2.9, 23 + T, x + 0.008, Y0 + 2.915, 45 - T);

@@ -31,7 +31,7 @@ export const DAMAGE = {
   // Sustained fire: rounds on one cell of a masonry face chip it progressively. Counted on the shooter's
   // client (its rounds only), weighted by damage / roundDmg; a level up is one mark (replaces the smaller).
   chips: {
-    classes: ['render', 'brick', 'concrete', 'tile', 'paving'],
+    classes: ['render', 'brick', 'concrete', 'tile', 'paving', 'wood', 'metal'], // (timber splinters, sheet metal is punched through)
     cell: 0.42,        // m, the grid on the face
     roundDmg: 28,      // damage that counts as one rifle round
     levels: [2, 5, 9, 14, 20], // weighted rounds for each level (the first after a short burst: a wall shows fire at once)
@@ -60,6 +60,7 @@ export const DAMAGE = {
     maxTris: 1500000,  // triangles indexed at most per map
     flat: 0.04,        // m: a wall cell belongs to the mark's surface within this of its plane
     flatFloor: 0.12,   // ... a floor cell (uneven ground)
+    ribs: 4,           // cells: a gap this wide in a mark's mask on sheet metal is a rib's slanted side (bridged)
     flatWall: 0.06,    // ... a wall cell in a mark's mask: a band or pilaster this far proud is still marked
     mask: 32,          // coverage cells across a mark (one byte each in the mask atlas)
     metalAt: 0.5,      // an unnamed drawn material this metallic carries metal marks (kiosk and cabin panels)
@@ -96,4 +97,5 @@ export const DAMAGE = {
 //   x, y, z (cm), face (0..5), radius (mm), class, kind, seed, u0, u1, v0, v1 (cm, the drawn area around the
 //   centre in the face's frame), stamp (deciseconds of the sender's server clock, the order every client keeps)
 export const MARK_FIELDS = 13;
-export const MARK_KIND = { blast: 0, chip: 1, soot: 2 };
+// (wound, rim and dust are drawn by src/struct_scars.js from the structural state; they are never sent as marks)
+export const MARK_KIND = { blast: 0, chip: 1, soot: 2, wound: 3, rim: 4, dust: 5 };

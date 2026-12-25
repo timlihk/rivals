@@ -21,7 +21,7 @@ export class Handling {
 
   reset() {
     this.low = 0; this.sprintLow = 0; this.drawT = 9; this.fireT = 9; this.swingT = 9; this.throwT = 9;
-    this.kick = 0; this.reloadF = -1; this.cant = 0; this.wMag = 0; this.wBody = 0; this.twist = 0; this.shell = false;
+    this.kick = 0; this.lean = 0; this.reloadF = -1; this.cant = 0; this.wMag = 0; this.wBody = 0; this.twist = 0; this.shell = false;
     this.pos[0] = this.pos[1] = this.pos[2] = 0; this.rot[0] = this.rot[1] = this.rot[2] = 0;
   }
 
@@ -53,7 +53,7 @@ export class Handling {
     }
     this.cant += (wantCant - this.cant) * ease(H.cantRate, dt);
     if (reloading) { this.wMag = wm; this.wBody = wb; } else { this.wMag += -this.wMag * ease(H.cantRate, dt); this.wBody += -this.wBody * ease(H.cantRate, dt); }
-    let tw = 0;
+    let tw = 0, lean = -H.reloadHunch * this.cant;
     const C = H.cant, c = this.cant, P = this.pos, Rr = this.rot;
     P[0] = C.pos[0] * c; P[1] = C.pos[1] * c; P[2] = C.pos[2] * c;
     Rr[0] = C.rot[0] * c; Rr[1] = C.rot[1] * c; Rr[2] = C.rot[2] * c;
@@ -70,7 +70,10 @@ export class Handling {
       for (let i = 0; i < 3; i++) this.body[i] = T.back[i] + (T.fwd[i] - T.back[i]) * b;
       this.wBody = Math.max(this.wBody, a * (1 - back)); this.wMag = 0;
       tw += a * (1 - b) * T.twist - b * (1 - back) * T.twist;
+      lean += a * (1 - b) * T.leanBack - b * (1 - back) * T.leanFwd;
       Rr[0] -= H.throwDip*a*(1-back);
+      // the weapon comes off the shoulder into the other hand while the arm throws
+      this.low = Math.max(this.low, a * (1 - back));
     }
     // knife slash: sweep across and forward, then recover
     if (swinging && kind === 'knife') {
@@ -80,7 +83,7 @@ export class Handling {
       Rr[1] += (S.yaw[0] + (S.yaw[1] - S.yaw[0]) * e) * out; Rr[0] += S.pitch * arc * out;
       tw += (S.twist[0] + (S.twist[1] - S.twist[0]) * e) * out;
     }
-    this.twist = tw;
+    this.twist = tw; this.lean = lean; // lean: body pitch of the gesture (rad, + = back)
   }
 
 }

@@ -10,6 +10,7 @@ import { FacadeBatch } from './hk_facade.js';
 import { scMaterials, packSchoolProps } from './school_look.js';
 import { buildGround } from './school_ground.js';
 import { buildBlocks } from './school_blocks.js';
+import { buildFacadeRelief } from './school_facade.js';
 import { buildRooms } from './school_rooms.js';
 import { buildOutdoor } from './school_outdoor.js';
 import { buildFurniture } from './school_furniture.js';
@@ -27,9 +28,10 @@ import { SC_PLAY, SC_SPAWN_A, SC_DUEL_A, SC_FLEX_A, SC_NAV, SC_GI, SC_ROUND_TIME
 
 export function buildSchool(b, M) {
   NW_U.nwSun.value = SC_SUN; // the shared surface shaders weather and glint by this map's sun
-  const P = scMaterials(M), fb = new FacadeBatch(), foliage = Object.assign(scFlora(), { turf: scFlora(9) }), farFlora = scFlora(5), far = farBuilder();
+  const P = scMaterials(M), fb = new FacadeBatch(), foliage = Object.assign(scFlora(71, true), { turf: scFlora(9) }), farFlora = scFlora(5), far = farBuilder();
   buildGround(b, P);
   const blocks = buildBlocks(b, P, fb);
+  buildFacadeRelief(b, P, blocks);
   buildRooms(b, P, blocks);
   buildFurniture(b, P, M);
   buildDress(b, P, M, blocks, foliage);

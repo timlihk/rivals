@@ -8,6 +8,7 @@ import { bodies } from './namwai_surface.js';
 import { WET } from './namwai_mats.js';
 import { FIT_HEAD, FIT_KINDS } from './school_fit.js';
 import { LIFE_GLSL } from './school_life.js';
+import { SC_POOL_GLSL, SC_POOL_DECK_GLSL } from './school_pool.js';
 import { SC_ROOM, SC_ROOM_GRAIN, SC_VINYL, SC_TIMBER, SC_TIMBER_GRAIN, SC_BOARDS, SC_BOARDS_GRAIN, SC_CAST, SC_PAVE, SC_COURT_REAL, SC_MULCH_REAL } from './school_real_glsl.js';
 
 // Paving. Units are laid in lots: tone drifts over a few metres (lot), some patches fired redder (lot2) and one
@@ -92,8 +93,19 @@ bodies.scconc = bodies.conc.replace(NOCRACK, 'float crack=0.;').replace(FORM, SC
 if (!bodies.scconc.includes('wallM')) throw new Error('school_surface: the shared concrete body changed, scconc patch did not apply');
 
 bodies.scroom = SC_ROOM_GRAIN + bodies.plaster.replace(NOCRACK, 'float crack=0.;').replace(GRAIN, '*nwNear*scGrainK)').replace('nwWeather(nwSt,nwAbove,nwBelow,nwN)', 'vec3(0.,0.,exp(-max(nwAbove-.10,0.)/.06)*.10)')
-  + 'diffuseColor.rgb*=mix(vec3(.62,.74,.74),vec3(1.),smoothstep(1.19,1.2,nwAbove))*(1.-.5*(1.-smoothstep(.0,.012,abs(nwAbove-1.21))));'
+  + 'diffuseColor.rgb*=mix(vec3(.70,.77,.73),vec3(1.),smoothstep(1.19,1.2,nwAbove))*(1.-.5*(1.-smoothstep(.0,.012,abs(nwAbove-1.21))));'
   + 'diffuseColor.rgb=mix(vec3(.44,.47,.48),diffuseColor.rgb,smoothstep(.092,.105,nwAbove));' // 10 cm vinyl cove skirting + 1.2 m dado
+  // what years of use leave on a school wall: hands and bags along the dado, shoe and chair marks low down, a
+  // few water marks let down from the ceiling, patches rolled over later in a paint that never quite matched,
+  // a movement joint every 6.4 m
+  + `{float wl=1.-step(.7,abs(nwN.y)),hb=smoothstep(.62,.95,nwAbove)*smoothstep(1.75,1.25,nwAbove)*smoothstep(.5,.78,pf(nwSt*vec2(.55,1.4)+nwP.w*3.));
+float sc2=smoothstep(.6,.12,nwAbove)*smoothstep(.70,.80,pf(nwSt*vec2(3.,26.)+nwP.w*7.))*smoothstep(.35,.6,pf(nwSt*vec2(.7,1.)+9.));
+float wm=smoothstep(.80,.93,pf(vec2(nwSt.x*.45,nwP.w*5.)))*exp(-max(nwBelow,0.)/(.5+.9*pf(vec2(nwSt.x*3.1,2.))))*(.55+.45*pf(nwSt*vec2(9.,1.2)));
+vec2 rg=nwSt/vec2(1.7,1.1)+nwP.w*3.,ri=floor(rg),rf=abs(fract(rg)-.5);float rp=step(.9,ph(ri))*smoothstep(.46,.43,max(rf.x,rf.y)+.03*pf(nwSt*5.))*step(1.25,nwAbove);
+float mj=(1.-smoothstep(.003,.006+nwPix,abs(fract(nwSt.x/6.4+.31)-.5)*6.4))*(1.-smoothstep(.02,.08,nwPix));
+diffuseColor.rgb*=1.-wl*(.11*hb+.24*sc2*nwNear+.30*mj);
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.72,.56),wl*wm*.42);
+diffuseColor.rgb*=1.+wl*rp*.045;nwRough+=wl*(.08*rp-.10*hb);}`
   + SC_ROOM; // the scanned paint (src/school_real_glsl.js), under the lamp light POOL adds
 if (!bodies.scroom.includes('scGrainK)')) throw new Error('school_surface: the shared plaster body changed, its grain is not handed to the scan');
 // Indoors the lamp light each finish carries (school_look.js LAMP) falls off from the ceiling panels; outdoors
@@ -101,10 +113,22 @@ if (!bodies.scroom.includes('scGrainK)')) throw new Error('school_surface: the s
 const POOL = '{vec3 scL=scIndoor(nwPos,nwN);if(scL.x>=0.)totalEmissiveRadiance=(diffuseColor.rgb*scL+scGloss(nwPos,nwN,nwRough)+scWinGloss(nwPos,nwN,nwRough))*scShade(nwUV)+scAir(nwPos);}', OUT = 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.56)*scLampOut(nwPos,nwN);';
 const CONC_EXT = `{
 if(nwN.y>.999&&nwP.x<.5){
-  float inFl=step(17.,nwPos.z)*step(nwPos.z,23.45)+step(-3.,nwPos.z)*step(nwPos.z,3.45)+step(-27.,nwPos.z)*step(nwPos.z,-20.55);
+  float inFl=step(17.,nwPos.z)*step(nwPos.z,23.45)+step(-3.,nwPos.z)*step(nwPos.z,3.45)+step(-27.,nwPos.z)*step(nwPos.z,-20.55)+step(-20.5,nwPos.z)*step(nwPos.z,-14.15)*step(9.3,abs(nwPos.x))*step(abs(nwPos.x),12.5)*step(7.9,nwPos.y);
   float trf=fract((nwPos.z-3.4)*3.75),nos=smoothstep(.86,.91,trf)*smoothstep(.99,.95,trf)*(1.-smoothstep(.015,.045,nwPix))*inFl;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.14,.15),nos*.70);
   nwRough=mix(nwRough,.48,inFl*smoothstep(.2,.6,pf(nwPos.xz*.7))*.35);
+  // a flight in use: a painted warning band behind the insert, worn through where feet land; dirt packed into
+  // the angle under the next riser; the middle of each tread walked pale and smooth
+  float stK=inFl*step(abs(nwP.w-.2),.01)*step(nwP.y,.5),stN=stK*(1.-smoothstep(.25,.7,nwPix)),ye=min(nwPix*3.75,.09);
+  float yel=smoothstep(.66-ye,.68+ye,trf)*smoothstep(.86+ye,.845-ye,trf),chip=mix(smoothstep(.30,.62,pf(nwPos.xz*vec2(2.6,34.)+7.)),.45,smoothstep(.01,.05,nwPix));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.52,.07)*(.78+.3*pn(nwPos.xz*90.)),yel*stN*(1.-.8*chip));
+  float back=smoothstep(.20,.0,trf)*stK,track=smoothstep(.25,.75,pf(vec2(nwPos.x*.42,floor((nwPos.z-3.4)*3.75)*.37)+3.))*stK*(1.-back);
+  diffuseColor.rgb*=1.-.36*back*(.6+.4*pf(nwPos.xz*vec2(5.,60.)));
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.14+.015,track*.55);nwRough-=.16*track;
+}
+if(nwN.z>.9&&nwP.x<.5&&abs(nwP.w-.2)<.01&&nwP.y<.5){   // risers: toe scuffs, dirt along the foot
+  float rf=fract(nwPos.y*6.+.001),sf=smoothstep(.58,.8,pf(vec2(nwPos.x*2.4,nwPos.y*19.)+5.))*smoothstep(.9,.3,rf);
+  diffuseColor.rgb*=(1.-.26*sf)*(1.-.22*(1.-smoothstep(0.,.3,rf)));
 }
 if(scIn(nwPos)){${POOL}}else{
   if(nwP.x<.5)skyC=1.-texture2D(nwField,(nwPos.xz-nwSiteXf.xy)*nwSiteXf.zw).a*.82;
@@ -113,7 +137,7 @@ if(scIn(nwPos)){${POOL}}else{
   ${OUT}
 }}`;
 bodies.scroom += POOL;
-bodies.scpavein = bodies.scpave + POOL;
+bodies.scpavein = bodies.scpave + SC_POOL_DECK_GLSL + POOL;
 bodies.scpave += OUT;
 bodies.scconc += SC_CAST + CONC_EXT;
 // scsoffit: the underside of a canopy in panels of 1.2 x 0.6 m with open joints; its lamps stand on a world
@@ -150,11 +174,15 @@ else if(pt<1.5){vec2 gq=abs(dFdx(nwSt.x))+abs(dFdy(nwSt.x))>abs(dFdx(nwSt.y))+ab
 float ring=pf(vec2(gq.x*1.3,gq.y*22.)+nwP.w*7.),fib=pn(vec2(gq.x*9.,gq.y*310.));
 base=diffuseColor.rgb*mix(.9,(.62+.55*ring)*(.9+.2*fib),scWoodK);` + SC_TIMBER + `float wr=smoothstep(.5,.75,pf(gq*.9+3.));base=mix(base,base*1.25+.03,wr*.4);
 nwRough=.38+.4*wr+.12*fib;nwHt=.0006*fib*nwNear;}
-else if(pt<2.5){float fl=pn(nwPos.xz*190.),f2=pn(nwPos.xz*61.+9.);vec2 sm=abs(fract(nwPos.xz/2.+.25)-.5)*2.;
-base=diffuseColor.rgb*(.86+.2*m1)*mix(.92,.9+.2*step(.74,fl)-.18*step(.8,f2),scFleckK);` + SC_VINYL + `
-float seam=(1.-smoothstep(.002,.004+nwPix,min(sm.x,sm.y)))*(1.-smoothstep(.02,.1,nwPix));base*=1.-.35*seam;
-float heel=smoothstep(.80,.84,pf(nwPos.xz*vec2(2.1,7.)+nwP.w*5.))*smoothstep(.4,.7,pf(nwPos.xz*.6));base*=1.-.3*heel;
-float tr=smoothstep(.45,.7,pf(nwPos.xz*.35+2.));nwRough=.16+.3*tr+.25*heel;nwHt=0.;}
+else if(pt<2.5){float fl=pn(nwPos.xz*190.),f2=pn(nwPos.xz*61.+9.);vec2 tg=nwPos.xz/.25,sm=min(fract(tg),1.-fract(tg))*.25;
+float tone=ph(floor(tg)+nwP.w*13.),ax=abs(nwPos.x),cz=abs(nwPos.z+18.);
+float lane=ax>22.&&ax<46.&&cz<2.1&&nwPos.y>7.9?smoothstep(1.7,.5,cz)*(.65+.35*pf(nwPos.xz*vec2(.5,2.))):smoothstep(.42,.72,pf(nwPos.xz*.33+2.));
+base=diffuseColor.rgb*(.88+.16*m1)*(.95+.09*tone)*mix(.92,.9+.2*step(.74,fl)-.18*step(.8,f2),scFleckK);` + SC_VINYL + `
+float seam=(1.-smoothstep(.0012,.003+nwPix,min(sm.x,sm.y)))*(1.-smoothstep(.01,.05,nwPix))*scSeamK;base*=1.-.3*seam;
+float heel=smoothstep(.80,.84,pf(nwPos.xz*vec2(2.1,7.)+nwP.w*5.))*smoothstep(.4,.7,pf(nwPos.xz*.6))*(.4+.6*lane);base*=1.-.3*heel;
+float drag=smoothstep(.86,.9,pf(nwPos.xz*vec2(.6,23.)+nwP.w*2.))*smoothstep(.5,.75,pf(nwPos.xz*.4+7.));base*=1.-.16*drag;
+base=mix(base,base*1.07+.012,lane*.6);
+nwRough=mix(nwRough,.06,.75)+.16*lane+.25*heel+.12*drag;nwHt=0.;}
 else if(pt<3.5){float sl=abs(fract(nwSt.x/.06)-.5);base=diffuseColor.rgb*(.8+.3*ph(vec2(floor(nwSt.x/.06),nwP.w)))*(1.-.75*smoothstep(.34,.42,sl)*(1.-smoothstep(.01,.05,nwPix)))*(.9+.2*pn(vec2(nwSt.x*40.,nwSt.y*3.)));nwRough=.6;nwHt=-.004*smoothstep(.34,.42,sl)*nwNear;}` + FIT_KINDS + `
 else if(pt>15.5&&pt<16.5){vec3 gv=normalize(cameraPosition-nwPos);float f0=1.-clamp(abs(dot(gv,nwN)),0.,1.),fr=f0*f0;fr*=fr;
 float rp=pn(vec2(nwPos.x+nwPos.z,nwPos.y)*6.),inK=scIn(nwPos)?.05:1.;vec3 skyR=mix(vec3(.18,.28,.40),vec3(.22,.25,.28),scWx.y);
@@ -167,18 +195,8 @@ base=mix(diffuseColor.rgb*(.93+.10*m1),vec3(.20,.19,.17),spl*.26);nwRough=roughn
 diffuseColor.rgb=base;
 {vec3 scL=scIndoor(nwPos,nwN);if(scL.x>=0.){if(pt>1.5&&pt<2.5)totalEmissiveRadiance+=(diffuseColor.rgb*scL+scGloss(nwPos,nwN,nwRough)+scWinGloss(nwPos,nwN,nwRough))*scShade(nwUV);else totalEmissiveRadiance+=diffuseColor.rgb*scL;totalEmissiveRadiance+=scAir(nwPos);}}`;
 
-bodies.scpool = bodies.water + `{
-vec2 pq=q+slope*1.3,tf=abs(fract(pq/.25)-.5)*.25;
-float gt=1.-smoothstep(.004,.010+nwPix,min(tf.x,tf.y));
-float ca1=abs(sin(pq.x*4.2+pq.y*2.7+t*1.6)+cos(pq.x*2.9-pq.y*4.5-t*1.3));
-float ca=smoothstep(.45,.04,ca1)*(.45+.55*scWx.x);
-float ln=step(28.2,q.y)*step(q.y,40.3)*step(abs(fract((q.y-28.5)/2.3)-.5),.032);
-vec3 pTile=mix(vec3(.07,.35,.43),vec3(.13,.48,.54),.45+.55*b0)*(1.-.26*gt);
-pTile=mix(pTile,vec3(.03,.12,.22),ln*.85);
-diffuseColor.rgb=pTile; nwFilm=.46; nwRough=.05;
-{vec3 pv=normalize(cameraPosition-nwPos),ph2=normalize(pv+nwSun); nwGlint=pow(max(dot(ph2,normalize(vec3(-slope.x*2.,1.,-slope.y*2.))),0.),160.)*1.4*scWx.x;} // indoors: a soft run of light, not the sea's sparkle cells
-vec3 pL=scIndoor(nwPos,vec3(0.,1.,0.));
-totalEmissiveRadiance+=pTile*(max(pL,vec3(.18,.26,.30))*.72+vec3(.34,.54,.58)*ca*(.22+.62*scWx.x))+scAir(nwPos);}`;
+// scpool: the learner pool (src/school_pool.js).
+bodies.scpool = bodies.water + SC_POOL_GLSL;
 
 // schill: the land round the school. Tree crowns as lit domes with shaded sides and dark gaps (worked out per
 // 4 m cell, averaged where a crown is smaller than a pixel; scFx.y switches the cells off), bedded rock where
@@ -252,6 +270,9 @@ base=mix(base,base*1.22+vec3(.02,.025,.03),fade*.4);
 base*=1.-.08*mk.z*pf(q*3.1);
 base=mix(base,vec3(.82,.82,.76)*(.9+.12*pf(q*3.)+.06*sand),mk.x*(1.-clamp(gone,0.,.92)));
 base=mix(base,vec3(.70,.55,.17)*(.85+.2*sand),mk.y*.6*(1.-clamp(gone*1.6,0.,1.))*(.4+.6*pf(q*.9+2.)));   // the older court: half gone
+// the keys and the centre circle filled in terracotta under the lines, worn with the rest
+{float kin=scCourtFill(q,nwPix)*step(0.,edge);
+base=mix(base,vec3(base.b*.78,base.g*.36,base.r*.9+.01),kin*(1.-clamp(gone*.6,0.,.6))*(1.-mk.x)*.9);}
 nwRough-=.1*mk.x;}
 #endif
 float lowf=sf.r+.14*(sf.b-.5)+.24*wxWet;

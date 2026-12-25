@@ -50,7 +50,7 @@ test('Old Town loads only shared paint channels from world packs', async () => {
     assert.deepEqual(environmentGroups('town', tier).flatMap(group => group.paths), channels);
   }
   // the scanned dressing (src/town_models.js) is a pack-only prop group: a page without packs does not ask for it
-  assert.deepEqual(propGroups('town').map(group => group.name), ['props-town']);
+  assert.deepEqual(propGroups('town').map(group => group.name), ['props-town', 'props-f4town']);
   assert.deepEqual(propGroups('town', false), []);
 });
 

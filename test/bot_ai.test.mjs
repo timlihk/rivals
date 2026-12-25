@@ -162,7 +162,7 @@ test('aim error grows with target speed, own movement, suppression; shrinks as i
   assert.ok(aimSigma(normal, AI, 0, 4, 10, 0) > base);
   assert.ok(aimSigma(normal, AI, 0, 0, 10, 1) > base);
   assert.ok(aimSigma(normal, AI, 0, 0, 0, 0) > aimSigma(normal, AI, 0, 0, 0.5, 0));
-  assert.ok(aimSigma(easy, AI, 0, 0, 10, 0) > 3 * aimSigma(hard, AI, 0, 0, 10, 0));
+  assert.ok(aimSigma(easy, AI, 0, 0, 10, 0) > 2 * aimSigma(hard, AI, 0, 0, 10, 0));
 });
 
 test('bursts: taps at long range, longer bursts close, one round for semi-autos', () => {

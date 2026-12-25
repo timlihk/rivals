@@ -1,5 +1,5 @@
-// The first-person arm mesh (assets/hands/arm_mesh.js, built by tools/handsreal/prep.py): gloved hand, cuff and
-// sleeve in one skin. Unpacks the left arm once and mirrors it for the right.
+// The first-person arm mesh (assets/hands/arm_mesh.js, built by tools/handsnew/prep.py): gloved hand, bare
+// wrist, cuff and sleeve (tools/hands5/dress.py) in one skin. Unpacks the left arm once and mirrors it for the right.
 import * as THREE from 'three';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { ARM_MESH } from '../assets/hands/arm_mesh.js';
@@ -28,19 +28,6 @@ function unpack() {
   return columns;
 }
 
-// Middle lines (v) of the sleeve and the cuff in the maps, left and right of u = split. The right sleeve is laid out
-// upside down about them, so the camouflage of the two arms does not mirror when they lie side by side.
-const FLIP = { split: 0.83, sleeve: 0.7285, cuff: 0.8 };
-function sleeveUv(c, n) {
-  const uv = Uint16Array.from(c.uv);
-  for (let i = 0; i < n; i++) {
-    if (!c.cloth[i]) continue;
-    const mid = uv[i * 2] < FLIP.split * 65535 ? FLIP.sleeve : FLIP.cuff;
-    uv[i * 2 + 1] = Math.min(65535, Math.max(0, Math.round(2 * mid * 65535 - uv[i * 2 + 1])));
-  }
-  return uv;
-}
-
 const cache = {};
 // Geometry in the canonical hand frame (viewmodel_hand.js), metres. ts: thumb side, +1 or -1.
 export function armGeometry(ts) {
@@ -55,7 +42,7 @@ export function armGeometry(ts) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3, true));
-  geo.setAttribute('uv', new THREE.BufferAttribute(ts < 0 ? sleeveUv(c, n) : c.uv, 2, true));
+  geo.setAttribute('uv', new THREE.BufferAttribute(c.uv, 2, true));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(c.bone, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(c.weight, 4, true));
   geo.setAttribute('cloth', new THREE.BufferAttribute(c.cloth, 1, true));

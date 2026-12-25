@@ -20,7 +20,7 @@ export function blastFront(fx, centre, c) {
       p.copy(centre).addScaledVector(n, B.lift * (main ? 1 : 0.55)).addScaledVector(side, reach);
       v.copy(side).multiplyScalar(main ? 0 : B.out).addScaledVector(UP, B.rise[0] + rand() * B.rise[1]);
       const size = (B.size[0] + rand() * B.size[1]) * (main ? 1 : B.sideSize * (0.75 + rand() * 0.5));
-      F.spawn({ kind: i % 2 ? KIND.bookA : KIND.bookB, pos: p, vel: v, size0: size * 0.72, size1: size * 1.12, life: B.life[0] + rand() * B.life[1],
+      F.spawn({ kind: i % 2 ? KIND.bookA : KIND.bookB, pos: p, vel: v, size0: size * 0.72, size1: size * (B.swell || 1.12), life: B.life[0] + rand() * B.life[1], flame: (B.flame || 0) * (0.85 + rand() * 0.3),
         delay: main ? 0 : B.delay * i * rand(), rot: (rand() - 0.5) * (main ? 0.5 : 2.4), spin: (rand() - 0.5) * 0.3, flip: rand() < 0.5 ? -1 : 1,
         start, heat, alpha: B.alpha, open, floor: c.floor, color: c.dust });
     }

@@ -4,12 +4,14 @@
 import { GLASS, HEADS, KIT, OUTFIT } from './soldier_look_config.js';
 import { FACE_SHADES, HEAD_COUNT, LOOK_GOGGLES } from './soldier_look.js';
 import { ATLAS, ATLAS_H, ATLAS_W } from './soldier_atlas.js';
+import { KIND_BITS, PIECE_STEP } from './soldier_kit.js';
 
 const f = (v) => v.toFixed(3);
 const vec = (a) => `vec${a.length}(${a.map(f).join(',')})`;
 const table = (type, name, rows) => `const ${type} ${name}[${rows.length}] = ${type}[${rows.length}](${rows.join(',')});`;
 const looks = KIT.kinds.map((k) => KIT.looks[k]);
 const HEADS_N = HEAD_COUNT + '.';
+const KINDS = (1 << KIND_BITS) + '.';
 
 export const LOOK_PARS = [
   table('vec4', 'KIT_CLOTH', looks.map((l) => vec(l.cloth))),
@@ -20,7 +22,7 @@ export const LOOK_PARS = [
 
 // After `jacket` is known and before the uniform's colour is read as `ink`.
 export const LOOK_PAINT = `
-  int lookKind = int(clamp(vLook.x*255.+.5, 0., ${f(looks.length - 1)}));
+  int lookKind = int(clamp(mod(floor(vLook.x*255.+.5), ${KINDS}), 0., ${f(looks.length - 1)}));
   float lookFace = floor(vLook.y*255.+.5);
   vec4 lookTex = texture2D(roughnessMap, vRoughnessMapUv);
   float vest = step(.5, vLook.z)*jacket;
@@ -57,9 +59,15 @@ export const LOOK_VERTEX_UV = `
     #endif
   }
 `;
+// The same for a carried piece he does not have: its number is look.w / PIECE_STEP, his kit bits sit above the kind.
 export const LOOK_VERTEX_HIDE = `
-  if (abs(look.w - ${f(LOOK_GOGGLES / 255)}) < .2 && mod(floor(lookFaceV/${HEADS_N}/4.), 2.) > .5 && look.x < .002) gl_Position = vec4(2., 2., 2., 1.);
+  float lookX = floor(look.x*255.+.5), lookPiece = floor(look.w*${f(255 / PIECE_STEP)}+.5);
+  if (abs(look.w - ${f(LOOK_GOGGLES / 255)}) < .2 && mod(floor(lookFaceV/${HEADS_N}/4.), 2.) > .5 && mod(lookX, ${KINDS}) < .5) gl_Position = vec4(2., 2., 2., 1.);
+  if (look.w > .02 && look.w < .29 && mod(floor(lookX/${KINDS}/exp2(lookPiece-1.)), 2.) < .5) gl_Position = vec4(2., 2., 2., 1.);
 `;
+// For a depth-only material (the sun shadow): the attribute and the same folding away.
+export const LOOK_DEPTH_PARS = 'attribute vec4 look;';
+export const LOOK_DEPTH_HIDE = '  float lookFaceV = floor(look.y*255.+.5);' + LOOK_VERTEX_HIDE;
 
 // With the lit colour: glass returns more of the map and of the sun than cloth does.
 export const LOOK_LIGHT = `

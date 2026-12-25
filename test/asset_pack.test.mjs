@@ -291,11 +291,12 @@ test('selectPacks follows quality, touch, and map, and release does not edit the
   assert.deepEqual(high.slice(0, 3), ['sky-full-freight', 'tex-full-base', 'tex-full-metal']);
   assert.ok(high.includes('vehicles'));
   const town = selectPacks({ map: 'town', quality: 'high' });
-  assert.deepEqual(town.filter(n => /^(sky-|tex-|props-|vehicles$)/.test(n)), ['tex-full-base', 'props-town']); // its scanned dressing is a pack only
+  assert.deepEqual(town.filter(n => /^(sky-|tex-|props-|vehicles$)/.test(n)), ['tex-full-base', 'props-town', 'props-f4town']); // its scanned dressing and its modelled hatchback are packs only
   const tablet = selectPacks({ map: 'oceanpark', quality: 'ultra', touch: true });
   assert.equal(tablet[0], 'sky-tablet-pier');
   assert.equal(tablet.filter(n => n.startsWith('sky-')).length, 1);
-  assert.equal(tablet.some(n => n.includes('full') || n.startsWith('props-')), false);
+  assert.equal(tablet.some(n => n.includes('full')), false);
+  assert.deepEqual(tablet.filter(n => n.startsWith('props-')), ['props-f4trees', 'props-f4near', 'props-f4park']); // the scanned tree strip, the model trees and the kiosk clutter (round 4)
   const resident = Object.freeze(['sky-tablet-pier', 'tex-tablet-base', 'props-yard']);
   assert.deepEqual(packsToRelease(resident, { map: 'school', quality: 'low' }), ['props-yard']);
   assert.deepEqual(packsToRelease(resident, { map: 'town', quality: 'low' }), ['sky-tablet-pier', 'props-yard']);

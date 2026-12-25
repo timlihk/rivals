@@ -30,13 +30,22 @@ function hillsideRail(b, P, axis, at, a0, a1, y, fallGuard = true) {
   else b.collider(at - 0.12, y, a0, at + 0.12, y + guardTop, a1, { bulletPass: true, surface: 'metal' });
 }
 
+// A park bench of the kind the summit has: hardwood slats with eased edges on two flat-steel frames (leg, back
+// post, seat rail and arm rest each), bolted down on foot plates. The same footprint and height as the plank
+// bench it replaces: the collider below is unchanged.
 export const bench = heavyProp('bench', function bench(b, P, x, y, z, ry = 0) { // a rocket breaks it (src/destruct_heavy.js)
-  const seat = noCast(P.timber), leg = noCast(P.dark);
-  b.add(seat, place(boxGeo(1.8, 0.08, 0.52), x, y + 0.46, z, ry));
-  b.add(seat, place(boxGeo(1.8, 0.42, 0.07), x, y + 0.78, z + Math.cos(ry) * -0.22, ry));
+  const seat = noCast(P.timber), leg = noCast(P.dark), cs = Math.cos(ry), sn = Math.sin(ry);
+  // (lx along the bench, lz across it: + is the front edge) to the world
+  const at = (geo, lx, ly, lz) => place(geo, x + cs * lx + sn * lz, y + ly, z - sn * lx + cs * lz, ry);
+  for (const lz of [-0.165, -0.045, 0.075, 0.195]) b.add(seat, at(boxGeo(1.8, 0.036, 0.1, 0.008), 0, 0.452, lz));
+  for (const ly of [0.585, 0.695, 0.805]) b.add(seat, at(boxGeo(1.8, 0.09, 0.03, 0.008), 0, ly, -0.238));
   for (const s of [-0.72, 0.72]) {
-    const ox = x + Math.cos(ry) * s, oz = z - Math.sin(ry) * s;
-    b.add(leg, place(boxGeo(0.08, 0.44, 0.48), ox, y + 0.22, oz, ry));
+    b.add(leg, at(boxGeo(0.05, 0.43, 0.05, 0.006), s, 0.215, 0.2));       // front leg
+    b.add(leg, at(boxGeo(0.05, 0.85, 0.05, 0.006), s, 0.425, -0.27));     // rear leg and back post
+    b.add(leg, at(boxGeo(0.05, 0.04, 0.5, 0.006), s, 0.412, -0.035));     // seat rail under the slats
+    b.add(leg, at(boxGeo(0.05, 0.035, 0.5, 0.006), s, 0.64, -0.035));     // arm rest
+    b.add(leg, at(boxGeo(0.05, 0.19, 0.04, 0.006), s, 0.545, 0.205));     // its front upright
+    for (const lz of [0.2, -0.27]) b.add(leg, at(boxGeo(0.11, 0.012, 0.11), s, 0.006, lz)); // foot plates
   }
   const along = Math.abs(Math.cos(ry)) > 0.5, ex = along ? 0.92 : 0.30, ez = along ? 0.30 : 0.92;
   b.collider(x - ex, y, z - ez, x + ex, y + 0.85, z + ez, { surface: 'wood' });

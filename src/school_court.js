@@ -39,4 +39,9 @@ vec3 scCourtMarks(vec2 q,float pix){
   vec2 kq=vec2((a.x-${f(FX + M.keyL / 2)})/2.6,z/2.2);
   return vec3(white,scCov(y,${f(M.line * 0.4)},pix),exp(-dot(kq,kq)));
 }
+// the filled areas of the court: both keys and the centre circle (1 inside)
+float scCourtFill(vec2 q,float pix){
+  float z=q.y-${f(ZC)},e=max(pix,.004); vec2 k=abs(vec2(abs(q.x)-${f(FX + M.keyL / 2)},z))-vec2(${f(M.keyL / 2)},${f(M.keyW)});
+  return max(1.-smoothstep(-e,e,max(k.x,k.y)),1.-smoothstep(-e,e,length(vec2(q.x,z))-${f(M.centre)}));
+}
 `;

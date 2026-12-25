@@ -293,13 +293,14 @@ export function dryTrailWalk(M) {
     #ifdef PK_REAL_walk
     pkRS ws; float wk=pkwalk_on;
     if(wk>0.){ ws=pkwalkHex(pkP*pkwalkT,pkdx*pkwalkT,pkdy*pkwalkT);
-      col=mix(col,ws.col*(.92+.14*bay)*mix(1.,ws.ao,.6),wk); pkMN.xy=mix(pkMN.xy,ws.nrm.xy,wk); }
+      // round 4: the scan's trowel swirls at full strength read as a printed pattern; a third of their relief stays
+      col=mix(col,ws.col*(.92+.14*bay)*mix(1.,ws.ao,.3),wk); pkMN.xy=mix(pkMN.xy,ws.nrm.xy*.35,wk); }
     #endif
     float moss=joint*smoothstep(.54,.78,n2.g)+smoothstep(.66,.86,n1.g)*smoothstep(.52,.78,n2.r)*.35;
     float crack=(1.-smoothstep(.0,.009+pkPx*.2,abs(n1.a-.5)))*smoothstep(.6,.8,n1.b)*(1.-far);
     float leaf=smoothstep(.80,.86,n2.a)*smoothstep(.5,.8,n1.g)*(1.-far);
     col=mix(col,vec3(.13,.18,.07),moss*.65);
-    col=mix(col,vec3(.20,.15,.08),leaf*.5);
+    col=mix(col,vec3(.17,.14,.09),leaf*.28); // round 4: at .5 the fallen-leaf stains read as ochre paint blots on the walk
     col*=1.-.25*crack;
     col=mix(col,vec3(.16,.15,.13),joint*.72);
     pkRough=.84+.10*(n2.b-.5); pkNK=.85;
@@ -538,28 +539,48 @@ export function rockCutMaterial(M, far = false) {
   `, { far, smooth: true, real: ['rock'], tri: ['rock'] });
 }
 
-// 10. Slope stabilization netting & concrete soil-nail plates on steep cut slopes
+// 10. Sprayed-concrete cut slope with soil-nail heads (round 4: it was a pale green wire grid with white plates,
+// which read as a drawn pattern from the road). A Hong Kong roadside slope is grey shotcrete sprayed in lumpy
+// lifts: dark runs from the crest and below each weep pipe, algae where the water sits, an earth wash, and
+// square concrete nail heads in staggered rows that weather with the face (a shade lighter, a shadow under the
+// lower lip, a stain below). The wire net over it is a faint dark diamond from a few metres and gone beyond.
 export function slopeNettingMaterial(M) {
   const scan = M.stone || M.floor;
-  const mat = new THREE.MeshStandardMaterial({ map: scan.map, normalMap: scan.normalMap, roughness: 0.88, metalness: 0.06 });
+  const mat = new THREE.MeshStandardMaterial({ map: scan.map, normalMap: scan.normalMap, roughness: 0.88, metalness: 0 });
   return worldSurface(mat, 'slope-net', `
     float far=smoothstep(.02,.12,pkPx);
     vec3 grain=pkMicro(pkP/2.2,2.2);
-    vec4 n1=texture2D(pkNoise,pkP*.08), n2=texture2D(pkNoise,pkP*.36);
-    vec3 shot=vec3(.32,.31,.28)*mix(vec3(1.),grain,.85)*(.82+.32*n1.r);
-    shot=mix(shot,vec3(.12,.17,.06),smoothstep(.45,.75,n1.g)*.55);
-    // Diamond wire mesh + square concrete anchor plates every 1.8 m
-    vec2 muv=vec2(pkP.x+pkP.y, pkP.x-pkP.y)/.22;
-    vec2 mf=abs(fract(muv)-.5)*.22;
-    float wire=pkAA(min(mf.x,mf.y),.008,pkPx)*(1.-far);
-    vec2 ap=abs(fract(pkP/1.8)-.5)*1.8;
-    float plate=step(max(ap.x,ap.y),.16)*(1.-far);
-    vec3 col=mix(shot,vec3(.09,.15,.08),wire*.75);
-    col=mix(col,vec3(.44,.43,.40),plate*.85);
-    pkRough=mix(.88,.55,wire); pkMetal=wire*.35; pkNK=.9;
-    pkHgt=plate*.012+wire*.003+(n2.b-.5)*.002;
+    vec4 n1=texture2D(pkNoise,pkP*.08), n2=texture2D(pkNoise,pkP*.36), n3=texture2D(pkNoise,vec2(pkP.x*.31,pkP.y*.021));
+    vec3 shot=vec3(.33,.32,.295)*mix(vec3(1.),grain,.85)*(.80+.34*n1.r);
+    #ifdef PK_REAL_concrete
+    pkRS cs; float ck=pkconcrete_on;
+    if(ck>0.){ cs=pkconcretePx(pkP*pkconcreteT,pkdx*pkconcreteT,pkdy*pkconcreteT,pkVt);
+      shot=mix(shot,cs.col*(.78+.36*n1.r)*mix(1.,cs.ao,.3),ck); pkMN.xy=mix(pkMN.xy,cs.nrm.xy*1.25,ck); }
+    #endif
+    float run=smoothstep(.48,.84,n3.g), alg=smoothstep(.56,.82,n1.g+.22*run);
+    shot*=1.-.30*run;
+    shot=mix(shot,vec3(.20,.145,.095)*(.8+.4*n2.r),smoothstep(.60,.86,n1.b)*.26);
+    shot=mix(shot,vec3(.075,.10,.045)*(.7+.6*n2.b),alg*.52);
+    // soil-nail heads: 0.3 m square, rows 1.6 m apart, every other row shifted half a bay
+    float rowN=floor(pkP.y/1.6);
+    vec2 ap=vec2((fract(pkP.x/2.+.5*mod(rowN,2.))-.5)*2.,(fract(pkP.y/1.6)-.5)*1.6);
+    float hd=max(abs(ap.x),abs(ap.y)), head=1.-smoothstep(.15,.155+pkPx,hd);
+    float lip=(1.-smoothstep(.0,.05,abs(ap.y+.17)))*step(abs(ap.x),.16)*(1.-head);
+    float tear=exp(-ap.x*ap.x*70.)*step(ap.y,-.15)*smoothstep(-.78,-.15,ap.y)*(.5+.5*n2.g);
+    // weep pipes midway between the heads, each with its run
+    vec2 wp=vec2((fract(pkP.x/2.+.5*mod(rowN,2.)+.5)-.5)*2.,(fract(pkP.y/1.6)-.5)*1.6-.3);
+    float hole=pkAA(length(wp),.04,pkPx)*(1.-far);
+    float wrun=exp(-wp.x*wp.x*110.)*step(wp.y,0.)*smoothstep(-1.,0.,wp.y)*(.45+.55*n2.b);
+    vec3 col=mix(shot,shot*1.16+vec3(.012),head*.8);
+    col*=1.-.42*lip; col=mix(col,vec3(.17,.12,.075),tear*.42); col=mix(col,vec3(.06,.075,.04),wrun*.5);
+    col=mix(col,vec3(.015),hole);
+    vec2 muv=vec2(pkP.x+pkP.y, pkP.x-pkP.y)/.16, mf=abs(fract(muv)-.5)*.16;
+    float wire=pkAA(min(mf.x,mf.y),.003,pkPx)*(1.-smoothstep(.004,.02,pkPx))*(1.-head);
+    col=mix(col,col*.5,wire*.6);
+    pkRough=.9-.16*run-.1*alg; pkMetal=0.; pkNK=1.1;
+    pkHgt=head*.02+(n2.b-.5)*.004+(n1.r-.5)*.006-hole*.02;
     diffuseColor.rgb=col;
-  `);
+  `, { real: ['concrete'] });
 }
 
 // Warm inhabited shopfront backing behind breakable glass panes (generic shelving & warm depth, zero brand text)

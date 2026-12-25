@@ -3,14 +3,14 @@
 // shoulder; the fingers take the pose fitted to each grip (viewmodel_grip_fit.js). Material: viewmodel_glove.js.
 // Canonical frame: wrist at the origin, +Y to the knuckles, +Z out of the back of the hand, thumb on +X*ts.
 import * as THREE from 'three';
-import { FP_ARM, FP_FINGERS } from './viewmodel_config.js';
+import { FP_ARM, FP_FINGERS, FP_LIFE } from './viewmodel_config.js';
 import { HAND } from './viewmodel_hand_pose.js';
 import { ARM_BONES as AB, ARM_RIG, armGeometry } from './viewmodel_arm_mesh.js';
 import { gloveMaterial } from './viewmodel_glove.js';
 
 const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _p = new THREE.Vector3();
 const _e = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _d = new THREE.Quaternion();
-const DOWN = new THREE.Vector3(0, -1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0), _c = [0, 0, 0];
 
 function quatFromUnit(out, vFrom, vTo) {
   let r = vFrom.x * vTo.x + vFrom.y * vTo.y + vFrom.z * vTo.z + 1;
@@ -150,27 +150,34 @@ export class Glove {
     elbow.quaternion.multiplyQuaternions(_d, fore.quaternion);
   }
 
-  // Apply a fitted pose (viewmodel_hand_pose.js fitGrip / blendFit).
-  pose(fit, press = 0, release = 0) {
-    const B = this.bones, ts = this.ts;
+  // Apply a fitted pose (viewmodel_hand_pose.js fitGrip / blendFit). life: this hand's share of viewmodel_fingers.js
+  // (open [index..little], thumb), or null.
+  pose(fit, press = 0, release = 0, life = null) {
+    const B = this.bones, ts = this.ts, L = FP_LIFE;
     for (let i = 0; i < 4; i++) {
       const id = AB.digits + i * AB.perDigit, c = fit.fingers[i];
       const push = i === 0 ? press : 0, grip = 1 - release * FP_FINGERS.throwRelease, slack = FP_FINGERS.loose[i], gone = 1 - grip;
+      const o = life ? life.open[i] : 0, lean = fit.lean[i];
+      for (let j = 0; j < 3; j++) {
+        // opened: no more curled than the loose hand, and always a little less than the hold itself
+        const off = Math.max(-0.05, Math.min(c[j], slack[j]) - L.slackOff);
+        _c[j] = (c[j] + (off - c[j]) * o) * grip + slack[j] * gone + push * FP_FINGERS.press[j];
+      }
       const q0 = B[id].quaternion;
-      const hl = -fit.lean[i] * ts * 0.5, hc = -(c[0] * grip + slack[0] * gone + push * FP_FINGERS.press[0]) * 0.5;
+      const hl = -lean * ts * 0.5, hc = -_c[0] * 0.5;
       const cz = Math.cos(hl), sz = Math.sin(hl), cx = Math.cos(hc), sx = Math.sin(hc);
       q0._x = cz * sx; q0._y = sz * sx; q0._z = sz * cx; q0._w = cz * cx;
-      writeAxisX(B[id + 1].quaternion, -(c[1] * grip + slack[1] * gone + push * FP_FINGERS.press[1]));
-      writeAxisX(B[id + 2].quaternion, -(c[2] * grip + slack[2] * gone + push * FP_FINGERS.press[2]));
+      writeAxisX(B[id + 1].quaternion, -_c[1]);
+      writeAxisX(B[id + 2].quaternion, -_c[2]);
       this._helpers(i);
     }
-    const th = fit.thumb, id = AB.digits + 4 * AB.perDigit;
+    const th = fit.thumb, id = AB.digits + 4 * AB.perDigit, lift = life ? life.thumb : 0;
     _y.x = th.dir[0]; _y.y = th.dir[1]; _y.z = th.dir[2];
     _z.x = -th.e[0]; _z.y = -th.e[1]; _z.z = -th.e[2];
     _x.crossVectors(_y, _z);
     quatFromBasis(B[id].quaternion, _x, _y, _z);
-    writeAxisX(B[id + 1].quaternion, -th.curls[0]);
-    writeAxisX(B[id + 2].quaternion, -th.curls[1]);
+    writeAxisX(B[id + 1].quaternion, -(th.curls[0] - lift * L.thumbLift[0]));
+    writeAxisX(B[id + 2].quaternion, -(th.curls[1] - lift * L.thumbLift[1]));
     this._helpers(4);
   }
 

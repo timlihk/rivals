@@ -79,6 +79,7 @@ function cheeks(b, P, x, z0, z1, y0, y1, w, cheek) {
     for (let i = 0; i < n; i++) {
       const a = z0 - (len * i) / n, c = z0 - (len * (i + 1)) / n, top = y0 + ((y1 - y0) * (i + 1)) / n + cheek;
       b.box(P.retain, cx, (y0 + top) / 2, (a + c) / 2, 0.3, top - y0, a - c, { surface: 'concrete' });
+      b.box(P.kerb, cx, top + 0.025, (a + c) / 2 + 0.01, 0.36, 0.05, a - c + 0.02, { collide: false }); // precast coping, a drip's width over each face
     }
     boxAt(b, P.rail, cx - 0.04, y1 + cheek, z1, cx + 0.04, y1 + cheek + 0.04, z1 + 0.6);
   }

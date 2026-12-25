@@ -98,6 +98,9 @@ function island([x, z, rx, rz, h, rot]) {
 
 // Neighbour residential blocks: a slab with a taller core projecting on two faces, a podium, a roof tank;
 // and lower houses stepping up the hill behind the school, each a pair of offset boxes.
+// Relief of a neighbour block: where its bays stand (share of the width from the middle), their width (share)
+// and depth, the end wings, a storey, and how far the parapet stands out.
+export const SC_TOWER = Object.freeze({ bayAt: 0.34, bayW: 0.2, bayOut: 1.8, wingOut: 2.2, wingD: 0.5, floor: 2.9, parapet: 0.7 });
 function towers(far, P) {
   const fb = new FacadeBatch(), B = SC_BACK;
   const box = (x, z, w, d, y0, y1, c, style, seed, fh = 2.9) => {
@@ -112,6 +115,14 @@ function towers(far, P) {
     box(x, z, w, d, y0 + 7, y0 + h, c, STYLE.punched, i * 7.3);
     box(x, z, w * 0.36, d + 3.2, y0 + 7, y0 + h + 4.5, k, STYLE.ribbon, i * 5.7);
     box(x + w * 0.22, z, 4.5, 4.5, y0 + h, y0 + h + 7.5, k, STYLE.stone, i);
+    // round 4 props pass: the slab was one flat face of windows. Bays step out of both long faces either side of
+    // the core (one a floor shorter), a wing closes each end, and a parapet runs round the roof.
+    const T = SC_TOWER, lit = [c[0] * 0.93, c[1] * 0.93, c[2] * 0.94];
+    for (const u of [-1, 1]) for (const v of [-1, 1]) {
+      box(x + u * w * T.bayAt, z + v * (d / 2 + T.bayOut / 2), w * T.bayW, T.bayOut, y0 + 7, y0 + h - (u * v > 0 ? T.floor : 0), lit, STYLE.punched, i * 7.3 + u + 2 * v);
+    }
+    for (const u of [-1, 1]) box(x + u * (w / 2 + T.wingOut / 2), z, T.wingOut, d * T.wingD, y0 + 7, y0 + h - 2 * T.floor, k, STYLE.ribbon, i * 2.3 + u);
+    box(x, z, w + T.parapet, d + T.parapet, y0 + h - 0.05, y0 + h + 1.1, k, STYLE.stone, i * 1.9);
   });
   B.houses.forEach(([x, z, w, d, n], i) => {
     const y0 = foot(x, z, w, d), c = B.towerColours[(i + 1) % B.towerColours.length];

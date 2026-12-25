@@ -12,6 +12,7 @@ import { noCast } from './peak_far.js';
 import { bench } from './peak_walk.js';
 import { archGeo, bowGeo } from './peak_tram_body.js';
 import { minibusFront } from './peak_minibus_front.js';
+import { vehicleModel, paneShell } from './vehicle_models.js';
 import { streetSignPost, signFace } from './peak_signs.js';
 import { settPaving, CHANNEL_WEAR } from './peak_setts.js';
 import { PEAK_LEVELS as L } from './peak_config.js';
@@ -47,36 +48,46 @@ export function pavilion(b, P, cx, cz, y = 0) {
 }
 
 export function doubleDeckBus(b, P, x, y, z, ry = 0) {
-  const tpl = coachTemplate('bus', false);
-  const bodyCol = [0.76, 0.22, 0.14], trimCol = [0.84, 0.80, 0.72];
-  tpl.meshes.forEach((m, i) => {
-    if (!m.i.length) return;
-    const g = stand(m, x, z, ry, bodyCol, trimCol);
-    g.translate(0, y, 0);
-    b.add(i ? P.vehGlass : P.vehBody, g);
-  });
+  const model = vehicleModel(b, 'f4_bus', x, y, z, ry);
+  if (!model) {
+    const tpl = coachTemplate('bus', false);
+    const bodyCol = [0.76, 0.22, 0.14], trimCol = [0.84, 0.80, 0.72];
+    tpl.meshes.forEach((m, i) => {
+      if (!m.i.length) return;
+      const g = stand(m, x, z, ry, bodyCol, trimCol);
+      g.translate(0, y, 0);
+      b.add(i ? P.vehGlass : P.vehBody, g);
+    });
+  }
   const along = Math.abs(Math.cos(ry)) > 0.5, ex = along ? 6.0 : 1.25, ez = along ? 1.25 : 6.0;
-  b.collider(x - ex, y, z - ez, x + ex, y + 4.35, z + ez, { surface: 'metal' });
+  const col = b.collider(x - ex, y, z - ez, x + ex, y + 4.35, z + ez, { surface: 'metal' });
+  if (model) paneShell(col, 'f4_bus');
 }
 
 export function hkTaxi(b, P, x, y, z, ry = 0, isTaxi = true, bodyRgb = [0.54, 0.04, 0.04]) {
-  const tpl = carTemplate(isTaxi, false);
-  const roofRgb = isTaxi ? [0.78, 0.79, 0.80] : bodyRgb;
-  tpl.meshes.forEach((m, i) => {
-    if (!m.i.length) return;
-    const g = stand(m, x, z, ry, bodyRgb, roofRgb);
-    g.translate(0, y, 0);
-    b.add(i ? P.vehGlass : P.vehBody, g);
-  });
-  if (isTaxi) {
-    b.box(P.lamp, x, y + 1.52, z, 0.32, 0.14, 0.58, { collide: false });
+  const model = isTaxi && vehicleModel(b, 'f4_taxi', x, y, z, ry, 4.5);
+  if (!model) {
+    const tpl = carTemplate(isTaxi, false);
+    const roofRgb = isTaxi ? [0.78, 0.79, 0.80] : bodyRgb;
+    tpl.meshes.forEach((m, i) => {
+      if (!m.i.length) return;
+      const g = stand(m, x, z, ry, bodyRgb, roofRgb);
+      g.translate(0, y, 0);
+      b.add(i ? P.vehGlass : P.vehBody, g);
+    });
+    if (isTaxi) b.box(P.lamp, x, y + 1.52, z, 0.32, 0.14, 0.58, { collide: false });
   }
   const along = Math.abs(Math.cos(ry)) > 0.5, ex = along ? 2.25 : 0.94, ez = along ? 0.94 : 2.25;
-  b.collider(x - ex, y, z - ez, x + ex, y + 1.48, z + ez, { surface: 'metal' });
+  const col = b.collider(x - ex, y, z - ez, x + ex, y + 1.48, z + ez, { surface: 'metal' });
+  if (model) paneShell(col, 'f4_taxi');
 }
 
 export function minibus(b, P, x, y, z) {
   const L = 6.8, W = 2.1, H = 2.65, NO = { collide: false };
+  if (vehicleModel(b, 'f4_minibus', x, y, z, Math.PI, L)) { // nose to -x, as the built one
+    paneShell(b.collider(x - L / 2, y, z - W / 2, x + L / 2, y + H, z + W / 2, { surface: 'metal' }), 'f4_minibus');
+    return;
+  }
   const cream = P.minibusCream, green = P.minibusGreen, glass = noCast(P.frame), dark = noCast(P.dark);
   // lower body with rounded corners, sill and waist mouldings, narrower glasshouse, crowned roof
   b.box(cream, x, y + 0.92, z, L - 0.3, 1.12, W, { collide: false, c: 0.22 });
@@ -122,7 +133,7 @@ export function busShelter(b, M, P, x, y, z, signKey = 'bus') {
   for (const sx of [-w / 2 + 0.1, w / 2 - 0.1]) {
     slab(b, P.galv, x + sx - 0.06, y, z - d / 2 + 0.1, x + sx + 0.06, y + h, z - d / 2 + 0.22, { surface: 'metal' });
   }
-  bench(b, P, x, y, z + 0.28, 0);
+  bench(b, P, x, y, z + 0.28, Math.PI); // its back to the wall
   signFace(b, M, signKey, x, y + h + 0.28, z - d / 2 - 0.18, 1.5, 0.46, 0);
 }
 

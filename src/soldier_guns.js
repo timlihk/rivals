@@ -11,8 +11,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PROCEDURAL_BUILDERS } from './models.js';
 import { carryFor } from './soldier_pose.js';
 import { SOLDIER_LOD } from './soldier_config.js';
-import { SERVICE_BASE } from './config_service.js';
-import { serviceFallbacks, installServiceModel, requestService, serviceRecord } from './weapon_service_model.js';
+import { realAsset, realBase } from './config_service.js';
+import { serviceFallbacks, installServiceModel, builtinModel, requestService, serviceRecord } from './weapon_service_model.js';
 import { energy } from './weapon_materials.js';
 
 const protos = new WeakMap(); // material set -> { id: prototype }
@@ -132,23 +132,25 @@ export function cloneGuns(M, holder) {
 }
 
 // The authored LOD is already one shared draw at both distances.
-function installWorld(soldier, asset) {
-  const id = asset.manifest.id, guns = soldier.guns, sibling = guns[SERVICE_BASE[id]];
+// id: the weapon the model is for (a service weapon, or a built-in one that a real model replaces).
+function installWorld(soldier, asset, lod, id = asset.manifest.id) {
+  const guns = soldier.guns, sibling = builtinModel(guns, realBase(id)), old = guns[id];
   const w = serviceRecord(asset, sibling);
   w.group.add(asset.world.clone());
   w.carry = carryFor(id, w);
-  w.carry.butt?.fromArray(asset.manifest.anchors.stockButt);
-  w.carry.mag.fromArray(asset.manifest.anchors.magWell || asset.manifest.anchors.loadingPort);
+  const a = asset.manifest.anchors, mag = a.magWell || a.loadingPort; // a handgun has neither stock nor well: its carry points stay
+  if (a.stockButt) w.carry.butt?.fromArray(a.stockButt);
+  if (mag) w.carry.mag?.fromArray(mag);
   w.lite = null;
   w.lodFar = false;
   w.group.visible = soldier.state.gun === id;
-  if (w.group.visible) sibling.group.visible = false;
+  if (w.group.visible) old.group.visible = false;
   sibling.group.parent.add(w.group);
   installServiceModel(guns, id, w);
 }
 
 export function ensureWorldGun(soldier, id) {
-  if (SERVICE_BASE[id] && !soldier.guns[id].serviceId) requestService(soldier, id, 'lod', installWorld);
+  if (realAsset(id) && !soldier.guns[id].serviceId) requestService(soldier, id, 'lod', installWorld);
 }
 
 // Distance LOD for the visible gun: the merged version beyond SOLDIER_LOD.gunNear.

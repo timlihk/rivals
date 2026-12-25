@@ -99,23 +99,39 @@ float scCanopyK(vec2 c){return scGridMask((floor(c/4.0)+.5)*4.0,4.0,2);}
 float scLampIn(vec3 p,vec3 n){
 float F=p.z>17.?0.:p.z>-3.5?4.:8.,H=(p.z>17.?8.2:p.z>-3.5?7.6:abs(p.x)<13.?(p.z<-20.6&&p.y<11.9?11.6:18.5):11.4)-.05;
 float up=step(${LAMP_DARK.schoolUpperY.toFixed(1)},H);
-if(n.y<-.5){vec2 l=(fract(p.xz/3.2)-.5)*3.2;float r=max(1.-dot(l,l)/2.4,0.);return .1+1.9*scLampKAt(p.xz-l,up)*r*r*r;}
+if(n.y<-.5){vec2 g=p.xz/3.2-.5,gf=fract(g);gf=gf*gf*(3.-2.*gf);g=(floor(g)+.5)*3.2;
+return .32+.40*mix(mix(scLampKAt(g,up),scLampKAt(g+vec2(3.2,0.),up),gf.x),mix(scLampKAt(g+vec2(0.,3.2),up),scLampKAt(g+vec2(3.2),up),gf.x),gf.y);}
 float I=max(1.,(H-F)*(H-F)/11.5),s=0.;vec2 g=floor(p.xz/3.2-.5);
 for(int i=0;i<4;i++){vec2 c=(g+vec2(float(i&1),float(i>>1))+.5)*3.2;vec3 L=vec3(c.x-p.x,H-p.y,c.y-p.z);float w=smoothstep(3.2,1.8,abs(L.x))*smoothstep(3.2,1.8,abs(L.z));float d2=dot(L,L)+.9,id=inversesqrt(dot(L,L)+.2);s+=w*max(L.y*id,0.)*max(dot(n,L)*id,0.)/d2*scLampKAt(c,up);}
 return .05+8.6*I*s;}  // .9: a panel is a 1.2 m area, not a point (with .2 a wall showed a hard scallop under each)
 // the ceiling panels mirrored in a smooth floor: where the view ray, turned at the floor, meets a panel
-vec3 scGloss(vec3 p,vec3 n,float rough){
+vec3 scGloss(vec3 p,vec3 n,float rough){rough=mix(rough,.36,.65); // a floor is polished as one: unit to unit the finish differs far less than the units do
+
 vec3 v=normalize(p-cameraPosition);if(n.y<.7||v.y>-.02)return vec3(0.);
 float H=(p.z>17.?8.2:p.z>-3.5?7.6:abs(p.x)<13.?(p.z<-20.6&&p.y<11.9?11.6:18.5):11.4)-.05,t=(H-p.y)/-v.y;
 float up=step(${LAMP_DARK.schoolUpperY.toFixed(1)},H);
-vec2 vdir=normalize(abs(v.xz)+.001),l=abs((fract((p.xz+v.xz*t)/3.2)-.5)*3.2),bl=vec2(.16)+(rough*1.1+rough*.28*t)*(.72+.68*vdir);
-vec2 hp=p.xz+v.xz*t;float k=smoothstep(.6+bl.x,.6-bl.x,l.x)*smoothstep(.3+bl.y,.3-bl.y,l.y)*scLampKAt(hp-(fract(hp/3.2)-.5)*3.2,up);
+vec2 hp=p.xz+v.xz*t,dl=(fract(hp/3.2)-.5)*3.2,vd=normalize(v.xz+vec2(1e-4)),a=abs(vec2(dot(dl,vd),dot(dl,vec2(-vd.y,vd.x))));
+vec2 he=vec2(abs(vd.x)*.6+abs(vd.y)*.3,abs(vd.y)*.6+abs(vd.x)*.3);
+// the fitting's image, spread by the finish: wider with distance, and longer along the line of sight the lower
+// the eye (which is why a waxed floor shows streaks, not rectangles). The spread keeps the light it spreads, and
+// past the fittings' spacing the neighbours' streaks run together into an even sheen.
+float ln=length(vec3(v.xz*t,H-p.y)),K=scLampKAt(hp-dl,up);
+vec2 bl=vec2(1./max(-v.y,.16),1.)*(.05+(.035+rough*.30)*ln);
+vec2 pk=min(vec2(1.),he/bl),m=smoothstep(vec2(.7),vec2(1.5),bl);
+vec2 s2=smoothstep(he+bl,he-bl,a)*pk/clamp((he+bl)/(2.*bl),vec2(.001),vec2(1.));
+s2=mix(s2,he/1.6,m);
+float k=s2.x*s2.y*mix(K,.8,m.x*m.y);
 float f0=clamp(1.+v.y,0.,1.),f2=f0*f0;
-return vec3(1.,.96,.88)*k*(.05+.95*f2*f2)*(1.-rough)*1.05/(1.+rough*8.);}
+return vec3(1.,.96,.88)*(k*(.05+.95*f2*f2*f0)*(1.-rough)*mix(2.2,1.3,m.x*m.y));}
 // nearest jittered cell point: xy the offset to it, z the squared distance, w a number of its own
 vec4 scCell(vec2 p){vec2 ci=floor(p),cf=fract(p);vec4 r=vec4(0.,0.,9.,0.);
 for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 o=vec2(float(i),float(j)),h=fract(sin(vec2(dot(ci+o,vec2(127.1,311.7)),dot(ci+o,vec2(269.5,183.3))))*43758.5453),d=o+.1+.8*h-cf;
 float dd=dot(d,d);if(dd<r.z)r=vec4(d,dd,fract(h.x*7.3+h.y*3.1));}return r;}
+// the net of light that ripples focus on the floor of a pool: bright along the borders between jittered cells
+float scCau(vec2 p){vec2 ci=floor(p),cf=fract(p);float a=9.,b=9.;
+for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 o=vec2(float(i),float(j)),h=fract(sin(vec2(dot(ci+o,vec2(127.1,311.7)),dot(ci+o,vec2(269.5,183.3))))*43758.5453),d=o+.1+.8*h-cf;
+float dd=dot(d,d);if(dd<a){b=a;a=dd;}else if(dd<b)b=dd;}
+float e=max(1.-(sqrt(b)-sqrt(a))*1.7,0.);e*=e*e;return e*e;}
 ` + scIndoorGlsl(full) + `
 float scLampOut(vec3 p,vec3 n){
 if(scFx.x<.5)return 0.;

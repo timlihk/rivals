@@ -1,0 +1,236 @@
+{
+ "sources": {
+  "asphalt_02": {
+   "name": "Asphalt 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/asphalt_02",
+   "checked": "2026-12-25"
+  },
+  "green_metal_rust": {
+   "name": "Green Metal Rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/green_metal_rust",
+   "checked": "2026-12-25"
+  },
+  "rusty_metal_04": {
+   "name": "Rusty Metal 04",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rusty_metal_04",
+   "checked": "2026-12-25"
+  },
+  "dirty_concrete": {
+   "name": "Dirty Concrete",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/dirty_concrete",
+   "checked": "2026-12-25"
+  },
+  "aerial_grass_rock": {
+   "name": "Aerial Grass Rock",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/aerial_grass_rock",
+   "checked": "2026-12-25"
+  }
+ },
+ "surfaces": {
+  "bgroad": {
+   "id": "asphalt_02",
+   "metres": 3,
+   "meanCol": [
+    0.1126,
+    0.1115,
+    0.1042
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 911954,
+      "nor": 429298,
+      "orh": 332635
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 255063,
+      "nor": 135211,
+      "orh": 82670
+     }
+    }
+   ]
+  },
+  "bgsteel": {
+   "id": "green_metal_rust",
+   "metres": 1,
+   "meanCol": [
+    0.0521,
+    0.0521,
+    0.0521
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 415474,
+      "nor": 89746,
+      "orh": 300577
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 127026,
+      "nor": 28680,
+      "orh": 71436
+     }
+    }
+   ]
+  },
+  "bgrust": {
+   "id": "rusty_metal_04",
+   "metres": 2,
+   "meanCol": [
+    0.1071,
+    0.0754,
+    0.0581
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 925943,
+      "nor": 409664,
+      "orh": 263016
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 264175,
+      "nor": 127950,
+      "orh": 72429
+     }
+    }
+   ]
+  },
+  "bgconc": {
+   "id": "dirty_concrete",
+   "metres": 3,
+   "meanCol": [
+    0.2458,
+    0.231,
+    0.2025
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 929250,
+      "nor": 437367,
+      "orh": 249928
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 257785,
+      "nor": 139345,
+      "orh": 63743
+     }
+    }
+   ]
+  },
+  "bgbank": {
+   "id": "aerial_grass_rock",
+   "metres": 15,
+   "meanCol": [
+    0.1496,
+    0.1133,
+    0.0355
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 964798,
+      "nor": 433191,
+      "orh": 320197
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 272827,
+      "nor": 139468,
+      "orh": 80471
+     }
+    }
+   ]
+  }
+ }
+}

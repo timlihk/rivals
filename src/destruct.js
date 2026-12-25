@@ -35,6 +35,8 @@ import { DamageView } from './damage_view.js';
 import { DamageDebris } from './damage_debris.js';
 import { LampDark } from './lamp_dark.js';
 import { Structures } from './struct.js';
+import { setLightMap } from './struct_light.js';
+import { StructScars } from './struct_scars.js';
 import { StructView } from './struct_view.js';
 
 const _a = new THREE.Vector3(), _c = new THREE.Vector3(), _at = new THREE.Vector3(), _n = new THREE.Vector3(), _dir = new THREE.Vector3();
@@ -94,7 +96,11 @@ export class Destructibles {
     const g = this.game, scene = !!(g && g.scene);
     this.marks = new BuildingDamage(g, this, scene ? new DamageView(g) : null, scene ? new DamageDebris(g) : null);
     // breached walls and collapsing blocks (src/struct.js); its break material lives in the destruct group
-    this.struct = new Structures(g, this, scene ? new StructView(g, this.fx.group) : null);
+    // ... and what they leave on what still stands: wounds, cracks, settled dust (src/struct_scars.js), drawn
+    // like the marks, in a layer of their own over them (a wound is deeper than the chips that led to it)
+    const scars = scene ? new StructScars(new DamageView(g), () => this.marks.skin, (x, y, z) => this.struct.removedAt(x, y, z)) : null;
+    if (scars) { scars.view.mesh.name = 'struct scars'; scars.view.mesh.renderOrder = 1; }
+    this.struct = new Structures(g, this, scene ? new StructView(g, this.fx.group) : null, scars);
     const fx = this.fx, warm = fx && fx.setWarmVisible;
     if (warm) fx.setWarmVisible = (on) => { warm.call(fx, on); this.marks.setWarmVisible(on); this.struct.setWarmVisible(on); }; // compiled with the rest (src/fx.js warm)
   }
@@ -131,6 +137,7 @@ export class Destructibles {
     this.shade.onMap(g.world);
     this.lamps?.onMap(this.defs);
     this.heavy.onMap(); // heavy props: which stay solid (src/destruct_heavy.js)
+    setLightMap(g.mapKey); // the damage materials take this map's lamp and room light (src/struct_light.js)
     this.marks?.onMap(); // building damage: marks and rubble (src/damage.js)
     this.struct?.onMap(); // breachable walls and collapsible blocks (src/struct.js)
     // (pending messages stay: a late joiner's full set can arrive before its map is built; reset applies them)
@@ -254,12 +261,25 @@ export class Destructibles {
     }
   }
 
+  // A modelled vehicle (src/vehicle_models.js) collides as a plain box and its glass stands a little inside it:
+  // the shot goes on `reach` metres from where it stopped and damages the first whole pane on that line.
+  _shellPanes(point, dir, dmg, reach) {
+    const n = this.panes.cast(point.x, point.y, point.z, dir.x, dir.y, dir.z, reach);
+    let id = -1, near = Infinity;
+    for (let k = 0; k < n; k++) {
+      const i = this.panes.ids[k], t = this.panes.ts[k];
+      if (t < near && this.state.level[i] < this.state.maxLevel(i) && !this._blastOnly(i)) { id = i; near = t; }
+    }
+    if (id >= 0) this.damage(id, dmg, _a.set(point.x + dir.x * near, point.y + dir.y * near, point.z + dir.z * near), dir);
+  }
+
   // a building part only a blast breaks (DESTRUCT[kind].blastOnly: awnings, condensers)
   _blastOnly(i) { const d = this.defs && this.defs[i]; return !!(d && D[d.kind] && D[d.kind].blastOnly); }
   _hitSolid(solid, point, dir, dmg) {
     const i = this.byCollider.get(solid);
     if (i !== undefined) { this.damage(i, dmg, point, dir); return; }
-    if (!solid.vehicle) { if (this.marks) this.marks.bullet(solid, point, dir, dmg); return; } // masonry chips (src/damage.js)
+    if (solid.paneShell && this.panes) this._shellPanes(point, dir, dmg, solid.paneShell);
+    if (!solid.vehicle) { if (this.marks && !this.struct?.removedAt(point.x, point.y, point.z)) this.marks.bullet(solid, point, dir, dmg); this.struct?.bullet(solid, point, dir, dmg); return; } // masonry chips (src/damage.js); a wall shot through in time (src/struct_fire.js)
     _n.set(-dir.x, -dir.y, -dir.z);
     const hit = this.cars.partAt(solid, point, this._faceNormal(solid, point, _n));
     if (!hit) return;

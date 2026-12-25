@@ -34,7 +34,8 @@ test('every group named by a map exists in PROP_GROUPS and resolves to prop mode
   for (const map of maps) {
     for (const key of keysOf(map)) {
       assert.ok(PROP_GROUPS[key], `${map} asks for group ${key}, which PROP_GROUPS does not have`);
-      const paths = propGroups(map).find((g) => g.name === 'props-' + key).paths;
+      // a group is asked for by the packs page or, a single-file stand-in, by the embedded page
+      const paths = [...propGroups(map), ...propGroups(map, false)].find((g) => g.name === 'props-' + key).paths;
       assert.deepEqual(paths, PROP_GROUPS[key].map((file) => 'props/' + file + '.glb'));
       for (const p of paths) assert.match(p, /^props\/[a-z0-9_]+\.glb$/);
     }
@@ -45,18 +46,26 @@ test('every group named by a map exists in PROP_GROUPS and resolves to prop mode
 // Its planters, benches, trees and shrubs are still built from geometry.
 test('school asks for its own prop pack and nothing else', () => {
   assert.equal(owned('school'), true);
-  assert.deepEqual(keysOf('school'), ['school']);
-  assert.deepEqual(propGroups('school').map((g) => g.name), ['props-school']);
+  assert.deepEqual(keysOf('school'), ['school', 'f4school', 'f4near']);
+  assert.deepEqual(propGroups('school').map((g) => g.name), ['props-school', 'props-f4school', 'props-f4near']);
+  assert.deepEqual(propGroups('school', false).map((g) => g.name), ['props-school'], 'the modelled coach and trees are packs only');
   const packs = selectPacks({ map: 'school', primary: 'ar', quality: 'high', touch: false });
-  assert.deepEqual(packs.filter((name) => name.startsWith('props-')), ['props-school']);
-  for (const map of ['oceanpark', 'peak', 'pier']) assert.deepEqual(propGroups(map), [], map + ' fetches no prop pack');
+  assert.deepEqual(packs.filter((name) => name.startsWith('props-')), ['props-school', 'props-f4school', 'props-f4near']);
+  assert.deepEqual(propGroups('pier'), [], 'pier fetches no prop pack');
+  // the Peak and Headland Park fetch the scanned tree strip (round 4), and only from packs
+  for (const map of ['oceanpark', 'peak']) {
+    assert.deepEqual(propGroups(map).map((g) => g.name), map === 'peak' ? ['props-f4trees', 'props-f4peak', 'props-f4bus'] : ['props-f4trees', 'props-f4near', 'props-f4park'], map);
+    // the single-file page carries a small copy of the strip instead, and a packs build never asks for that copy
+    assert.deepEqual(propGroups(map, false).map((g) => g.name), ['props-f4lite'], map);
+  }
   // Central and Nam Wai build their furniture in code and add the scene pass's small things from two packs only
   for (const map of ['hkcentral', 'namwai']) {
-    assert.deepEqual(propGroups(map).map((g) => g.name), ['props-scenekit', 'props-scenestreet'], map);
+    // (Central also takes the modelled double-deck bus for Chater Road)
+    assert.deepEqual(propGroups(map).map((g) => g.name), ['props-scenekit', 'props-scenestreet', ...(map === 'hkcentral' ? ['props-f4bus'] : [])], map);
     assert.deepEqual(propGroups(map, false), [], map + ' asks for no prop pack without packs');
   }
   // Old Town's scanned dressing is a pack-only group: fetched by a packs page, never asked for by the single file
-  assert.deepEqual(propGroups('town').map((g) => g.name), ['props-town']);
+  assert.deepEqual(propGroups('town').map((g) => g.name), ['props-town', 'props-f4town']);
   assert.deepEqual(propGroups('town', false), [], 'town asks for no prop pack without packs');
 });
 

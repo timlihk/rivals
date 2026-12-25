@@ -61,13 +61,14 @@ export const FP_VIEW = { aim: 50, carry: 60 };
 // the hand small; magClear: ... but no nearer than this ahead of the front of the magazine. own: per weapon, on top:
 // shift / rot of the carry, support: where the support hand goes instead (gun space z, m; false: where the builder put it).
 export const FP_CARRY = {
-  styles: ['pistol'], shift: [0.03, 0.008, -0.18], rot: [-0.06, -0.03, -0.18], drop: 0.03, none: ['shotgun', 'sniper'],
+  styles: ['pistol'], shift: [0.03, 0.028, -0.18], rot: [-0.06, -0.03, -0.18], drop: 0.03, none: ['shotgun', 'sniper'],
   builtin: [0, 0.012, -0.03], far: -0.4, span: 0.27, magClear: 0.065, // far: a builder's hip z beyond which `builtin` is not added
   own: {
     qbu203: { shift: [0, 0.03, -0.03] },
     sniper: { shift: [0, 0.01, -0.05], rot: [0, 0.06, 0], support: -0.2 }, // muzzle in, so the butt leaves the picture
     railgun: { shift: [0, 0.015, 0] }, freeze: { shift: [0, 0.015, 0] }, homing: { shift: [0, 0.015, 0] },
     shotgun: { rot: [0, 0.06, 0], support: false }, disc: { support: false },
+    w1300: { rot: [0, 0.06, 0], support: false }, r700: { shift: [0, 0.01, -0.03], rot: [0, 0.06, 0], support: -0.22 },
   },
 };
 // Sprint carry of those guns: offset [x, y, z] (m) and turn [pitch, yaw, roll] (rad) at full sprint, from the hip
@@ -109,7 +110,7 @@ export const FP_SEAT = {
     support: { roll: [0, 0], yaw: [-0.35, 0.35], rest: [-0.1, 0.6], thumb: 'bore' }, handgun: { roll: [0, 0], yaw: [0, 0], thumb: 'bore' },
   },
   step: 0.0873, rest: [-0.25, 0.1], stiff: [0.3, 0.1], back: 0.065, seat: 0.04,
-  rev: 4, // raise when seating, elbows or grip styles change: baked service-weapon fits of another rev are refitted at run time
+  rev: 6, // raise when seating, elbows or grip styles change: baked service-weapon fits of another rev are refitted at run time
 };
 
 // Reloads: share of each weapon's reload tilt that is applied (the full tilt rolled guns nearly on their
@@ -137,7 +138,7 @@ export const FP_RELOAD_POSE = { pose: [-0.045, 0.02, 0.05, -0.42, 0.14], yaw: 0.
 // `home`, and drops back. show / gone: when the shell is first drawn, and how far in it stops being drawn.
 // hand: the support hand on the carrier [grip point, elbow, axis index->little, palm side] (viewmodel_arms.js).
 export const FP_LOAD = {
-  ports: { shotgun: [0, -0.052, -0.035], benelli: [0, -0.04, -0.06] },
+  ports: { shotgun: [0, -0.052, -0.035], benelli: [0, -0.04, -0.06], w1300: [0, -0.05, -0.05] },
   gun: { pose: [-0.05, -0.01, 0.0, -1.0, 0.0], yaw: 0.08 },
   from: [-0.03, -0.2, 0.17], seat: [0, -0.014, 0.05], push: [0, 0.006, -0.055], reach: 0.42, home: 0.62, show: 0.12, gone: 0.8,
   pose: [0.004, -0.016, 0.04, -0.2, -0.3, 0.3, 0.94, 0, -0.34, 0.1, -1, 0.15],
@@ -149,14 +150,16 @@ export const FP_LOAD = {
 // is on it, show: the part is drawn from then on (the builders show it only when the reload is over), off: the hand's
 // place from the part's middle (gun space, m). leave / rise: when the hand has left the fore-end and starts up from
 // the belt; push: the last move onto the part; stay / back: how long it stays, and the time it takes back to the fore-end.
+// held: what the hand brings ('part': the loaded part itself, 'loader', 'round', 'cell'; viewmodel_load.js); grip: its hold.
 export const FP_WORK = {
   weapons: {
-    crossbow: { part: 'arrow', home: 0.72, show: true, off: [-0.03, -0.012, 0.1] },
-    disc: { part: 'disc', home: 0.7, show: true, off: [-0.01, -0.03, 0.05] },
-    bazooka: { part: 'rocket', home: 0.7, show: true },
-    homing: { part: 'rockets', home: 0.62 },
-    gl: { part: 'drum', home: 0.62 },
-    tesla: { part: 'glow', home: 0.62 },
+    crossbow: { part: 'arrow', home: 0.72, show: true, off: [-0.03, -0.012, 0.1], held: 'part' },
+    disc: { part: 'disc', home: 0.7, show: true, off: [-0.01, -0.03, 0.05], held: 'part', grip: 'open' },
+    bazooka: { part: 'rocket', home: 0.7, show: true, held: 'part', grip: 'open' },
+    homing: { part: 'rockets', home: 0.62, held: 'part', grip: 'open' },
+    gl: { part: 'drum', home: 0.62, held: 'round', grip: 'relaxed' },
+    tesla: { part: 'glow', home: 0.62, held: 'cell', grip: 'relaxed' },
+    revolver: { part: 'cyl', home: 0.6, held: 'loader', off: [-0.035, -0.01, 0.05] },
   },
   off: [-0.03, -0.04, 0.04], from: [-0.05, -0.24, 0.2], push: [0, 0.012, -0.03], near: -0.34,
   leave: 0.14, rise: 0.3, reach: 0.12, stay: 0.06, back: 0.2,
@@ -225,21 +228,21 @@ const WRAP_THUMB = { from: [0.15, -0.25, -1], to: [0.1, 0.9, -0.45], toward: [0,
 const TUCK_THUMB = { ...WRAP_THUMB, tuck: true, max: [0.45, 0.75], slack: [0.3, 0.6] };
 const SIDE_THUMB = { from: [0.75, -0.45, -0.45], to: [0.6, 0.65, -0.45], toward: [0, 0.6, -0.8], max: [0.25, 0.35], free: [0.5, 0.15, 0.2] };
 export const FP_HAND = {
-  scale: 1.0,
+  scale: 1.0, // seats are wrist heights over the grip point: the glove's palm is 22 mm under the wrist line (HAND.palm.zPalm)
   styles: {
-    pistol: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.32, 0.8, 0.35], thumb: TUCK_THUMB },
-    handgun: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.32, 0.8, 0.35], thumb: { ...WRAP_THUMB, max: [0.2, 0.25] } },
-    vgrip: { autoBack: [0.052, 0.082], seat: 0.031, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], thumb: WRAP_THUMB },
-    fist: { autoBack: [0.055, 0.082], seat: 0.028, lean: [0.03, 0, -0.03, -0.08], start: [0.7, 0.8, 0.4], thumb: { ...WRAP_THUMB, max: [0.6, 0.8] } },
-    fore: { autoBack: [0.045, 0.08], seat: 0.04, lean: [0.05, 0, -0.04, -0.1], start: [0.25, 0.3, 0.2], thumb: SIDE_THUMB },
+    pistol: { autoBack: [0.052, 0.082], seat: 0.036, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.32, 0.8, 0.35], thumb: TUCK_THUMB },
+    handgun: { autoBack: [0.052, 0.082], seat: 0.036, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], trigger: [0.32, 0.8, 0.35], thumb: { ...WRAP_THUMB, max: [0.2, 0.25] } },
+    vgrip: { autoBack: [0.052, 0.082], seat: 0.036, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], thumb: WRAP_THUMB },
+    fist: { autoBack: [0.055, 0.082], seat: 0.033, lean: [0.03, 0, -0.03, -0.08], start: [0.7, 0.8, 0.4], thumb: { ...WRAP_THUMB, max: [0.6, 0.8] } },
+    fore: { autoBack: [0.045, 0.08], seat: 0.045, lean: [0.05, 0, -0.04, -0.1], start: [0.25, 0.3, 0.2], thumb: SIDE_THUMB },
     // support hand of a two-hand pistol hold: wrapped over the firing hand's fingers, thumb forward along the frame
-    support: { autoBack: [0.05, 0.085], seat: 0.04, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], thumb: { from: [0.5, 0.8, 0.45], to: [0.4, 0.8, -0.6], toward: [0, 0.2, -1], max: [0.25, 0.3], free: [0.6, 0.15, 0.2] } },
-    tube: { autoBack: [0.045, 0.08], seat: 0.045, lean: [0.05, 0, -0.04, -0.1], start: [0.2, 0.25, 0.15], thumb: SIDE_THUMB },
-    palm: { back: 0.07, seat: 0.023, lean: [0.1, 0.02, -0.06, -0.14], start: [0.3, 0.42, 0.28], max: [0.5, 0.6, 0.4], free: [0.25, 0.3, 0.2], thumb: { from: [0.9, 0.3, 0.1], to: [0.5, 0.6, -0.7], toward: [0, 0.3, -1], max: [0.3, 0.4], free: [0.4, 0.2, 0.2] } },
-    open: { back: 0.07, seat: 0.03, fixedSeat: true, lean: [0.12, 0.03, -0.07, -0.16], fixed: [[0.06, 0.1, 0.06], [0.04, 0.08, 0.05], [0.06, 0.1, 0.06], [0.1, 0.14, 0.08]], thumb: { fixed: [0.8, 0.6, -0.1], curls: [0.05, 0.1] } },
+    support: { autoBack: [0.05, 0.085], seat: 0.045, lean: [0.03, 0, -0.03, -0.08], start: [0.45, 0.5, 0.3], thumb: { from: [0.5, 0.8, 0.45], to: [0.4, 0.8, -0.6], toward: [0, 0.2, -1], max: [0.25, 0.3], free: [0.6, 0.15, 0.2] } },
+    tube: { autoBack: [0.045, 0.08], seat: 0.05, lean: [0.05, 0, -0.04, -0.1], start: [0.2, 0.25, 0.15], thumb: SIDE_THUMB },
+    palm: { back: 0.07, seat: 0.028, lean: [0.1, 0.02, -0.06, -0.14], start: [0.3, 0.42, 0.28], max: [0.5, 0.6, 0.4], free: [0.25, 0.3, 0.2], thumb: { from: [0.9, 0.3, 0.1], to: [0.5, 0.6, -0.7], toward: [0, 0.3, -1], max: [0.3, 0.4], free: [0.4, 0.2, 0.2] } },
+    open: { back: 0.07, seat: 0.035, fixedSeat: true, lean: [0.12, 0.03, -0.07, -0.16], fixed: [[0.06, 0.1, 0.06], [0.04, 0.08, 0.05], [0.06, 0.1, 0.06], [0.1, 0.14, 0.08]], thumb: { fixed: [0.8, 0.6, -0.1], curls: [0.05, 0.1] } },
     // a shell lying along the fingers, the thumb behind it
-    shell: { back: 0.075, seat: 0.012, fixedSeat: true, lean: [0.04, 0, -0.03, -0.07], fixed: [[0.55, 0.85, 0.5], [0.6, 0.9, 0.5], [0.7, 0.95, 0.55], [0.8, 1.0, 0.55]], thumb: { fixed: [0.2, 0.85, -0.55], curls: [0.3, 0.45] } },
-    relaxed: { back: 0.07, seat: 0.03, fixedSeat: true, lean: [0.06, 0, -0.04, -0.1], fixed: [[0.35, 0.5, 0.3], [0.45, 0.6, 0.35], [0.5, 0.65, 0.4], [0.55, 0.7, 0.4]], thumb: { fixed: [0.6, 0.72, -0.35], curls: [0.2, 0.3] } },
+    shell: { back: 0.075, seat: 0.017, fixedSeat: true, lean: [0.04, 0, -0.03, -0.07], fixed: [[0.55, 0.85, 0.5], [0.6, 0.9, 0.5], [0.7, 0.95, 0.55], [0.8, 1.0, 0.55]], thumb: { fixed: [0.2, 0.85, -0.55], curls: [0.3, 0.45] } },
+    relaxed: { back: 0.07, seat: 0.035, fixedSeat: true, lean: [0.06, 0, -0.04, -0.1], fixed: [[0.35, 0.5, 0.3], [0.45, 0.6, 0.35], [0.5, 0.65, 0.4], [0.55, 0.7, 0.4]], thumb: { fixed: [0.6, 0.72, -0.35], curls: [0.2, 0.3] } },
   },
 };
 
@@ -248,9 +251,9 @@ export const FP_HAND = {
 // (1 = as painted); leather: colour of the glove (sRGB) and polish: share of its map roughness; weave: repeats of the fine weave over the map; bump: its height (m); sheen: cloth rim light.
 export const FP_ARM = {
   mitre: 0.35, mitreMax: 1.12, anisotropy: 8, texture: { hd: 2048, tablet: 1024, lite: 1024 },
-  tint: 0xffffff, roughness: 1, env: 0.8, normal: 1.15, pattern: 0.7, leather: 0x45413a, polish: 0.8, weave: 90, bump: 0.00012, sheen: 0.5,
+  tint: 0xffffff, roughness: 1, env: 0.8, normal: 1.15, pattern: 0.7, leather: 0x45413a, polish: 1, weave: 90, bump: 0.00012, sheen: 0.5,
   girth: 1.15, // thickness of the sleeved forearm and upper arm against the mesh as made
-  gloveGain: 0.95, gloveOwn: 0.85, // brightness of the glove's own colours, and their share against the one dye
+  gloveGain: 0.86, gloveOwn: 1, // brightness of the glove's own colours, and their share against the one dye
 };
 
 // Local axis of the side-mounted optical sight in the Goliath model.
@@ -262,6 +265,17 @@ export const FP_CLOTH = { oilskin: 0x455157 }; // sleeve colour of the Pier outf
 export const FP_FINGERS = {
   press: [.25,.48,.27], throwRelease: .85,
   loose: [[.3,.5,.3],[.4,.6,.36],[.5,.68,.4],[.6,.72,.44]],
+};
+
+// The fingers' own movement on top of the fitted grips (viewmodel_fingers.js; shares 0..1 of the way a finger opens
+// off what it holds, times in s). away: letting go while a weapon is lowered; reach: the open hand between two holds;
+// settle: closing on a weapon that came up, from the moment it is within `from` of its place (lag: share of the time
+// by which the little finger leads the index finger); slackOff: how far under the loose pose an opened joint goes
+// (rad); thumbLift: the thumb's joints (rad).
+export const FP_LIFE = {
+  away: 0.7, reach: 0.6,
+  settle: { from: 0.2, time: 0.5, lag: 0.6, open: 0.85 },
+  slackOff: 0.12, thumbLift: [0.3, 0.4],
 };
 
 // Attachment centres in the existing cosmetic meshes, plus hanging depth.

@@ -45,7 +45,7 @@ export function updateSpecial(ars, dt, input, player, canAct, busy) {
     ars.spinNoiseT -= dt;
     if (ars.spinNoiseT <= 0) { ars.spinNoiseT = SPIN_NOISE_GAP; g.noise(player.body.x, player.body.y, player.body.z, NOISE.spin, g.myId); }
   }
-  if (ars.flameT > 0) ars.flameT -= dt;
+  if (ars.flameT > 0) { ars.flameT -= dt; g.fx?.jets?.follow(ars.muzzleWorld(_p)); }
   else if (d.flame && ars.switchDir === 0 && player.alive) {
     ars.pilotT = (ars.pilotT || 0) - dt;
     if (ars.pilotT <= 0) { ars.pilotT = PILOT_GAP; pilotFlame(g, ars.muzzleWorld(_p)); }

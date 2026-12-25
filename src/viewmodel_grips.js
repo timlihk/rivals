@@ -18,7 +18,9 @@ export const FP_GRIPS = {
   revolver: {
     grip: { l: 'support' },
     hands: { r: { palm: [1, 0, 0.32], elbow: [0.16, -0.6, 0.25], shift: [0, -0.022, 0.004] }, l: { axis: [0, -0.78, 0.63], palm: [-1, -0.28, 0.3], elbow: [-0.36, -0.46, 0.16], shift: [-0.002, -0.022, -0.012] } }, // support hand canted forward, thumb along the frame
-    hip: [0.1, -0.082, -0.4], adsZ: -0.56, // hands low on the grip (clear of the sight line in ADS); the carry rises to match
+    // carried up, out to the right and at arm's length, muzzle in and the gun canted: both hands, wrists and forearms are
+    // in the picture and read as a two-hand hold (low and square to the eye only the backs of the hands showed)
+    hip: [0.13, -0.032, -0.5], hipRot: [0, 0.25, 0.3], adsZ: -0.56,
   },
   // the charge lies on the upturned right palm (the builder's palm vector points at the charge, not away)
   // the launcher rests on the upturned left hand, under its housing (0.069 m below the axis); carried nearer the eye
@@ -60,7 +62,7 @@ export const SERVICE_TWEAK = {
 };
 
 const SLOT = { at: 0, elbow: 3, axis: 6, palm: 9 };
-function patchPose(pose, o) {
+export function patchPose(pose, o) {
   const out = pose.slice();
   for (const k of Object.keys(SLOT)) if (o[k]) for (let i = 0; i < 3; i++) out[SLOT[k] + i] = o[k][i];
   if (o.shift) for (let i = 0; i < 3; i++) out[i] += o.shift[i];

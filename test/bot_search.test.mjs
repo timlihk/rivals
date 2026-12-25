@@ -66,11 +66,19 @@ test('a lone bot searches towards the enemy end first, then sweeps the ground be
   assert.equal(seen.size, 2, 'the sweep covers both halves of the map');
 });
 
-test('after crossing, the bot clears around the enemy spawn area before it sweeps the band', () => {
+test('after crossing, the bot walks to their spawn points, then round their area, then sweeps the band', () => {
   const nav = fakeNav(), bot = fakeBot(MAP, nav);
   noteSpawn(bot, -40, 20);
   const E = spawnEnds(bot).enemy;
   bot.body.x = E.x; bot.body.z = E.z; // it has crossed to their end
+  // the points first, the nearer one first: a round starts with the opponent standing on one of them
+  const pts = [];
+  for (let i = 0; i < MAP.spawnsB.length; i++) {
+    const g = searchGoal(bot);
+    pts.push([g.x, g.z].join());
+    bot.body.x = g.x; bot.body.z = g.z; bot.game.time += 1;
+  }
+  assert.deepEqual(pts.slice().sort(), MAP.spawnsB.map((p) => [p[0], p[2]].join()).sort(), 'every spawn point of their end is walked to');
   const angles = [];
   for (let i = 0; i < SEARCH.clearLegs; i++) {
     const g = searchGoal(bot);

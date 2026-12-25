@@ -60,8 +60,8 @@ test('vehicle and weapon pack lists are the files that are not in the single-fil
     'vehicles/pickup.glb', 'vehicles/sedan.glb', 'vehicles/van.glb',
   ]);
   const weapons = weaponPackFiles();
-  assert.equal(weapons.length, 21);
-  for (const id of ['ak12', 'benelli', 'm4a1', 'm82', 'mp7', 'qbu203', 'qbz191']) {
+  assert.equal(weapons.length, 33);
+  for (const id of ['ak12', 'benelli', 'm4a1', 'm82', 'mp7', 'python', 'qbu203', 'qbz191', 'r700', 'scarl', 'w1300']) {
     assert.ok(weapons.includes('weapons_real/' + id + '.glb'));
     assert.ok(weapons.includes('weapons_real/' + id + '_lod.glb'));
     assert.ok(weapons.includes('weapons_real/' + id + '.json'));

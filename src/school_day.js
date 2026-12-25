@@ -98,5 +98,5 @@ for(int i=0;i<6;i++){if(scWx.z<.5&&i>=4)break;vec3 q=cameraPosition+dv*((float(i
 return vec3(1.,.80,.56)*(a*(6./nSt)*scWx.x*min(dist,30.)*smoothstep(.6,2.4,dist)*(p.z<0.?.0115:.0048));}
 // the windows mirrored in a smooth floor
 vec3 scWinGloss(vec3 p,vec3 n,float rough){vec3 v=normalize(p-cameraPosition);if(scFx.z<.5||n.y<.7||v.y>-.02)return vec3(0.);
-vec3 r=vec3(v.x,-v.y,v.z);return mix(vec3(.75,.86,1.),vec3(.58,.62,.66),scWx.y)*mix(1.,.42,scWx.y)*(scWinAt(p+vec3(0.,.02,0.),r,.012+rough*.35)*(.04+.96*pow(1.+v.y,5.))*(1.-rough)*1.4);}
+vec3 r=vec3(v.x,-v.y,v.z);return mix(vec3(.75,.86,1.),vec3(.58,.62,.66),scWx.y)*mix(1.,.42,scWx.y)*(scWinAt(p+vec3(0.,.02,0.),r,.012+rough*.35)*(.05+.95*pow(1.+v.y,3.))*(1.-rough)*1.7);}
 `;

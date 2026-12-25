@@ -6,8 +6,8 @@ A first-person shooter that runs in the browser. It is written in plain JavaScri
 - **Modes**: duel against a bot, 1v1 online, Team Deathmatch, Hold (capture points), Capture the Flag and
   Co-op Survival, up to 4 v 4 with humans and bots.
 - **Arenas**: harbour pier, iron bridge, container port, old town, and several maps set in Hong Kong.
-- **Play**: simulated bullets with drop and penetration, lean / vault / slide movement, destructible props,
-  weather, drones and other gadgets, touch controls for tablets, English and Simplified Chinese.
+- **Play**: simulated bullets with drop and penetration, lean / vault / slide movement, destructible props
+  and buildings, weather, drones and other gadgets, touch controls for tablets, English and Simplified Chinese.
 
 ## Build and run
 

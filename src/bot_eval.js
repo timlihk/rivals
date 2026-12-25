@@ -77,7 +77,7 @@ export function chooseGoal(ctx, D, current, out, hysteresis = A.evalHysteresis) 
 // Should a VETERAN / ELITE bot close in on the opponent ('far': beyond approachFar x the range it wants to
 // fight at), or climb to them ('climb': they stand climbDy m or more above it and it fights at close / mid
 // range)? dist m, dy m the opponent is above the bot, pref m (AI_RANGE of its fighting weapon), roll 0..1.
-// ROOKIE (advance 0) never does either. Returns 'far' | 'climb' | null.
+// A level with advance 0 never does either. Returns 'far' | 'climb' | null.
 export function approachMode(dist, dy, pref, D, roll) {
   if (!(D.advance > 0) || roll >= D.advance) return null;
   if (dist > pref * A.approachFar + 3) return 'far';

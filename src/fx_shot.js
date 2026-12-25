@@ -10,7 +10,7 @@ import { FLASH, GUNS, SMOKE } from './config_gunfeel.js';
 import { TILE } from './fx_atlas.js';
 import { castThis } from './gun_rules.js';
 import { tierValue, FX_TABLET } from './config_fx_tablet.js';
-import { isLookHigh } from './fx_look.js';
+import { isLookHigh, FLASH_SEEN } from './fx_look.js';
 
 const _v = new THREE.Vector3(), _p = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), _mLive = new THREE.Vector3();
 const _st = { known: false, alive: true, life: null, weapon: null, ent: null };
@@ -20,7 +20,7 @@ const SMOKE_COL = new THREE.Color(0.62, 0.62, 0.62), WISP_COL = new THREE.Color(
 const HEATS = 24; // shooters tracked for barrel heat at once
 const MAX_STEP = 0.1; // s, the largest dt one update may advance
 const _hitProbe = {};
-const WARM = new THREE.Color(...MUZZLE_LIGHT_TUNE.warmTint);
+const WARM = new THREE.Color(...MUZZLE_LIGHT_TUNE.warmTint), _fc = new THREE.Color(), _core = new THREE.Color();
 const COLS = {};
 for (const [k, f] of Object.entries(FLASH)) {
   const light = new THREE.Color(Math.min(1, f.col[0] / 3), Math.min(1, f.col[1] / 3), Math.min(1, f.col[2] / 3));
@@ -154,8 +154,17 @@ export class ShotFx {
   }
 
   // third-person flash: a star facing the camera plus jets along the barrel (or out of a muzzle brake)
-  _flash(m, d, f, col) {
+  _flash(m, d, f, col0) {
     const p = this.fx.particles, n = frames(f), s = f.size * (0.75 + Math.random() * 0.5) * 1.6;
+    // Seen from outside, in daylight, the flash has to beat a sunlit wall: brighter gas, and a small white-hot core
+    // at the muzzle that never draws smaller than a few pixels, so a shooter across the square still shows.
+    const cam = this.fx.game?.camera?.position, dist = cam ? cam.distanceTo(m) : 0, col = _fc.copy(col0).multiplyScalar(FLASH_SEEN.gain);
+    if (!f.ring) {
+      opts(); O.color = _core.copy(col0).multiplyScalar(FLASH_SEEN.core); O.additive = true; O.frames = n; O.life = 0.2; O.tile = TILE.glow;
+      _p.copy(m).addScaledVector(d, s * 0.12); _v.set(0, 0, 0);
+      O.size0 = O.size1 = Math.max(s * FLASH_SEEN.coreSize, Math.min(dist, FLASH_SEEN.farRange) * FLASH_SEEN.farSize);
+      p.spawn(O);
+    }
     opts(); O.color = col; O.additive = true; O.frames = n; O.life = 0.2;
     _p.copy(m).addScaledVector(d, s * 0.2); _v.set(0, 0, 0);
     O.tile = f.ring ? TILE.ring : Math.random() < 0.5 ? TILE.flash : TILE.flash2; O.size0 = O.size1 = s;

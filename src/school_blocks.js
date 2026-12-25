@@ -4,7 +4,8 @@
 // music rooms; the library) and two halls on the lower deck (sports hall; pool hall). schoolBlocks() is
 // pure data (also read by the tests); buildBlocks() adds colliders, façades and room surfaces.
 import { STYLE } from './hk_config.js';
-import { shellOf, roomQuad } from './school_shell.js';
+import { shellOf, roomQuad, rectMinus } from './school_shell.js';
+import { scWindows } from './school_windows.js';
 import { quadGeo } from './school_geo.js';
 import { FIT, wallFit } from './school_fit.js';
 import { SC_SHELL, SC_TEACH, SC_ATRIUM, SC_PAVILION, SC_HALL } from './school_config.js';
@@ -102,11 +103,21 @@ export function buildBlocks(b, P, fb) {
     for (const f of sh.facade) fb.wall(f.seg[0], f.seg[1], f.seg[2], f.seg[3], f.y0, f.y1, blk.colour, st);
     const [x0, x1, , y1, z0, z1] = blk.box, roofC = [blk.colour[0] * 0.78, blk.colour[1] * 0.78, blk.colour[2] * 0.76];
     if (!blk.roofDeck) fb.cap([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y1, true, roofC, [STYLE.roof, seed, SC_SHELL.storey, blk.box[2]]);
-    for (const f of sh.rooms) b.add(P[finishOf(f.room, f.kind)], quadGeo(roomQuad(f), f.n));
+    const wins = scWindows([blk]);
+    for (const f of sh.rooms) for (const r of wallPieces(f, wins)) b.add(P[finishOf(f.room, f.kind)], quadGeo(roomQuad({ ...f, rect: r }), f.n));
     for (const d of blk.doorPanels || []) doorPanel(b, P, d);
     out.push({ ...blk, shell: sh });
   }
   return out;
+}
+
+// A room wall face with its window bands cut out (the glazing stands back in the wall: src/school_winframe.js);
+// every other face is one piece.
+export function wallPieces(f, wins) {
+  if (f.kind !== 'wall') return [f.rect];
+  const axis = f.axis === 0 ? 'x' : 'z';
+  const holes = wins.filter((w) => w.axis === axis && w.room === f.room && Math.abs(w.at - f.at) < 1e-6).map((w) => [w.p, w.q, w.y0, w.y1]);
+  return holes.length ? rectMinus(f.rect, holes) : [f.rect];
 }
 
 // A shut classroom door on the corridor wall (the room behind it is solid): one panel, drawn by the finish

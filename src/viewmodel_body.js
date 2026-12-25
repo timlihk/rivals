@@ -44,6 +44,7 @@ export class FpBody {
     this.parent = parent;
     this.gloves = {};
     this.cook = 0; // share of the grenade-holding pose (viewmodel_frag.js)
+    this.life = null; // the fingers' own movement (viewmodel_fingers.js), set by viewmodel.js
     this.ready = false;
     this.hidden = { r: false, l: false };
     this.moveWeight = null;
@@ -231,7 +232,8 @@ export class FpBody {
       if (_v.lengthSq() > 1e-8) _E.copy(_v.setLength(L).add(_a)).applyMatrix4(this.parent.matrixWorld);
     }
     gl.place(this.parent, _T, _F, _N, hs, _E, worldP(side.upper, _S));
-    gl.pose(frag ? fragFit(fit, this.cook, gl.ts) : fit, s === 'r' && (a.style === 'pistol' || a.style === 'handgun') ? press : 0, s === 'l' ? release : 0);
+    gl.pose(frag ? fragFit(fit, this.cook, gl.ts) : fit, s === 'r' && (a.style === 'pistol' || a.style === 'handgun') ? press : 0, s === 'l' ? release : 0,
+      frag || !this.life ? null : this.life[s]);
   }
 }
 

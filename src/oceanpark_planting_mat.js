@@ -12,6 +12,7 @@ import { parkNoise } from './oceanpark_noise.js';
 import { leafAtlas } from './oceanpark_leaves.js';
 
 export const PLANT = Object.freeze({ sway: 1.15, cut: 0.36 });
+export const SCAN_EDGE = 0.45; // |cos| between a scanned-tree plane and the eye below which the plane is not drawn
 
 const VS_DECL = 'attribute vec4 aLeaf; uniform vec4 wxWind; uniform float opWind; varying vec4 vLeaf;';
 const VS_MOVE = `
@@ -36,6 +37,11 @@ function move(shader) {
 const FS_DECL = 'varying vec4 vLeaf; uniform sampler2D opNoise; uniform vec3 opSun; float opBark=0.,opLit=0.;';
 const FS_COLOUR = `
 #include <map_fragment>
+#ifdef OP_SCAN
+// a photograph on an upright plane (src/tree_impostor.js): seen edge-on it is a smear, so it is left out
+{ vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+  if(abs(dot(fn,normalize(vViewPosition)))<OP_SCAN) discard; }
+#endif
 opBark=step(.5,vLeaf.y);
 if(opBark>.5){
   vec2 bq=vLeaf.zw;
@@ -61,13 +67,24 @@ if(opBark<.5){
   if(nl<0.){ normal=normalize(normal-1.85*nl*sunV); diffuseColor.rgb*=vec3(1.02,1.10,.46)*.82; opLit=1.; }
 }
 `;
-const FS_ROUGH = '#include <roughnessmap_fragment>\nroughnessFactor=mix(.42,.9,opBark);';
+// Leaves are waxy, not mirrors: at roughness 0.42 with the full specular a crown seen toward the sun turned white
+// (round 4 frames: mint-white trees along the whole promenade). LEAF_SPEC is the share of the specular kept.
+export const LEAF_ROUGH = 0.6, LEAF_SPEC = 0.16;
+const FS_ROUGH = `#include <roughnessmap_fragment>\nroughnessFactor=mix(${LEAF_ROUGH.toFixed(2)},.9,opBark);`;
+// A scanned-tree plane takes no mirror light at all: a plane near edge-on to the eye reflected the sky as a pale wedge.
+const FS_SPEC = `#include <lights_fragment_end>
+#ifdef OP_SCAN
+reflectedLight.directSpecular*=0.;reflectedLight.indirectSpecular*=0.;
+#else
+if(opBark<.5){reflectedLight.directSpecular*=${LEAF_SPEC.toFixed(2)};reflectedLight.indirectSpecular*=${LEAF_SPEC.toFixed(2)};}
+#endif`;
 
-let shared = null;
+const made = new Map();
 // { leaf, depth }: the material and the depth material that casts the same moving, cut-out shadow.
-export function plantMaterials() {
-  if (shared) return shared;
-  const atlas = leafAtlas();
+// map: another picture than the painted leaf atlas (the scanned tree strip of src/tree_impostor.js).
+export function plantMaterials(map = null) {
+  if (made.has(map)) return made.get(map);
+  const atlas = map || leafAtlas();
   const leaf = new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, alphaTest: PLANT.cut, side: THREE.DoubleSide, roughness: 0.5, metalness: 0 });
   const edge = leafEdge(leaf); // antialiased cut-out on the multisampled preset (src/leaf_edge.js)
   withAO(leaf, 'op-plant', (s) => {
@@ -81,6 +98,7 @@ export function plantMaterials() {
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + FS_DECL)
       .replace('#include <map_fragment>', FS_COLOUR)
       .replace('#include <roughnessmap_fragment>', FS_ROUGH)
+      .replace('#include <lights_fragment_end>', FS_SPEC)
       .replace('#include <normal_fragment_maps>', FS_NORMAL);
   });
   leaf.name = 'Headland planting';
@@ -89,6 +107,7 @@ export function plantMaterials() {
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: PLANT.cut, side: THREE.DoubleSide });
   depth.onBeforeCompile = move;
   depth.customProgramCacheKey = () => 'op-plant-depth';
-  shared = { leaf, depth };
-  return shared;
+  if (map) { leaf.name = 'Headland planting (scan)'; leaf.defines = { ...leaf.defines, OP_SCAN: SCAN_EDGE.toFixed(2) }; }
+  made.set(map, { leaf, depth });
+  return made.get(map);
 }

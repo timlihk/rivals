@@ -29,9 +29,10 @@ test('revolver ADS: the grip hand is at least 45 cm out and 9 cm under the sight
   assert.ok(-y >= 0.09, `below the sight line ${-y}`);
 });
 
-test('revolver hip: the carry rises with the hands, so they sit where they did on screen', () => {
-  const base = builder(), w = applyGrips(builder(), 'revolver');
-  const before = base.hands.r[1] + base.hip[1], after = w.hands.r[1] + w.hip[1];
-  assert.ok(Math.abs(after - before) < 0.005, `hand height at the hip ${before} -> ${after}`);
+test('revolver hip: carried high enough that both hands and wrists are in the picture', () => {
+  const w = applyGrips(builder(), 'revolver');
+  const hand = w.hands.r[1] + w.hip[1]; // height of the trigger hand's grip point against the eye (m)
+  assert.ok(hand > -0.12 && hand < -0.05, `hand height at the hip ${hand}`);
+  assert.ok(w.hipRot[1] > 0.1 && w.hipRot[2] > 0.1, 'muzzle in and canted, so the hold is seen from its side');
   assert.equal(FP_GRIPS.revolver.hands.r.shift[1], FP_GRIPS.revolver.hands.l.shift[1]); // both hands move together
 });

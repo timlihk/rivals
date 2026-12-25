@@ -6,6 +6,7 @@
 // 'boom' { id, p, s }; the other side flies a visual copy (keyed by s and id) that waits for that 'boom' (with a short grace
 // past the fuse in case it is lost) so both players see it explode at the same spot.
 import * as THREE from 'three';
+import { NADE_TRAIL } from './fx_look.js';
 import { hookTree } from './gi_shader.js';
 import { GRENADE, EFFECTS, NET, NOISE, SPECIAL_FX } from './config.js';
 import { buildGrenade, buildGrenade40 } from './models.js';
@@ -39,7 +40,7 @@ export class Grenades {
     const c = def || GRENADE, mine = g.roster.isMine(owner);
     const n = {
       id: id || (mine ? this.nextId++ : 0), pos: pos.clone(), vel: vel.clone(), owner, def, mesh,
-      fuse: c.fuse + (!mine && id ? GRENADE.remoteGrace : 0), trail: 0, bounced: false,
+      fuse: c.fuse + (!mine && id ? GRENADE.remoteGrace : 0), trail: 0, flown: 0, bounced: false,
       spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8),
     };
     resetContact(n);
@@ -48,7 +49,7 @@ export class Grenades {
       mesh.quaternion.setFromUnitVectors(NEG_Z, _d.copy(vel).normalize());
       // a hot glow on the round so it reads in flight against the sky and concrete
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: g.S.glow, color: NADE_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      glow.scale.set(SPECIAL_FX.nadeGlow, SPECIAL_FX.nadeGlow, 1); glow.position.z = 0.05; glow.userData.noAO = true;
+      glow.scale.set(SPECIAL_FX.nadeGlow * NADE_TRAIL.glow, SPECIAL_FX.nadeGlow * NADE_TRAIL.glow, 1); glow.position.z = 0.05; glow.userData.noAO = true;
       mesh.add(glow);
     }
     this.list.push(n);
@@ -94,7 +95,7 @@ export class Grenades {
     if (!tpl.g40) {
       const m40 = buildGrenade40(g.MM);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: g.S?.glow || null, color: NADE_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      glow.scale.set(SPECIAL_FX.nadeGlow, SPECIAL_FX.nadeGlow, 1); glow.position.z = 0.05; glow.userData.noAO = true;
+      glow.scale.set(SPECIAL_FX.nadeGlow * NADE_TRAIL.glow, SPECIAL_FX.nadeGlow * NADE_TRAIL.glow, 1); glow.position.z = 0.05; glow.userData.noAO = true;
       m40.add(glow);
       tpl.g40 = m40;
     }
@@ -201,11 +202,12 @@ export class Grenades {
     m.position.copy(n.pos);
     if (n.def && !n.bounced) {
       m.quaternion.setFromUnitVectors(NEG_Z, _d.copy(n.vel).normalize());
-      n.trail -= dt;
+      n.trail -= dt; n.flown += dt;
       if (n.trail <= 0) {
         n.trail = EFFECTS.nadeTrail;
-        fx.spawn({ pos: n.pos, vel: _d.set((Math.random() - 0.5) * 0.4, 0.2, (Math.random() - 0.5) * 0.4), life: 0.9, size0: 0.1, size1: 0.5, color: this._smoke || (this._smoke = new THREE.Color(0.85, 0.85, 0.84)), alpha: 0.55, drag: 2, map: fx.S.smoke });
-        fx.spawn({ pos: n.pos, life: 0.12, size0: 0.22, size1: 0.05, color: NADE_GLOW, additive: true, map: fx.S.glow });
+        // a 40 mm round burns nothing in flight: no glow, only the thin grey thread of propellant gas it drags out of the tube
+        const T = NADE_TRAIL, k = Math.max(0, 1 - n.flown / T.fade);
+        if (k > 0) fx.spawn({ pos: n.pos, vel: _d.set((Math.random() - 0.5) * 0.3, 0.15, (Math.random() - 0.5) * 0.3), life: T.life, size0: T.size[0], size1: T.size[1], color: this._smoke || (this._smoke = new THREE.Color(...T.tone)), alpha: T.alpha * k, drag: 2, map: fx.S.smoke });
       }
     } else { m.rotation.x += n.spin.x * dt; m.rotation.y += n.spin.y * dt; m.rotation.z += n.spin.z * dt; }
   }

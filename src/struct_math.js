@@ -110,19 +110,24 @@ export function holeOutline(rect, L, H, seed, jag, flat = false) {
   const [u0, u1, v0, v1] = rect, rnd = makeRnd(seed * 2654435761 + 97), FAR = 0.6;
   const j = () => jag[0] + rnd() * (jag[1] - jag[0]);
   const left = u0 <= 1e-3 ? -FAR : null, right = u1 >= L - 1e-3 ? FAR : null, top = v1 >= H - 1e-3 ? FAR : null, bot = v0 <= 1e-3 ? -FAR : null;
-  const pts = [], n = 5;
+  const pts = [], n = 6;
   const lo = (bot !== null) ? v0 + bot : flat ? v0 : null;
+  // each side bulges its own amount, most about a point of its own (a breach is no rectangle: it is widest
+  // where the burst was and its top is an uneven arch)
+  const side = () => ({ k: 0.5 + 0.5 * rnd(), at: 0.3 + 0.4 * rnd() });
+  const SL = side(), SR = side(), ST = side(), SB = side();
+  const reach = (s, t) => j() * s.k * (0.3 + 0.7 * Math.max(0, 1 - Math.abs(t - s.at) / 0.62) ** 0.8);
   for (let i = 0; i <= n; i++) {
-    const t = i / n, mid = i > 0 && i < n, v = v0 + (v1 - v0) * t, u = u0 + (u1 - u0) * t;
-    pts.push([left !== null ? u0 + left : u0 - j() * (mid ? 1 : 0.5), v]);
-    pts.push([right !== null ? u1 + right : u1 + j() * (mid ? 1 : 0.5), v]);
-    pts.push([u, top !== null ? v1 + top : v1 + j() * (mid ? 1 : 0.5)]);
-    pts.push([u, lo !== null ? lo : v0 - j() * (mid ? 1 : 0.5)]);
+    const t = i / n, v = v0 + (v1 - v0) * t, u = u0 + (u1 - u0) * t;
+    pts.push([left !== null ? u0 + left : u0 - reach(SL, t), v]);
+    pts.push([right !== null ? u1 + right : u1 + reach(SR, t), v]);
+    pts.push([u, top !== null ? v1 + top : v1 + reach(ST, t)]);
+    pts.push([u, lo !== null ? lo : v0 - reach(SB, t)]);
   }
   // the corners of the opening pushed out along both axes, clamped to a flat threshold
   for (const [cu, su] of [[u0, -1], [u1, 1]]) for (const [cv, sv] of [[v0, -1], [v1, 1]]) {
     const du = (su < 0 ? left : right), dv = (sv < 0 ? (bot !== null ? bot : flat ? 0 : null) : top);
-    pts.push([cu + (du !== null ? du : su * j() * 0.5), cv + (dv !== null ? dv : sv * j() * 0.5)]);
+    pts.push([cu + (du !== null ? du : su * j() * 0.12), cv + (dv !== null ? dv : sv * j() * 0.12)]);
   }
   return hull(lo !== null ? pts.map((p) => [p[0], Math.max(lo, p[1])]) : pts);
 }
@@ -139,6 +144,7 @@ export function holeShape(rect, L, H, seed, jag, flat = false, o = {}) {
   const rnd = makeRnd(seed * 40503 + 0x7f4a), lo = flat ? rect[2] : -Infinity, e = 1e-4;
   const off = (p) => p[0] < e || p[0] > L - e || p[1] < e || p[1] > H - e || p[1] <= lo + e;
   const ring = [], parts = [core];
+  let wan = 0.3 + rnd(); // how far the teeth reach wanders along the outline: stretches broken well back, stretches hardly
   for (let i = 0; i < core.length; i++) {
     const a = core[i], b = core[(i + 1) % core.length], du = b[0] - a[0], dv = b[1] - a[1], l = Math.hypot(du, dv);
     ring.push(a);
@@ -147,9 +153,11 @@ export function holeShape(rect, L, H, seed, jag, flat = false, o = {}) {
     const n = Math.max(2, Math.round(l / (step[0] + rnd() * (step[1] - step[0])))), cuts = [0];
     for (let j = 1; j < n; j++) cuts.push((j + (rnd() - 0.5) * 0.5) / n * l);
     cuts.push(l);
+    const wan0 = wan; wan = 0.3 + rnd();
     for (let j = 0; j < n; j++) {
-      const t0 = cuts[j], t1 = cuts[j + 1], w = t1 - t0, d = rnd() < gap ? 0 : span * (1 - share) * level * (0.25 + 0.75 * rnd() * rnd());
-      const k0 = (rnd() - 0.5) * 0.2 * w, k1 = (rnd() - 0.5) * 0.2 * w, d1 = d * (0.8 + rnd() * 0.4);
+      const wk = Math.min(1, wan0 + (wan - wan0) * (j + 0.5) / n);
+      const t0 = cuts[j], t1 = cuts[j + 1], w = t1 - t0, d = rnd() < gap ? 0 : span * (1 - share) * level * wk * (0.3 + 0.7 * rnd());
+      const k0 = (rnd() - 0.5) * 0.2 * w, k1 = (rnd() - 0.5) * 0.2 * w, d1 = Math.min(d * (0.8 + rnd() * 0.4), span * (1 - share) * level);
       const s0 = [a[0] + eu * t0, a[1] + ev * t0], s1 = [a[0] + eu * t1, a[1] + ev * t1];
       const r0 = [s0[0] + eu * k0 + nu * d, s0[1] + ev * k0 + nv * d], r1 = [s1[0] + eu * k1 + nu * d1, s1[1] + ev * k1 + nv * d1];
       if (d > 0.01 && r0[1] >= lo && r1[1] >= lo) { parts.push([s1, s0, r0, r1]); ring.push(r0, r1); }

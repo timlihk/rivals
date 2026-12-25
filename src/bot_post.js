@@ -13,7 +13,10 @@ const _cv = { node: null, low: false };
 
 // The marksman's post is a team-play style: it needs the lane to watch, cover to hold it from and a team
 // whose flank it is not abandoning. In a duel the style fights like any other bot.
-export const isMarksman = (bot) => bot.style?.name === 'marksman' && !!bot.game.tdm;
+// (with rounds left for the long gun: once it is empty the bot is a rifleman like the others; it used to hold
+// its angle 100 m away with a revolver or a knife)
+const longGunLeft = (bot) => { const w = bot.weapons && bot.kit && bot.weapons[bot.kit.long]; return !w || w.ammo > 0 || w.reserve > 0; };
+export const isMarksman = (bot) => bot.style?.name === 'marksman' && !!bot.game.tdm && longGunLeft(bot);
 
 // 'yield' (too close to duel: back off), 'hold' (stay on this angle) or 'repost' (move to a new one).
 // dist = m to the threat, atPost = standing on the current post, shotsAtPost = rounds fired from it,

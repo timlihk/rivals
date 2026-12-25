@@ -28,7 +28,16 @@ export const TOOL_MAPS = Object.freeze({
     sources: './real/town_sources.mjs', dir: 'realtown', meta: 'town_real_meta.js', metaName: 'TOWN_REAL_META',
     cache: 'realtown', sun: null, foliage: null,
   }),
-  ...Object.fromEntries(['bridge', 'port', 'hkcentral', 'namwai'].map((map) => [map, skyOnly(map)])),
+  ...Object.fromEntries(['hkcentral', 'namwai'].map((map) => [map, skyOnly(map)])),
+  // Container Port and Iron Bridge: photographed skies from tools/real-skies.mjs; these are their scanned surfaces
+  port: Object.freeze({
+    sources: here('./port_sources.mjs'), dir: 'realport', meta: 'port_real_meta.js', metaName: 'PORT_REAL_META',
+    cache: 'realport', sun: null, foliage: null,
+  }),
+  bridge: Object.freeze({
+    sources: here('./bridge_sources.mjs'), dir: 'realbridge', meta: 'bridge_real_meta.js', metaName: 'BRIDGE_REAL_META',
+    cache: 'realbridge', sun: null, foliage: null,
+  }),
   // Harbour Pier: its photographed sky comes from tools/real-skies.mjs; these are its scanned surfaces
   pier: Object.freeze({
     sources: here('./pier_sources.mjs'), dir: 'realpier', meta: 'pier_real_meta.js', metaName: 'PIER_REAL_META',

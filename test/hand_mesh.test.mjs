@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/bot_sim.mjs';
 
-const { armGeometry, ARM_BONES } = await import('../src/viewmodel_arm_mesh.js');
+const { armGeometry, ARM_BONES, ARM_RIG } = await import('../src/viewmodel_arm_mesh.js');
 const { Glove } = await import('../src/viewmodel_hand.js');
 const { gloveMaterial, setOilskin } = await import('../src/viewmodel_glove.js');
 const { HAND, emptyFit, fingerChain, flexSide } = await import('../src/viewmodel_hand_pose.js');
@@ -29,7 +29,7 @@ const distal = (i) => ARM_BONES.digits + i * ARM_BONES.perDigit + 2;
 
 test('mesh data: every vertex is fully weighted to existing bones, normals are unit', () => {
   const g = armGeometry(1), { skinIndex, skinWeight, normal, position } = g.attributes, n = new THREE.Vector3();
-  assert.ok(position.count > 4000 && g.index.count / 3 < 12000);
+  assert.ok(position.count > 4000 && g.index.count / 3 < 17000);
   for (let v = 0; v < position.count; v++) {
     let sum = 0;
     for (let k = 0; k < 4; k++) { sum += skinWeight.getComponent(v, k); assert.ok(skinIndex.getComponent(v, k) < ARM_BONES.count); }
@@ -105,4 +105,10 @@ test('one program per detail class; the oilskin sleeve is a uniform, not a new m
   setOilskin(true); setOilskin(false);
   assert.equal(m.version, v);
   for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) assert.ok(m[k], `${k} present before the pictures load`);
+});
+
+test('the grips are fitted with the joints the mesh was skinned on', () => {
+  const made = ARM_RIG.hand, near = (a, b, what) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 0.0006, `${what}: ${a} against ${b}`));
+  HAND.fingers.forEach((f, i) => { near(f.k, made.k[i], 'knuckle ' + i); near(f.len, made.len[i], 'phalanges ' + i); });
+  near(HAND.thumb.p, made.thumb, 'thumb base'); near(HAND.thumb.len, made.len[4], 'thumb');
 });

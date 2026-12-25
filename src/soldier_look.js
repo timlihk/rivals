@@ -5,6 +5,7 @@
 // A variant geometry shares every other attribute with the geometry it is made from.
 import * as THREE from 'three';
 import { GOGGLES, HEADS, KIT, VEST } from './soldier_look_config.js';
+import { KIND_BITS, kitBits } from './soldier_kit.js';
 
 // A face number is head + HEAD_COUNT * outfit: which man, and one of 32 outfits (bits 0-1 the cloth shade, bit 2
 // no goggles, bit 3 the second vest colour, bit 4 the plain helmet cover).
@@ -83,13 +84,15 @@ const variants = new WeakMap(); // geometry -> Map(kind * FACE_COUNT + face -> v
 // base with the given kind and face written into `look`; base itself for kind 0, face 0.
 export function lookGeometry(base, kind = 0, face = 0) {
   const src = base.attributes.look;
-  if (!src || (!kind && !face)) return base;
+  // the x byte: the kind in its low bits, the man's kit bits above them (src/soldier_kit.js)
+  const x = kind | (kitBits(face, kind) << KIND_BITS);
+  if (!src || (!x && !face)) return base;
   let made = variants.get(base);
   if (!made) variants.set(base, made = new Map());
   const key = kind * FACE_COUNT + face;
   if (made.has(key)) return made.get(key);
   const g = new THREE.BufferGeometry(), look = new Uint8Array(src.array);
-  for (let i = 0; i < look.length; i += 4) { look[i] = kind; look[i + 1] = face; }
+  for (let i = 0; i < look.length; i += 4) { look[i] = x; look[i + 1] = face; }
   for (const name of Object.keys(base.attributes)) if (name !== 'look') g.setAttribute(name, base.attributes[name]);
   g.setAttribute('look', new THREE.Uint8BufferAttribute(look, 4, true));
   g.setIndex(base.index);

@@ -214,6 +214,7 @@ export class MarkStore {
 
 // ---------------------------------------------------------------- wire
 const LIM = { pos: 100000, r: 3000, ext: 800, seed: 0xffff, stamp: 2147483647 };
+const WIRE_KINDS = [MARK_KIND.blast, MARK_KIND.chip, MARK_KIND.soot]; // (the other kinds are derived on every client: src/struct_scars.js)
 export function encodeMarks(recs) {
   const out = [];
   for (const m of recs) out.push(Math.round(m.x * 100), Math.round(m.y * 100), Math.round(m.z * 100), m.f, Math.round(m.r * 1000), m.c, m.k, m.seed,
@@ -228,7 +229,7 @@ export function decodeMarks(a, max = DAMAGE.marks.cap) {
   for (let i = 0; i < a.length; i += MARK_FIELDS) {
     const [x, y, z, f, r, c, k, seed, u0, u1, v0, v1, s] = a.slice(i, i + MARK_FIELDS);
     if (![x, y, z].every((v) => isInt(v, -LIM.pos, LIM.pos)) || !isInt(f, 0, 5) || !isInt(r, 1, LIM.r)) return null;
-    if (!CLASS_CODES.includes(c) || !Object.values(MARK_KIND).includes(k) || !isInt(seed, 0, LIM.seed) || !isInt(s, 0, LIM.stamp)) return null;
+    if (!CLASS_CODES.includes(c) || !WIRE_KINDS.includes(k) || !isInt(seed, 0, LIM.seed) || !isInt(s, 0, LIM.stamp)) return null;
     if (!isInt(u0, -LIM.ext, 0) || !isInt(u1, 0, LIM.ext) || !isInt(v0, -LIM.ext, 0) || !isInt(v1, 0, LIM.ext)) return null;
     out.push({ x: x / 100, y: y / 100, z: z / 100, f, r: r / 1000, c, k, seed, u0: u0 / 100, u1: u1 / 100, v0: v0 / 100, v1: v1 / 100, s });
   }

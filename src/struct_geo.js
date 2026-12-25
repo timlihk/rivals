@@ -161,19 +161,38 @@ export function lining(G, ring, o) {
   }
   // the coat knocked off round the outline on both faces: the core shows in a band of uneven width
   if (coat >= 0 || core === KIND.brick) for (const [d, sgn] of [[w0, -1], [w1, 1]]) {
-    const raw = R.map(() => (rnd() < L0.spallGap ? 0 : L0.spall[0] + (L0.spall[1] - L0.spall[0]) * rnd()));
-    const inner = [], outer = [];
+    // (wide where a sheet of it came away, narrow where it held: a slow wander, a little roughness on it)
+    const ph = rnd() * 6.283, ph2 = rnd() * 6.283, k2 = 2 + Math.floor(rnd() * 2);
+    const raw = R.map((p, i) => { const a = i / n * 6.283, wv = 0.5 + 0.32 * Math.sin(a + ph) + 0.18 * Math.sin(a * k2 + ph2); return rnd() < L0.spallGap ? 0 : L0.spall[0] + (L0.spall[1] - L0.spall[0]) * Math.max(0, wv) * (0.75 + 0.5 * rnd()) * (coat >= 0 ? 1 : 0.3); });
+    const inner = [], outer = [], Q = [];
     for (let i = 0; i < n; i++) {
       const s = (raw[(i + n - 1) % n] + 2 * raw[i] + raw[(i + 1) % n]) / 4, p = R[i];
       const q = [Math.max(0, Math.min(L, p[0] + N[i][0] * s)), Math.max(lo, Math.min(H, p[1] + N[i][1] * s))];
       const c = colour(0.85 + rnd() * 0.2);
-      inner.push(vert(G, at(p[0], p[1], d + sgn * L0.lift), c, core)); outer.push(vert(G, at(q[0], q[1], d + sgn * L0.lift), c, core));
+      inner.push(vert(G, at(p[0], p[1], d + sgn * L0.lift), c, core)); outer.push(vert(G, at(q[0], q[1], d + sgn * L0.lift), c, core)); Q.push(q);
     }
-    for (let i = 0; i < n; i++) { if (bare(i)) continue; const j = (i + 1) % n; G.idx.push(inner[i], inner[j], outer[j], inner[i], outer[j], outer[i]); }
+    // (a triangle squeezed flat against the face's edge is left out)
+    const area = (a, b, c) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+    for (let i = 0; i < n; i++) {
+      if (bare(i)) continue;
+      const j = (i + 1) % n;
+      if (area(R[i], R[j], Q[j]) > 1e-6) G.idx.push(inner[i], inner[j], outer[j]);
+      if (area(R[i], Q[j], Q[i]) > 1e-6) G.idx.push(inner[i], outer[j], outer[i]);
+    }
   }
   const free = R.map((p, i) => i).filter((i) => !bare(i) && !bare((i + n - 1) % n));
   if (!free.length) return;
   const mid = [R.reduce((s, p) => s + p[0], 0) / n, R.reduce((s, p) => s + p[1], 0) / n, (w0 + w1) / 2];
+  if (core === KIND.brick && !thin) {
+    // bricks left hanging in the broken edge: half out of their course, a little askew
+    const hang = Math.min(L0.hang, Math.floor(free.length / 3));
+    for (let b = 0; b < hang; b++) {
+      const i = free[Math.floor(rnd() * free.length)], p = R[i], inn = 0.01 + rnd() * 0.05, d = w0 + T * (0.25 + rnd() * 0.5);
+      const h = [BRICK[0] * (rnd() < 0.6 ? 1 : 0.5), BRICK[1], BRICK[2]];
+      if (p[1] < lo + 0.2 || p[1] > H - 0.2) continue; // (none on the floor or in the wall's top)
+      slab(G, at(p[0] - N[i][0] * inn, Math.floor((p[1] - N[i][1] * inn) / 0.075) * 0.075 + BRICK[1], d), h, rnd, colour(0.8 + rnd() * 0.35, 'brick'), KIND.lump, (o.yaw || 0) + (rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.35, rnd() < 0.6 ? shade(MORTAR, 0.8 + rnd() * 0.3) : null);
+    }
+  }
   if (core === KIND.concrete && !thin) {
     // reinforcing bars torn out of the section: two bent lengths of four-sided rod each
     const bars = L0.bars[0] + Math.floor(rnd() * (L0.bars[1] - L0.bars[0] + 1));
@@ -182,6 +201,8 @@ export function lining(G, ring, o) {
       const P0 = [p[0] + N[i][0] * 0.03, p[1] + N[i][1] * 0.03, d], P1 = [p[0] - N[i][0] * l1, p[1] - N[i][1] * l1, d + (rnd() - 0.5) * 0.05];
       const P2 = [P1[0] - N[i][0] * l2 * 0.5 + (rnd() - 0.5) * l2, P1[1] - N[i][1] * l2 * 0.5 - rnd() * l2 * 0.7, P1[2] + (rnd() - 0.5) * T * 0.9];
       rod(G, at(...P0), at(...P1), L0.bar, shade(L0.rust, 0.7 + rnd() * 0.6)); rod(G, at(...P1), at(...P2), L0.bar, shade(L0.rust, 0.7 + rnd() * 0.6));
+      // a lump of the wall still on the bar
+      if (rnd() < 0.5) { const sz = 0.035 + rnd() * 0.06; rock(G, at(...P2), [sz, sz * (0.6 + rnd() * 0.5), sz * (0.7 + rnd() * 0.5)], rnd, colour(0.75 + rnd() * 0.3), KIND.concrete); }
     }
   } else if (core === KIND.wood) {
     // splinters standing into the opening from the split boards

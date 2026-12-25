@@ -13,6 +13,10 @@ const shapes = {
   shutter: ['box', 0x82888b], shutter_graffiti: ['box', 0x767d80], car_covered: ['box', 0x798585],
   weed: ['plant', 0x708051,.14,.12,.14], shrub: ['plant', 0x607244,.38,.26,.38],
   rock: ['stone', 0x877f70,.1,.06,.08], trashbag: ['stone', 0x454744,.42,.52,.4],
+  // modelled vehicles (src/vehicle_models.js): a block in the body colour until the pack brings the model; their
+  // glass is in the world from the start (src/vehicle_model_panes.js)
+  f4_taxi: ['box', 0x6b1512], f4_minibus: ['box', 0xcfc6a4], f4_bus: ['box', 0x1c5a4b], f4_coach: ['box', 0xcfcfcb],
+  f4_hatch: ['box', 0x7a1d18], f4_hatch_b: ['box', 0xbab296], f4_hatch_c: ['box', 0x3e5c78],
 };
 const materials = new Map();
 // The scene pass's small things (src/scene_props.js) stand in nobody's way and have no stand-in: a late pack adds them.

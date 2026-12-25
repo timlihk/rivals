@@ -5,6 +5,7 @@ import { boxGeo, place, rodGeo } from './geo.js';
 import { coachTemplate } from './hk_coach.js';
 import { stand } from './hk_car.js';
 import { nearOf, farOf, vehicleOf } from './hk_near.js';
+import { vehicleModel, paneShell } from './vehicle_models.js';
 
 export const TRAM = { L: 12.0, W: 2.05, H: 4.55, pole: 5.85 };
 export const BUS = { L: 12.0, W: 2.5, H: 4.4 };
@@ -18,7 +19,7 @@ export function vehicleMaterials(M) {
 
 const collide = (b, x, z, ry, L, W, H) => {
   const along = Math.abs(Math.cos(ry)) > 0.5, ex = (along ? L : W) / 2, ez = (along ? W : L) / 2;
-  b.collider(x - ex, 0.25, z - ez, x + ex, H, z + ez, { surface: 'metal' });
+  return b.collider(x - ex, 0.25, z - ez, x + ex, H, z + ez, { surface: 'metal' });
 };
 
 // One coach body (src/hk_coach.js) stood at (x, z): the near version and the far one, switched per map cell.
@@ -45,9 +46,11 @@ export function tram(b, M, V, x, z, ry = 0, livery = 0) {
 // Double-decker bus centred at (x, z), along x (ry = 0): the same kind of shell with wheel arches, a raked
 // front, glazed doors, lamps, mirrors and a blank lit destination box. No lettering, no plate. One collider.
 export function bus(b, M, V, x, z, ry = 0, livery = 0) {
-  const rgb = BUS_LIVERY[livery % BUS_LIVERY.length];
-  coach(b, M, 'bus', x, z, ry, rgb, rgb.map((v) => v * 0.5));
-  collide(b, x, z, ry, BUS.L, BUS.W, BUS.H);
+  // the modelled bus with its breakable glass where the page has it (packs); the shell built here otherwise
+  const model = vehicleModel(b, 'f4_bus', x, 0, z, ry, BUS.L), rgb = BUS_LIVERY[livery % BUS_LIVERY.length];
+  if (!model) coach(b, M, 'bus', x, z, ry, rgb, rgb.map((v) => v * 0.5));
+  const col = collide(b, x, z, ry, BUS.L, BUS.W, BUS.H);
+  if (model) paneShell(col, 'f4_bus');
 }
 
 // Red urban taxi (silver roof, roof sign) from the car kit; length along x when ry = 0.

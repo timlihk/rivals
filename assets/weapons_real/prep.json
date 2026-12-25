@@ -548,5 +548,285 @@
     "metal": 0.38
    }
   }
+ },
+ "scarl": {
+  "src": "ea1823de59684fd596d9f6726382f948/model.glb",
+  "scale": 0.908,
+  "level": 0.1,
+  "levelRadius": 0.02,
+  "triggerFrom": "^Cube\\.019",
+  "parts": {
+   "mag": "^(Magazine|Mag\\.002)",
+   "bolt": "^Loader",
+   "trigger": "^Cube\\.019",
+   "selector": "^Mode_Selector"
+  },
+  "tris": 22000,
+  "tex": 1024,
+  "source": "https://sketchfab.com/3d-models/fn-scar-l-assault-rifle-ea1823de59684fd596d9f6726382f948",
+  "anchors": {
+   "sightFront": [
+    0,
+    0.094,
+    -0.33
+   ],
+   "sightRear": [
+    0,
+    0.094,
+    0.03
+   ],
+   "port": [
+    0.022,
+    0.005,
+    -0.06
+   ],
+   "grip": [
+    0,
+    -0.06,
+    0.065
+   ],
+   "support": [
+    0,
+    -0.015,
+    -0.22
+   ],
+   "magWell": [
+    0,
+    -0.05,
+    -0.08
+   ],
+   "stockButt": [
+    0,
+    -0.03,
+    0.365
+   ]
+  },
+  "split": {
+   "rearSight": [
+    -0.022,
+    0.041,
+    0.004,
+    0.022,
+    0.1,
+    0.05
+   ]
+  },
+  "splitDrop": [
+   "rearSight"
+  ]
+ },
+ "w1300": {
+  "src": "2f67e0a5360543c0b18dccd5a4f6a5f3/model.glb",
+  "tris": 7814,
+  "tex": 1024,
+  "rot": [
+   0,
+   180,
+   0
+  ],
+  "triggerZ": 0.0795,
+  "bore": [
+   0.0266,
+   0.0155
+  ],
+  "source": "https://sketchfab.com/3d-models/winchester-1300-classic-wood-steel-2f67e0a5360543c0b18dccd5a4f6a5f3",
+  "split": {
+   "pump": [
+    -0.03,
+    -0.065,
+    -0.456,
+    0.03,
+    0,
+    -0.155
+   ]
+  },
+  "parts": {
+   "pump": "^pump$"
+  },
+  "anchors": {
+   "sightFront": [
+    0,
+    0.0185,
+    -0.61
+   ],
+   "sightRear": [
+    0,
+    0.0185,
+    -0.01
+   ],
+   "port": [
+    0.02,
+    0,
+    -0.1125
+   ],
+   "grip": [
+    0,
+    -0.04,
+    0.08
+   ],
+   "support": [
+    0,
+    -0.045,
+    -0.35
+   ],
+   "loadingPort": [
+    0,
+    -0.052,
+    -0.05
+   ],
+   "stockButt": [
+    0,
+    -0.095,
+    0.36
+   ]
+  },
+  "walnut": {
+   "tone": [
+    72,
+    49,
+    35
+   ],
+   "grain": 1.2
+  }
+ },
+ "r700": {
+  "src": "2f5fc02a48e74d6488cdc9034966fdf3/model.glb",
+  "drop": "M_M700_1_0$",
+  "tris": 12594,
+  "tex": 1024,
+  "level": 0.2,
+  "levelRadius": 0.015,
+  "triggerZ": -0.043,
+  "source": "https://sketchfab.com/3d-models/sniper-rifle-remington-700-high-poly-pbr-2f5fc02a48e74d6488cdc9034966fdf3",
+  "split": {
+   "bolt": [
+    -0.016,
+    -0.05,
+    -0.16,
+    0.05,
+    0.0125,
+    0.07
+   ],
+   "selector": [
+    0.004,
+    -0.014,
+    0.008,
+    0.03,
+    0.006,
+    0.05
+   ],
+   "junk": [
+    -0.02,
+    -0.062,
+    -0.16,
+    0.02,
+    -0.033,
+    -0.03
+   ]
+  },
+  "splitDrop": [
+   "junk"
+  ],
+  "parts": {
+   "bolt": "^bolt$",
+   "selector": "^selector$"
+  },
+  "anchors": {
+   "ocular": [
+    0,
+    0.0536,
+    0.0715
+   ],
+   "objective": [
+    0,
+    0.0536,
+    -0.3
+   ],
+   "port": [
+    0.016,
+    0.006,
+    -0.1
+   ],
+   "grip": [
+    0,
+    -0.055,
+    0.085
+   ],
+   "support": [
+    0,
+    -0.03,
+    -0.3
+   ],
+   "magWell": [
+    0,
+    -0.04,
+    -0.1
+   ],
+   "stockButt": [
+    0,
+    -0.09,
+    0.36
+   ],
+   "boltKnob": [
+    0.034,
+    -0.036,
+    0.001
+   ]
+  },
+  "walnut": {
+   "tone": [
+    72,
+    49,
+    35
+   ],
+   "grain": 1.3
+  }
+ },
+ "python": {
+  "src": "3def6e3980e64dfa832f298004ce1b94/model.glb",
+  "tris": 7986,
+  "tex": 1024,
+  "rot": [
+   0,
+   0,
+   19
+  ],
+  "bore": [
+   0.0001,
+   0.0124
+  ],
+  "source": "https://sketchfab.com/3d-models/gameready-colt-python-revolver-3def6e3980e64dfa832f298004ce1b94",
+  "parts": {
+   "cyl": "^(wheel_low|wheel_pan_low)",
+   "hammer": "^Hammer_low",
+   "trigger": "^trigger_low"
+  },
+  "anchors": {
+   "sightFront": [
+    0,
+    0.0194,
+    -0.17
+   ],
+   "sightRear": [
+    0,
+    0.0194,
+    0.015
+   ],
+   "port": [
+    0,
+    -0.0108,
+    -0.013
+   ],
+   "grip": [
+    0,
+    -0.06,
+    0.06
+   ],
+   "support": [
+    0,
+    -0.07,
+    0.06
+   ]
+  }
  }
 }

@@ -107,7 +107,7 @@ export const GUNS = {
   knife: { feel: null, flash: null, casing: null, tracer: 0 },
   grapple: { feel: null, flash: null, casing: null, tracer: 0 },
   drone: { feel: null, flash: null, casing: null, tracer: 0 },
-  dronegun: { feel: null, flash: 'smg', casing: null, tracer: DRONE_GUN.tracerEvery }, // the drone's gun (src/specials_play_gun.js)
+  dronegun: { feel: null, flash: 'smg', casing: 'compact', when: 'shot', eject: [0.5, -0.9, 0.1], tpLen: 0.08, castEvery: { low: 3, medium: 2, high: 1, ultra: 1 }, tracer: DRONE_GUN.tracerEvery }, // the drone's gun (src/specials_play_gun.js)
   shrink: { feel: null, flash: null, casing: null, tracer: 0 },
 };
 
@@ -132,7 +132,8 @@ export const CASINGS = {
     shell: { r: 0.0103, len: 0.065, col: [0.62, 0.07, 0.05], head: [0.85, 0.64, 0.3], metal: 0 },
   },
   pool: { low: 24, medium: 48, high: 72, ultra: 96 },
-  gravity: 9.81, bounce: 0.38, friction: 0.55, spin: 28, rest: 5, fade: 0.6,
+  gravity: 9.81, bounce: 0.38, friction: 0.55, spin: 28, rest: 7, fade: 0.6,
+  minPx: 2.4, maxGrow: 2.6, glow: 0.10, // drawn at least this many px thick (grown at most x maxGrow), and never darker than this share of its own colour
   minBounce: 0.5,      // m/s: slower than this the case stops bouncing and settles
   eventSpeed: 0.6,     // m/s: a landing at least this fast raises the 'casing' event (AUDIO)
   water: true,         // cases falling into water sink without a bounce
@@ -141,13 +142,13 @@ export const CASINGS = {
 // Muzzle smoke. wisp: thin smoke curling up from a hot barrel after a string of shots (rate per s at full
 // heat, life s); heat decays per s; breeze m/s used when the weather has no wind of its own.
 export const SMOKE = {
-  puffSize: [0.06, 0.38], puffLife: 0.6, puffAlpha: 0.27,
-  wispRate: 14, wispLife: [1.2, 2.0], wispSize: [0.03, 0.22], wispAlpha: 0.26, wispRise: 0.35,
+  puffSize: [0.06, 0.42], puffLife: 0.7, puffAlpha: 0.32,
+  wispRate: 14, wispLife: [1.6, 2.6], wispSize: [0.045, 0.46], wispAlpha: 0.40, wispRise: 0.38,
   heatMax: 1, heatDecay: 0.12, wispMin: 0.1, breeze: [0.25, 0.08], shelterKeep: 0.25,
 };
 
 // Tracers: HDR colour, width m (single round / pellet), streak life s. Tracer rounds only (GUNS.tracer).
-export const TRACER = { col: [2.75, 1.48, 0.55], width: 0.009, pelletWidth: 0.005, life: 0.022, pelletLife: 0.019, length: 1.2, shutter: 0.0017 };
+export const TRACER = { col: [2.75, 1.48, 0.55], width: 0.009, pelletWidth: 0.005, life: 0.022, pelletLife: 0.019, length: 1.2, shutter: 0.0017, minPx: 1.6, maxWidth: 0.4 };
 
 // Presentation lifetime bounds when simulation runs faster than display: hold short shot effects until
 // drawn at least once (up to maxHold s if stalls/pauses happen), and cap visible time around maxVisible s
@@ -160,6 +161,8 @@ export const PARTICLES = {
   ambientRef: 0.55,    // fog-colour luminance of a bright day: smoke and dust are lit by (fog lum / ref)
   ambientMin: 0.06, ambientMax: 1.15,
   ambientTint: 0.45, shelterAmb: 0.62, shelterSun: 0.45, openLift: 0.4,
+  // puffs larger than minSize m fade out between `to` and `from` x their size from the camera (src/fx_particles.js)
+  near: { minSize: 0.6, from: 0.16, to: 0.55 },
   // Depth-softened billboards: fade where a puff meets scene geometry (sampling post.air.z on
   // tablet/medium/high or UX_UNIFORMS.uxSS on ultra; low has no resolved depth texture and keeps hard edges).
   soft: {
@@ -192,15 +195,15 @@ export const SURFACE_MATERIAL = {
 // [count, min size, max size, speed, colour], sparks: [count, speed, life], spray: [count, speed, life, colour]
 // (dirt / water droplets thrown along the normal), light: [chance, peak, dist, life], decal: true/false.
 export const IMPACT = {
-  plaster: { dust: [6, .09, .64, .95, .46, [.9,.87,.8]], chips: [6,.012,.038,3,[.84,.79,.69]], flakes: true, decal: true },
-  brick: { dust: [4,.09,.47,.85,.56,[.71,.45,.33]], chips: [7,.009,.032,3.7,[.59,.31,.21]], decal: true },
-  grass: { dust: [2,.10,.46,.7,.28,[.47,.41,.28]], chips: [9,.012,.040,3.4,[.32,.31,.18]], turf: true, decal: true },
-  concrete: { dust: [4, 0.12, 0.6, 0.9, 0.65, [0.86, 0.84, 0.8]], jet: [3, 2.6, 0.3], chips: [5, 0.009, 0.030, 3.5, [0.42, 0.4, 0.38]], decal: true },
-  metal: { dust: [1, 0.08, 0.4, 0.4, 0.3, [0.5, 0.5, 0.5]], sparks: [9, 6, 0.28], flash: 0.14, light: [1, 2.2, 2.3, 0.032], decal: true },
-  wood: { dust: [3, 0.08, 0.45, 0.7, 0.55, [0.78, 0.64, 0.46]], chips: [8, 0.014, 0.05, 4.2, [0.55, 0.4, 0.24]], splinter: true, decal: true },
+  plaster: { dust: [6, .09, .64, .95, .46, [.9,.87,.8]], jet: [4, 3.4, 0.26], chips: [6,.012,.038,3,[.84,.79,.69]], flakes: true, decal: true },
+  brick: { dust: [4,.09,.50,.85,.50,[.76,.57,.46]], jet: [4, 3.4, 0.26], chips: [7,.009,.032,3.7,[.62,.36,.26]], decal: true },
+  grass: { dust: [3,.10,.50,.75,.36,[.50,.44,.30]], spray: [6, 2.8, 0.5, [.30,.27,.17]], kick: 1.3, chips: [9,.012,.040,3.4,[.32,.31,.18]], turf: true, decal: true },
+  concrete: { dust: [4, 0.12, 0.6, 0.9, 0.65, [0.86, 0.84, 0.8]], jet: [5, 3.6, 0.28], chips: [5, 0.009, 0.030, 3.5, [0.42, 0.4, 0.38]], decal: true },
+  metal: { dust: [1, 0.08, 0.4, 0.4, 0.3, [0.5, 0.5, 0.5]], sparks: [13, 6.5, 0.30], flash: 0.14, light: [1, 2.2, 2.3, 0.032], decal: true },
+  wood: { dust: [3, 0.08, 0.45, 0.7, 0.55, [0.78, 0.64, 0.46]], chips: [11, 0.014, 0.062, 4.4, [0.72, 0.58, 0.38]], splinter: true, decal: true },
   dirt: { dust: [6, 0.2, 1.3, 1.5, 0.9, [0.72, 0.62, 0.47]], spray: [8, 3.2, 0.55, [0.42, 0.35, 0.26]], kick: 1.4, chips: [10, 0.012, 0.038, 3.8, [0.3, 0.25, 0.18]], decal: true },
   glass: { dust: [1, 0.05, 0.25, 0.35, 0.25, [0.85, 0.9, 0.95]], glints: [4, 3, 0.20], flakes: true, chips: [9, 0.012, 0.040, 3, [0.8, 0.88, 0.92]], decal: true },
-  water: { spray: [18, 3.8, 0.58, [0.64, 0.76, 0.80]], dust: [2, 0.11, 0.48, 0.45, 0.24, [0.92, 0.95, 0.98]], column: [6, 4.2, 0.35], ring: true, decal: false },
+  water: { spray: [22, 3.6, 0.62, [0.70, 0.80, 0.84]], dust: [3, 0.14, 0.62, 0.55, 0.40, [0.92, 0.95, 0.98]], column: [9, 4.8, 0.62], ring: true, decal: false },
   flesh: { dust: [3, 0.05, 0.25, 0.36, 0.32, [0.64, 0.61, 0.52]], decal: false },
   rubber: { dust: [2, 0.06, 0.35, 0.5, 0.5, [0.2, 0.2, 0.2]], chips: [3, 0.006, 0.014, 2, [0.05, 0.05, 0.05]], decal: true },
 };

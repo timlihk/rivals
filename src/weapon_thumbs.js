@@ -38,14 +38,14 @@ const TONE_FN = {
   [THREE.CineonToneMapping]: 'CineonToneMapping',
 };
 
-import { SERVICE_BASE, SERVICE_IDS } from './config_service.js';
+import { SERVICE_IDS, REAL_BUILTIN, realAsset, realBase } from './config_service.js';
 import { serviceSource } from './weapon_service_source.js';
 
-const serviceIcons = Object.fromEntries(SERVICE_IDS.map(id => [id, async M => {
+const serviceIcons = Object.fromEntries([...SERVICE_IDS, ...Object.keys(REAL_BUILTIN)].map(id => [id, async M => {
   const session = globalThis.__game?.__packSession;
   if (session) await session.whenSettled('weapons');
-  const asset = await serviceSource()?.(id, 'lod');
-  if (!asset) return WEAPON_BUILDERS[SERVICE_BASE[id]](M);
+  const asset = await serviceSource()?.(realAsset(id), 'lod');
+  if (!asset) return WEAPON_BUILDERS[realBase(id)](M);
   const mesh = asset.world.clone();
   mesh.geometry = mesh.geometry.clone(); // the thumbnail studio disposes its copy
   return { group: mesh };

@@ -70,6 +70,17 @@ export function resetHkLight() {
 
 export function warmIrradiance() { return irradiance(); }
 
+// the street lamps' light at night on a world material's shader (the pavements here; the damage materials, src/struct_light.js)
+export function lampLight(shader) {
+  shader.uniforms.hkLight={value:irradiance()};
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
+    '#include <common>\nuniform highp sampler3D hkLight;')
+    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        vec3 hkUV=(vWPosAO-vec3(${B.minX.toFixed(2)},0.,${B.minZ.toFixed(2)}))/vec3(${(NX*DX).toFixed(2)},${HEIGHT.toFixed(1)},${(NZ*DZ).toFixed(2)});
+        if (wxFillCol.r>0. && all(greaterThan(hkUV.xz,vec2(0.))) && all(lessThan(hkUV.xz,vec2(1.))))
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.4,.83,.43)*texture(hkLight,hkUV).r;`);
+}
+
 export function litPavement(source) {
   if (materials.has(source)) return materials.get(source);
   const mat=source.clone();
@@ -77,13 +88,7 @@ export function litPavement(source) {
   mat.userData.hkLight = irradiance();
   mat.onBeforeCompile=shader => {
     source.onBeforeCompile(shader);
-    shader.uniforms.hkLight={value:irradiance()};
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
-      '#include <common>\nuniform highp sampler3D hkLight;')
-      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        vec3 hkUV=(vWPosAO-vec3(${B.minX.toFixed(2)},0.,${B.minZ.toFixed(2)}))/vec3(${(NX*DX).toFixed(2)},${HEIGHT.toFixed(1)},${(NZ*DZ).toFixed(2)});
-        if (wxFillCol.r>0. && all(greaterThan(hkUV.xz,vec2(0.))) && all(lessThan(hkUV.xz,vec2(1.))))
-          totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.4,.83,.43)*texture(hkLight,hkUV).r;`);
+    lampLight(shader);
   };
   mat.customProgramCacheKey=()=>source.customProgramCacheKey()+'-central-pavement';
   materials.set(source,mat);

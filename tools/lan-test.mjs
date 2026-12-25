@@ -17,6 +17,9 @@
 //       host's schedule from its shared start (tools/lan-weather-check.mjs)
 //     [--track=1] record both screens and report avatar deviation, peak messages/s and the interpolation delay
 //       in the first second of each round against its steady value (fails above 30 ms; tools/net-track.mjs)
+//     [--guns=<dir>] every round both pages must draw the same model for each player's weapon (the pack model of
+//       src/config_service.js realAsset, in the holder's hands and on the other page's soldier); the shooter's
+//       screen as it opens fire is saved to <dir>/round<n>-<shooter>-sees-<weapon>.jpg
 //     [--underdog] the host wins every round: the guest's own page must shield its player by the steps of
 //       RULES.underdog once it is two rounds behind, and both pages must show whose health bar is shielded
 // Large maps (map.large) must start the players at least LARGE_SEP m apart instead of SMALL_SEP.
@@ -30,6 +33,7 @@ import { track, onCleanup } from './child-reaper.mjs';
 import { TRACK_ON, TRACK_DUMP, deviation, fmtDev, roundDelays } from './net-track.mjs';
 import { wxSetup, wxCheck } from './lan-weather-check.mjs';
 import { duelEndChecks } from './mp-matchend.mjs';
+import { realAsset } from '../src/config_service.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
@@ -364,7 +368,21 @@ try {
       p.x = best.x; p.y = best.h + 0.02; p.z = best.z; p.vx = p.vy = p.vz = 0; return [best.x, best.h, best.z]; })()`);
     await sleep(300);
     if (STRAFE > 0) { await victim.ev(STRAFE_ON); await sleep(STRAFE_LEAD); }
+    const gunsDir = opt('guns', '');
+    if (gunsDir) {
+      const want = realAsset(weapon) || null, MINE = '(__game.arsenal.models[__game.arsenal.current].serviceId || null)';
+      const SEEN = '(() => { const s = __game.bot.model; return [s.state.gun, s.guns[s.state.gun].serviceId || null, s.guns[s.state.gun].group.visible]; })()';
+      if (want) for (const b of [host, guest]) await waitFor(b, `${MINE} === ${JSON.stringify(want)} && ${SEEN}[1] === ${JSON.stringify(want)}`, 25000, `${b.name}: pack models of ${weapon}`);
+      const rows = [];
+      for (const [holder, other] of [[host, guest], [guest, host]]) {
+        const mine = [await holder.ev('__game.arsenal.current'), await holder.ev(MINE)], seen = await other.ev(SEEN);
+        rows.push(`${holder.name} holds ${mine.join('/')}, ${other.name} sees ${seen.slice(0, 2).join('/')}`);
+        if (mine[0] !== seen[0] || mine[1] !== seen[1] || mine[1] !== want || !seen[2]) fail.push(`guns round ${rounds + 1}: ${rows[rows.length - 1]} (want model ${want})`);
+      }
+      console.log(`guns round ${rounds + 1}: ${rows.join('; ')}`);
+    }
     await shooter.ev(AIM(true));
+    if (gunsDir) { fs.mkdirSync(gunsDir, { recursive: true }); await sleep(140); await shooter.shot(path.join(gunsDir, `round${rounds + 1}-${shooter.name}-sees-${weapon}.jpg`)); }
     const ended = await waitFor(host, "__game.state !== 'live'", 20000, `round ${hs.round} to end after ${shooter.name} opened fire`);
     await shooter.ev(AIM(false));
     if (STRAFE > 0) await victim.ev('clearInterval(__game.__strafe); 1');

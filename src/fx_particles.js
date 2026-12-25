@@ -10,7 +10,7 @@ import { PARTICLES, SHOT_PRESENT } from './config_gunfeel.js';
 import { BLAST } from './config_combat.js';
 import { UX_UNIFORMS } from './gi_ultra.js';
 
-const SOFT = PARTICLES.soft;
+const SOFT = PARTICLES.soft, NEAR = PARTICLES.near;
 const DUMMY_DEPTH = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
 DUMMY_DEPTH.needsUpdate = true;
 
@@ -90,6 +90,13 @@ void main() {
   vUv = (vec2(cell.x, uTiles.y - 1.0 - cell.y) + uv) / uTiles;
   vCol = iCol;
   vLight = iLight;
+  // A big puff right at the eye is a flat sheet over the whole screen, and the most expensive thing the effects
+  // draw: it thins out as it closes on the camera and is not drawn at all once it has gone clear.
+  if (softTile > 0.5 && size > ${NEAR.minSize.toFixed(2)}) {
+    float nearK = smoothstep(size * ${NEAR.from.toFixed(2)}, size * ${NEAR.to.toFixed(2)}, -mvPosition.z);
+    vCol.a *= nearK;
+    if (nearK <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  }
   if (t == 8.0 || t == 9.0 || t == 11.0) {
     float forward = max(0.0, dot(normalize(iPos-cameraPosition),uSun));
     float sunK = uSunPower * mix(0.45, 1.0, iLight.x);
@@ -176,7 +183,7 @@ const num = (v, d) => (v > -1e7 && v < 1e7 ? v : d);
 function newPart() {
   return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size0: 0, size1: 0, alpha: 1, gravity: 0, drag: 0,
     rot: 0, rotVel: 0, fadeIn: 0, floor: NO_FLOOR, r: 1, g: 1, b: 1, tile: 0, stretch: 0, frames: 0, shown: 0, wind: 0,
-    bornDraw: null, lastDraw: null, age: 0, fresh: false, open: 1, warm: 0, warmDur: 0.15 };
+    bornDraw: null, lastDraw: null, age: 0, fresh: false, open: 1, warm: 0, warmDur: 0.15, hold: 0 };
 }
 
 class Batch {
@@ -274,7 +281,9 @@ class Batch {
       p.x += (p.vx + wx * p.wind) * dt; p.y += p.vy * dt; p.z += (p.vz + wz * p.wind) * dt;
       if (p.y < p.floor) { p.y = p.floor; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; }
       p.rot += p.rotVel * dt;
-      let a = p.alpha * (1 - t) * (1 - t * 0.5);
+      // hold: the share of the life a puff keeps its density before it starts to thin (smoke that hangs)
+      const u = p.hold > 0 ? (t <= p.hold ? 0 : (t - p.hold) / (1 - p.hold)) : t;
+      let a = p.alpha * (1 - u) * (1 - u * 0.5);
       if (p.fadeIn > 0) a *= Math.min(1, (t * p.max) / p.fadeIn);
       const sz = p.size0 + (p.size1 - p.size0) * (1 - (1 - t) * (1 - t));
       // compact live particles to the front of the pool and the buffers
@@ -404,7 +413,8 @@ export class Particles {
   get live() { return this.normal.n + this.add.n; }
 
   // o: { pos, vel?, life, size0, size1?, color, alpha?, additive?, gravity?, drag?, rot?, rotVel?, fadeIn?,
-  //      floor?, tile, stretch? (streak along velocity: s of motion added to the length), frames? (die after n updates), wind? (0..1 drift) }
+  //      floor?, tile, stretch? (streak along velocity: s of motion added to the length), frames? (die after n updates), wind? (0..1 drift),
+  //      hold? (0..0.9: share of the life at full density before the fade) }
   spawn(o) {
     const p = (o.additive ? this.add : this.normal).take();
     const pos = o.pos, vel = o.vel;
@@ -427,6 +437,8 @@ export class Particles {
     p.warm = warm < 0 ? 0 : (warm > 1 ? 1 : warm);
     const wDur = o.warmDur === undefined ? 0.15 : num(o.warmDur, 0.15);
     p.warmDur = wDur > 0 ? wDur : 0.15;
+    const hold = num(o.hold, 0);
+    p.hold = hold > 0 ? Math.min(0.9, hold) : 0;
     const d = this._drawn();
     p.bornDraw = d; p.lastDraw = d; p.age = 0; p.fresh = true;
     return p;

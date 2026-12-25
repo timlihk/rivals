@@ -45,6 +45,10 @@ export const SOLDIER = {
   airRate: 8, airLift: 0.24, landRate: 30, // landRate: the legs reach the ground at touchdown (1/s)
   maxLegYaw: 0.75, // rad the hips turn toward the travel; the stride itself is turned the rest of the way (soldier_legs.js)
   turnStep: 0.85, // standing still: feet step round once the upper body has twisted this far (rad)
+  // hunch: forward set of the shoulders over a shouldered weapon (rad; none when it is carried low); glide: hip
+  // drop of a man moving with the weapon up (m, model scale), reached at glideAt m/s
+  hunch: 0.17, glide: 0.035, glideAt: 2,
+  supportBack: 0.07, // a shouldered long gun: the support hand sits this far back from the weapon's own grip point (m), so that elbow is bent
   chestPitch: 0.55, // share of the aim pitch taken by the spine (the arms and gun take the rest)
   animKeep: 0.15, // share of the clip's own chest motion kept on top of the aim pose
   reachSlack: 0.985, // hands slide back along the gun if the grip is beyond this share of the arm length
@@ -67,7 +71,7 @@ export const LEGS = { contact: 0.035, maxStretch: 0.3, release: 18, backLift: 0.
   // ground once the airborne weight is under this (the first frame of a landing), so they plant where they come down
   stand: { width: 0.045, lead: 0.13, trail: -0.10, drop: 0.045, back: 0.03, lean: 0.07, knee: 0 },
   standBelow: 0.6, standRate: 7, catchLift: 1.0, catchLiftMax: 0.11, landAir: 0.9,
-  crouchWalk: 0.3, crouchWalkAt: 1.5,
+  crouchWalk: 0.5, crouchWalkAt: 1.5,
   // settling after a stop: once the stance weight is past `stance`, a planted boot further than `gap` (m, model
   // scale) from its place in the stance steps there, one boot at a time
   settle: { stance: 0.9, gap: 0.07 },
@@ -80,9 +84,9 @@ export const LEGS = { contact: 0.035, maxStretch: 0.3, release: 18, backLift: 0.
 
 // Body weight (soldier_body.js). Speeds m/s at model scale, angles rad.
 export const BODY = {
-  accelRate: 9, accelLean: 0.012, maxLean: 0.16, leanRate: 7, // lean per m/s² of acceleration
-  runSpeed: 4.5, runLean: 0.10, strafeLean: 0.05, // steady lean at run speed (forward / sideways)
-  sprintFrom: 6.0, sprintRate: 6, sprintLean: 0.13,
+  accelRate: 9, accelLean: 0.016, maxLean: 0.2, leanRate: 7, // lean per m/s² of acceleration
+  runSpeed: 4.5, runLean: 0.17, strafeLean: 0.08, // steady lean at run speed (forward / sideways)
+  sprintFrom: 6.0, sprintRate: 6, sprintLean: 0.12,
   landFrom: 2.2, landMax: 11, landKick: 0.3, landK: 150, landC: 15, landDrop: 0.3, // landing dip spring
   breathHz: 0.27, breathHzHard: 0.8, breathAmp: 0.012, breathAmpHard: 0.034, exertUp: 0.5, exertDown: 0.14,
   sway: 0.0035,
@@ -99,7 +103,7 @@ export const BODY = {
 export const CARRY = {
   // low: the lowered carry (sprinting, drawing): extra rotation (rad, XYZ) and offset of the weapon, keep = share
   // of the aim pitch the lowered weapon still follows
-  long: { butt: [0.1, -0.005, -0.02], twist: -0.42, headTilt: 0.22, headDip: 0.16, low: { rot: [-0.62, 0.62, 0.3], pos: [-0.05, -0.15, 0.0], keep: 0.3 } },
+  long: { butt: [0.12, -0.03, 0.015], twist: -0.42, headTilt: 0.27, headDip: 0.24, low: { rot: [-0.62, 0.62, 0.3], pos: [-0.05, -0.15, 0.0], keep: 0.3 } },
   bazooka: { butt: [0.13, 0.02, 0.0], twist: -0.35, headTilt: 0.18, headDip: 0.05, low: { rot: [-0.3, 0.1, 0], pos: [0, -0.02, 0], keep: 0.5 } },
   revolver: { grip: [0.03, 0.05, -0.39], twist: -0.12, headTilt: 0.05, headDip: 0.02, low: { rot: [-0.95, 0.25, 0], pos: [0.1, -0.3, 0.16], keep: 0.3 } },
   knife: { grip: [0.2, -0.3, -0.36], rot: [0.5, 0.15, 0], twist: 0.15, headTilt: 0, headDip: 0 },
@@ -111,16 +115,17 @@ export const CARRY = {
 // Weapon handling (soldier_handling.js). Times in s, rates 1/s, offsets m in the aim frame (x right, y up,
 // z back), points in the soldier's frame at model scale (y from the feet).
 export const HANDLING = {
-  recoil: { attack: .025, settle: .19, stock: .032, muzzle: .083, shoulder: .055 },
-  reloadLook: .16, throwDip: .10,
+  recoil: { attack: .025, settle: .19, stock: .036, muzzle: .083, shoulder: .085, twist: .06 },
+  reloadLook: .32, reloadHunch: .07, throwDip: .10,
   lowAfterShot: 0.7, lowRate: 6, raiseRate: 16, drawTime: 0.34, cantRate: 10,
   // reload progress marks: cant in / hand on the magazine / at the pouch / leaves the pouch / back on the
   // magazine / seated (hand returns to the grip, cant out)
   reload: [0.1, 0.24, 0.44, 0.54, 0.74, 0.84],
-  cant: { rot: [0.22, 0.12, 0.5], pos: [0.0, -0.05, 0.03] },
+  cant: { rot: [0.5, 0.2, 0.6], pos: [0.0, -0.09, 0.07] },
   pouch: [-0.17, 1.02, -0.17], // spare magazines: front of the belt, left
   magDrop: [0, -0.05, -0.11], // magazine well from the trigger grip, for weapons without a magazine part
-  throw: { time: 0.56, from: 0.0, wind: 0.3, release: 0.52, back: [-0.26, 1.66, 0.14], fwd: [-0.1, 1.6, -0.66], twist: 0.3 },
+  // leanBack / leanFwd: the body rocks back as the arm winds up and follows the throw forward (rad)
+  throw: { time: 0.56, from: 0.0, wind: 0.3, release: 0.52, back: [-0.30, 1.72, 0.30], fwd: [-0.06, 1.52, -0.74], twist: 0.55, leanBack: 0.14, leanFwd: 0.2 },
   swing: { time: 0.26, recover: 0.22, from: [0.14, 0, 0], to: [-0.34, 0, 0], lift: 0.2, reach: 0.3, yaw: [-0.7, 1.0], pitch: -0.35, twist: [-0.3, 0.45] },
 };
 // Hand orientation on each grip in gun space: f = wrist->knuckles, n = palm normal.
@@ -273,9 +278,11 @@ export const SOLDIER_LOD = {
 export const HIT_REACT = {
   flash: 0.12, flashTime: 0.05,
   refDamage: 30, min: 0.45, max: 1.7, blast: 1.5,
-  k: 150, c: 13, kHead: 230, cHead: 17, kSlow: 80, cSlow: 11,
-  pitchV: 6.6, rollV: 5.2, twistV: 6.4, headV: 10, shoulderV: 8.5, staggerV: 0.95, dropV: 1.2, buckleV: 4.4, buckleDrop: 0.15,
+  k: 150, c: 11, kHead: 230, cHead: 17, kSlow: 80, cSlow: 11,
+  pitchV: 6.6, rollV: 5.2, twistV: 6.4, headV: 10, shoulderV: 8.5, staggerV: 1.5, dropV: 1.2, buckleV: 4.4, buckleDrop: 0.15,
   head: 0.5, gun: 0.6, legBelow: 0.98, maxAngle: 0.7, maxSlow: 0.3,
+  // the flinch: start speed, and how much of it goes to the trunk's curl, the head's duck (rad), the hips (m) and the weapon
+  flinchV: 3.2, flinchChest: 1.1, flinchHead: 0.9, flinchDrop: 0.3, flinchGun: 0.8,
 };
 
 // Metres (root space unless planting on geometry), radians, and fractions of traversal time.
@@ -295,3 +302,14 @@ export const SOLDIER_SURFACE = {
   contactNear: 24, contactEnd: 48, contactHeight: .29, ankle: .08, width: .125, length: .215,
   opacity: .65, reflectNear: 12, reflectEnd: 20, mirrorCell: .047,
 };
+
+// One man against the next (src/soldier_gait.js manGait): ranges of his lean factor, shoulder swing factor, extra
+// hunch (rad), extra half stance width (m, model scale), head busyness factor and extra standing hip drop (m).
+export const GAIT_MAN = { lean: [0.8, 1.25], swing: [0.6, 1.5], hunch: [-0.035, 0.05], width: [-0.012, 0.022], head: [0.6, 1.4], drop: [-0.01, 0.02] };
+
+// The head (src/soldier_gait.js HeadLook). lead: s of the body's turn the head is ahead by, at most maxLead rad;
+// rateFollow / follow: 1/s the turn rate and the head follow; a man looks about once his weapon has been quiet
+// for calmAfter s (fully after calmRamp more): every hold[0..1] s a new point within glance rad to either side
+// (glanceUp up or down), straight ahead `front` of the time; half of it at runSpeed m/s.
+export const HEAD_LOOK = { lead: 0.16, maxLead: 0.5, maxRate: 6, rateFollow: 10, follow: 9, calmAfter: 2.5, calmRamp: 1.5,
+  hold: [1.2, 3.6], glance: 0.42, glanceUp: 0.1, front: 0.35, glanceRate: 5, runSpeed: 4.5 };

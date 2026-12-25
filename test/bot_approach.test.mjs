@@ -3,11 +3,21 @@ import assert from 'node:assert/strict';
 import { approachMode } from '../src/bot_eval.js';
 import { AI, AI_RANGE, DIFFICULTY } from '../src/config.js';
 
-test('ROOKIE never closes in or climbs', () => {
+test('a level with advance 0 never closes in or climbs', () => {
+  const D = { ...DIFFICULTY.easy, advance: 0 };
   for (const roll of [0, 0.5, 0.99]) {
-    assert.equal(approachMode(95, 0, AI_RANGE.sniper, DIFFICULTY.easy, roll), null);
-    assert.equal(approachMode(15, 6, AI_RANGE.tesla, DIFFICULTY.easy, roll), null);
+    assert.equal(approachMode(95, 0, AI_RANGE.sniper, D, roll), null);
+    assert.equal(approachMode(15, 6, AI_RANGE.tesla, D, roll), null);
   }
+});
+
+test('ROOKIE closes in and climbs too, less readily than the others', () => {
+  const D = DIFFICULTY.easy;
+  assert.ok(D.advance > 0 && D.advance < DIFFICULTY.normal.advance);
+  assert.equal(approachMode(40, 0, AI_RANGE.ar, D, 0), 'far', 'a carbine at 40 m walks into its range');
+  assert.equal(approachMode(25, 4, AI_RANGE.ar, D, 0), 'climb', 'a player on a terrace 4 m up is climbed to');
+  assert.equal(approachMode(40, 0, AI_RANGE.ar, D, 0.99), null, 'not on every decision');
+  assert.equal(approachMode(14, 0, AI_RANGE.ar, D, 0), null, 'inside its range it stays');
 });
 
 test('VETERAN / ELITE close in beyond the weapon range, not inside it', () => {

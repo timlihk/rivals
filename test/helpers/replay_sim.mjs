@@ -21,6 +21,12 @@ const { FeelState } = await import('../../src/recoil_feel.js');
 const { rayAabb } = await import('../../src/ballistics_math.js');
 const { crouchEaseStep } = await import('../../src/crouch_view.js');
 const { DIFFICULTY, PLAYER, damp } = await import('../../src/config.js');
+// The golden was recorded with the bot levels of its release. Veteran and Elite were retuned on 2026-12-25
+// (the design notes); the replay keeps the recorded values so that it still pins everything else.
+const GOLDEN_LEVELS = {
+  hard: { ...DIFFICULTY.hard, reaction: 0.125, aimSigma: 0.31, dmgMul: 0.9 },
+  normal: { ...DIFFICULTY.normal, reaction: 0.30, aimSigma: 0.7, dmgMul: 0.53 },
+};
 const { TEAM } = await import('../../src/config_team.js');
 
 const DT = 1 / 60;
@@ -132,8 +138,8 @@ export function runReplay({ scenario = 'duel', inputs = null, record = false, pr
   // mesh / material ids drew from Math.random while the soldiers were built: the round draws from the seed again
   seedRandom(S.seed);
   p.reset(sp[0], sp[1], sp[2], g.map.yawA);
-  for (const b of bots) b.reset(b.body.x, b.body.y, b.body.z, b.yaw, DIFFICULTY.hard);
-  if (puppet) { const q = g.map.spawnsB[1] || g.map.spawnsB[0]; puppet.reset(q[0], q[1], q[2], g.map.yawB, DIFFICULTY.normal); puppet.alive = true; }
+  for (const b of bots) b.reset(b.body.x, b.body.y, b.body.z, b.yaw, GOLDEN_LEVELS.hard);
+  if (puppet) { const q = g.map.spawnsB[1] || g.map.spawnsB[0]; puppet.reset(q[0], q[1], q[2], g.map.yawB, GOLDEN_LEVELS.normal); puppet.alive = true; }
   g.ballistics = new Ballistics(g);
   const fire = g.ballistics.fire.bind(g.ballistics);
   g.ballistics.fire = (o) => {
@@ -148,7 +154,7 @@ export function runReplay({ scenario = 'duel', inputs = null, record = false, pr
     for (let k = pending.length - 1; k >= 0; k--) {
       if (pending[k].at > g.time) continue;
       const bot = pending[k].bot, pts = bot.team === 1 ? g.map.spawnsB : g.map.spawnsA, q = pts[f % pts.length];
-      bot.reset(q[0], q[1], q[2], bot.team === 1 ? g.map.yawB : g.map.yawA, DIFFICULTY.hard);
+      bot.reset(q[0], q[1], q[2], bot.team === 1 ? g.map.yawB : g.map.yawA, GOLDEN_LEVELS.hard);
       pending.splice(k, 1);
     }
     for (const b of bots) if (!b.alive && !pending.some((x) => x.bot === b)) pending.push({ bot: b, at: g.time + TEAM.respawn });

@@ -47,6 +47,7 @@ import { DYNRES } from './config_dynres.js';
 import { wireU, wirePxFor } from './thin_wire.js';
 import { TAA, TAA_TIERS, WIRE, LENS_LOOK, EXPOSURE, displayGain } from './config_camera.js';
 import { mapContrast } from './tone_curve.js';
+import { photoAo, photoTrim } from './config_photo.js';
 
 export { QUALITY };
 
@@ -101,9 +102,10 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
 
   const worldPass = new RenderPass(scene, camera);
   const gtao = new ScaledGTAOPass(scene, camera, W * pr, H * pr, 0.5);
-  gtao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.2, scale: 1.25, samples: 12, distanceFallOff: 1.0, screenSpaceRadius: false });
+  const AO = photoAo(); // strength and reach of the screen-space occlusion (src/config_photo.js)
+  gtao.updateGtaoMaterial({ radius: AO.radius, distanceExponent: 1.4, thickness: 1.2, scale: 1.25, samples: 12, distanceFallOff: 1.0, screenSpaceRadius: false });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1.2, rings: 2, samples: 12 });
-  gtao.blendIntensity = 1.0;
+  gtao.blendIntensity = AO.strength;
   const air = new AirVolumePass(scene, camera, lighting); // air and haze in every direction (src/air_volume.js)
   const taa = new TemporalAAPass(camera); // temporal AA of the world (src/taa_pass.js): high, before the weapon
   const reflect = new ReflectCapturePass(camera); // last frame's world for screen-space reflections (src/reflect_capture.js)
@@ -377,7 +379,7 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
       { // the ultra frame's display transform: the same curve and trims (src/config_camera.js)
         const uf = ultra.materials.final.uniforms;
         uf.uGain.value = displayGain(lighting.mapId);
-        uf.uContrast.value = mapContrast(cfg?.film?.curve ?? P.film.curve);
+        uf.uContrast.value = mapContrast((cfg?.film?.curve ?? P.film.curve) + photoTrim(lighting.mapId).curve);
       }
       if (cameraOn) {
         setCamera(output, fu, bloom, cfg, name, lighting.mapId);

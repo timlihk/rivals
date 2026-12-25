@@ -1,0 +1,285 @@
+{
+ "sources": {
+  "container_side": {
+   "name": "Container Side",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/container_side",
+   "checked": "2026-12-25"
+  },
+  "rusty_metal_04": {
+   "name": "Rusty Metal 04",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rusty_metal_04",
+   "checked": "2026-12-25"
+  },
+  "metal_plate_02": {
+   "name": "Metal Plate 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/metal_plate_02",
+   "checked": "2026-12-25"
+  },
+  "concrete_floor_worn_001": {
+   "name": "Concrete Floor Worn 001",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/concrete_floor_worn_001",
+   "checked": "2026-12-25"
+  },
+  "asphalt_04": {
+   "name": "Asphalt 04",
+   "authors": [
+    "Jenelle van Heerden",
+    "Sergej Majboroda"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/asphalt_04",
+   "checked": "2026-12-25"
+  },
+  "concrete_wall_006": {
+   "name": "Concrete Wall 006",
+   "authors": [
+    "Dario Barresi",
+    "Charlotte Baglioni"
+   ],
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/concrete_wall_006",
+   "checked": "2026-12-25"
+  }
+ },
+ "surfaces": {
+  "ptbox": {
+   "id": "container_side",
+   "metres": 1.94,
+   "meanCol": [
+    0.1524,
+    0.1524,
+    0.1524
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 348088,
+      "nor": 290251,
+      "orh": 166876
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 76305,
+      "nor": 46546,
+      "orh": 43696
+     }
+    }
+   ]
+  },
+  "ptrust": {
+   "id": "rusty_metal_04",
+   "metres": 2,
+   "meanCol": [
+    0.1071,
+    0.0754,
+    0.0581
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 925943,
+      "nor": 409664,
+      "orh": 263016
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 264175,
+      "nor": 127950,
+      "orh": 72429
+     }
+    }
+   ]
+  },
+  "ptplate": {
+   "id": "metal_plate_02",
+   "metres": 2,
+   "meanCol": [
+    0.0809,
+    0.0676,
+    0.0559
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 766818,
+      "nor": 103828,
+      "orh": 278430
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 216332,
+      "nor": 31481,
+      "orh": 74520
+     }
+    }
+   ]
+  },
+  "ptyard": {
+   "id": "concrete_floor_worn_001",
+   "metres": 3,
+   "meanCol": [
+    0.093,
+    0.0946,
+    0.0894
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 651760,
+      "nor": 339720,
+      "orh": 244456
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 193774,
+      "nor": 72992,
+      "orh": 64924
+     }
+    }
+   ]
+  },
+  "ptlane": {
+   "id": "asphalt_04",
+   "metres": 4.04,
+   "meanCol": [
+    0.2374,
+    0.2273,
+    0.2204
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 887783,
+      "nor": 415675,
+      "orh": 212300
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 247072,
+      "nor": 129582,
+      "orh": 52820
+     }
+    }
+   ]
+  },
+  "ptwall": {
+   "id": "concrete_wall_006",
+   "metres": 2,
+   "meanCol": [
+    0.0993,
+    0.0829,
+    0.0675
+   ],
+   "tiers": [
+    {
+     "tier": "full",
+     "sizes": {
+      "col": 2048,
+      "nor": 1024,
+      "orh": 512
+     },
+     "bytes": {
+      "col": 806545,
+      "nor": 433886,
+      "orh": 284869
+     }
+    },
+    {
+     "tier": "tablet",
+     "sizes": {
+      "col": 1024,
+      "nor": 512,
+      "orh": 256
+     },
+     "bytes": {
+      "col": 227406,
+      "nor": 138870,
+      "orh": 74911
+     }
+    }
+   ]
+  }
+ }
+}

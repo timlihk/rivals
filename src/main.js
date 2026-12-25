@@ -107,6 +107,8 @@ import { checkNewBuild, VERSION_CHECK_MS } from './version_check.js';
 import { hullFor } from './drone_world.js';
 import { ACCESS_DEFAULTS, applyAccessSettings, normalizeAccessSetting, onAccessSettingApplied } from './access_settings.js';
 import { t } from './menu_text.js';
+import { askRestart, clearRestart } from './duel_restart.js';
+import { installAwayResume, notePause } from './away_pause.js';
 import { qualityName } from './text_data.js';
 import { loadKeybinds, saveKeybinds } from './keybind_table.js';
 import { loadKeyLayout } from './keybind_text.js';
@@ -493,6 +495,7 @@ class Game {
     canvas.addEventListener('click', () => { if (this._inMatch() && !this.input.locked && !this._pickCardUp()) this.input.lock(); });
     window.addEventListener('resize', () => { this.resize(); this.hud?.syncFov?.(); portraitPause(this, window.innerWidth, window.innerHeight); });
     document.addEventListener('visibilitychange', () => this._onVisibility()); // lobby_net.js
+    installAwayResume(this); // back from another tab or window in an online match: the pause card closes (src/away_pause.js)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.last = performance.now(); this.frameGate.reset(); } });
     // iOS drops the GL context when the tab is backgrounded: stop drawing, then rebuild what lives on
     // the GPU and return to the menu instead of showing a black screen
@@ -729,6 +732,7 @@ class Game {
   pause() {
     if (this.paused || !this._inMatch()) return;
     this.paused = true;
+    notePause(this); // src/away_pause.js: online, the card says the match runs on and closes when the player is back
     this.audio.silenceLoops();
     $('settingsPause').appendChild(this.hud.settingsEl);
     this.hud.show('pause', true);
@@ -764,6 +768,7 @@ class Game {
     this.hud.endVeil?.(); // a veil held for steady frames goes with the match
     duelPickEnd(this, false);
     if (this.mp && this._inMatch()) this.net.send({ t: 'quit' });
+    clearRestart(this);
     this.state = 'menu';
     this.matchRules = STANDARD; if (this.roster) this.roster.rules = STANDARD; // the menu world runs no match
     this.paused = false;
@@ -852,7 +857,7 @@ class Game {
       if (this._peerVer && this._peerVer !== BUILD) { this._verCheck(true); return; }
       if (!remote && mp.role === 'host' && this._peerVer !== BUILD) { this._startPending = this._peerVer === null; this._verCheck(true); return; }
       if (!remote) {
-        if (mp.role === 'guest') { this.net.send({ t: 'again' }); this.hud.toast(t('toast.askedRematch')); return; }
+        if (mp.role === 'guest') { askRestart(this); return; } // src/duel_restart.js: asks the host, shows the answer
         mp.map = this.settings.map;
         mp.rp = settingsRules(this.settings).rp; // the host's rule preset goes with the start (src/rules.js)
         mp.wn = winsFor(this.settings.length); // and the match length (src/match_length.js: wn only when Quick)
@@ -885,6 +890,7 @@ class Game {
   }
 
   _enterDuelScene(mp) {
+    clearRestart(this); // a pending restart request is answered by this start (src/duel_restart.js)
     setMatchRules(this, mp || { rp: settingsRules(this.settings).rp, drone: this.settings.drone }); // duel: never reflected friendly fire
     this.winsNeeded = mp ? cleanWins(mp.wn) : winsFor(this.settings.length); // rounds to win (src/match_length.js)
     this.hud.setPips?.(this.winsNeeded);

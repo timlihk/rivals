@@ -16,6 +16,7 @@ const _smokeC = new THREE.Color();
 const O = { pos: _p, vel: _v, color: null, life: 0, size0: 0, size1: 0, alpha: 1, additive: false, gravity: 0, drag: 0, tile: 0, stretch: 0, frames: 0, rotVel: 0, floor: undefined, wind: 0 };
 const COLS = {}; // material -> { dust, chips, spray } linear colours
 const WET_SPARK = new THREE.Color(7.1, 3.65, 1.17);
+const FOAM = new THREE.Color(0.93, 0.96, 0.98);
 const SPARK = new THREE.Color(4.2, 2.5, 0.9), FLASH = new THREE.Color(3.5, 2.6, 1.4), GLINT = new THREE.Color(2.2, 2.4, 2.6);
 
 function lin(c) { return new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); }
@@ -97,6 +98,9 @@ function ring(fx, P, col, k) {
   O.life=.72; O.size0=.07; O.size1=1.12*Math.sqrt(k);
   O.alpha=.81; O.rot=0;
   fx.particles.spawn(O);
+  // a second, slower ring follows the first out
+  O.life=1.25; O.size0=.05; O.size1=1.9*Math.sqrt(k); O.alpha=.55; O.fadeIn=.12;
+  fx.particles.spawn(O); O.fadeIn=0;
 }
 
 function chips(fx, P, r, col, k, floor, recipe, look, material) {
@@ -139,16 +143,21 @@ export function impactEffect(fx, pos, nx, ny, nz, material, big, solid, decalOk,
     _smokeC.setRGB(look.smoke[0], look.smoke[1], look.smoke[2], THREE.SRGBColorSpace);
     dust(fx, P, [look.extra || 1, r.dust?.[1] ?? 0.08, (r.dust?.[2] ?? 0.4) * 1.2, (r.dust?.[3] ?? 0.5) * 1.15, 0.5], _smokeC, k, floor, null);
   }
-  if (r.jet) streaks(fx, P, Math.max(1, Math.round(r.jet[0] * k * (look?.jet ?? 1))), r.jet[1] * (look?.jet ? 1.15 : 1), r.jet[2] * (look?.jet ? 1.2 : 1), c.dust, false, 3, 0.05, 0.05, 0.25, 0);
+  if (r.jet) streaks(fx, P, Math.max(1, Math.round(r.jet[0] * k * (look?.jet ?? 1))), r.jet[1] * (look?.jet ? 1.15 : 1), r.jet[2] * (look?.jet ? 1.2 : 1), c.dust, false, 3, 0.085, 0.075, 0.22, 0);
   if (r.sparks && !(rico && rico.sparks)) streaks(fx, P, Math.round(r.sparks[0] * k * (look?.sparks ?? 1)), r.sparks[1] * (look?.sparkSpeed ?? 1), r.sparks[2] * (look?.sparks ? 1.45 : 1), wet ? WET_SPARK : SPARK, true, 12, wet ? .011 : .018, (wet ? .043 : .03) * (look?.sparkLen ?? 1), 0.8, 2, floor);
   if (r.glints) streaks(fx, P, Math.round(r.glints[0] * k * (look?.glints ?? 1)), r.glints[1], r.glints[2] * (look?.glints ? 1.35 : 1), GLINT, true, 9, 0.014, 0.012 * (look?.glintLen ?? 1), 1, 1.5);
   if (r.spray) {
     const water = material === 'water';
     if (water) _n.set(0, 1, 0);
     const up = water ? 1 : (r.kick || 0.6);
-    streaks(fx, P, Math.round(r.spray[0] * k), r.spray[1], r.spray[2], c.spray, false, 9.81, water ? 0.021 : 0.022, water ? .009 : .002, water ? .73 : .70, up, water ? P.y : floor, water ? TILE.drop : TILE.chip);
+    streaks(fx, P, Math.round(r.spray[0] * k), r.spray[1], r.spray[2], c.spray, false, 9.81, water ? 0.028 : 0.022, water ? .009 : .002, water ? .73 : .70, up, water ? P.y : floor, water ? TILE.drop : TILE.chip);
   }
-  if (r.column && c.spray) streaks(fx, P, Math.max(1, Math.round(r.column[0] * k)), r.column[1], r.column[2], c.spray, false, 9.81, .031, .017, .28, r.column[1] * .12, P.y, TILE.drop);
+  // the column: white water thrown straight up, tallest in the middle, falling back on itself; a wider crown of drops round it
+  if (r.column && c.spray) {
+    const n = Math.max(1, Math.round(r.column[0] * k)), s = Math.sqrt(k);
+    streaks(fx, P, n, r.column[1] * s, r.column[2], FOAM, false, 9.81, .075 * s, .085, .09, r.column[1] * .25, P.y, TILE.streak);
+    streaks(fx, P, Math.max(1, n >> 1), r.column[1] * 0.55 * s, r.column[2] * 0.8, FOAM, false, 9.81, .11 * s, .05, .32, 0.4, P.y, TILE.streak);
+  }
   if (r.ring && c.spray) ring(fx, P, c.spray, k);
   if (r.flash) {
     reset(O); O.color = FLASH; O.tile = TILE.glow; O.additive = true; O.frames = 1 + (Math.random() < 0.5 ? 1 : 0);

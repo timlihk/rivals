@@ -29,7 +29,8 @@ export function wantedWeapon(bot, dist) {
   else if (dist > (cur === K.long ? 24 : 30)) want = K.long;
   else if (K.mid === 'gl' && dist < AI.glMin + (cur === 'gl' ? 0 : 1.5)) want = 'revolver';
   else if (dist > midReach(K.mid, cur)) want = 'revolver'; // lightning / charges out of reach: the sidearm
-  if (!usable(W, want)) want = 'revolver';
+  // out of rounds for the long gun: the kit's mid-range gun reaches further than the sidearm
+  if (!usable(W, want)) want = want === K.long && !bot.forceGun && want !== K.mid && usable(W, K.mid) ? K.mid : 'revolver';
   // empty or reloading primary in the middle of a fight: the revolver is quicker than a reload
   if (want !== 'knife' && want !== 'revolver' && !bot.diff.simple && W[want].ammo === 0 && bot.senses.visible && usable(W, 'revolver') && W.revolver.ammo > 0) want = 'revolver';
   if (!usable(W, want)) want = 'knife';

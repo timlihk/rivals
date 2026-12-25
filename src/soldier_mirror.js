@@ -13,10 +13,12 @@ export function reflectionGeometry(src) {
     if(!cells.has(key)){cells.set(key,keep.length);keep.push(i);}
     remap.push(cells.get(key));
   }
+  // carried kit differs from man to man and the proxy is shared: it is left out of the reflection
+  const look=src.attributes.look, carried=i=>!!look && look.getW(i)>.02 && look.getW(i)<.29;
   const indices=[];
   for(let i=0;i<src.index.count;i+=3){
     const a=remap[src.index.getX(i)],b=remap[src.index.getX(i+1)],c=remap[src.index.getX(i+2)];
-    if(a!==b && b!==c && c!==a) indices.push(a,b,c);
+    if(a!==b && b!==c && c!==a && !carried(src.index.getX(i))) indices.push(a,b,c);
   }
   const geo=new THREE.BufferGeometry();
   for(const name of ['position','normal','skinIndex','skinWeight','kit','team']){

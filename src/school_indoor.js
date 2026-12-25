@@ -12,6 +12,7 @@ import { scWindows } from './school_windows.js';
 import { SC_ATRIUM } from './school_config.js';
 import { SC_SUN_DIR, SC_ROOFLIGHT } from './school_day.js';
 import { SC_CARD } from './school_geo.js';
+import { SC_WIN } from './school_winframe.js';
 
 // Per room: amb (share of the map's ambient light left), lamp [r, g, b, strength], floor (colour thrown back).
 export const SC_ROOM_LOOK = {
@@ -27,6 +28,7 @@ export const SC_ROOM_LOOK = {
 // and the sea's glare; west: bright sky beside the sun; east and north: blue sky and the shaded hill).
 const SKY = { s: [1.0, 0.90, 0.74], w: [0.95, 0.90, 0.82], e: [0.62, 0.74, 0.95], n: [0.56, 0.68, 0.86] };
 const SKY_K = { s: 2.4, w: 2.0, e: 1.5, n: 1.2 }, DOOR_K = 0.8, PATCH = [1.0, 0.78, 0.52], PATCH_K = 1.0;
+export const SC_INNER_LAMP = 1.75;
 const facing = (nx, nz) => (nz > 0 ? 's' : nz < 0 ? 'n' : nx < 0 ? 'w' : 'e');
 
 // -> [{ key, name, box, look, aps: [{ lo, hi, w, A, col }] }] (pure data, also read by the tests)
@@ -58,9 +60,12 @@ export function scRooms(blocks = schoolBlocks()) {
         const id = w.axis + w.at, g = by.get(id) || { ...w, len: 0, p: 1e9, q: -1e9 };
         g.p = Math.min(g.p, w.p); g.q = Math.max(g.q, w.q); g.len += w.q - w.p; by.set(id, g);
       }
+      // a teaching room with no window (the north row stands against the hill) is lit by its lamps alone: the eye
+      // is used to that room, so its lamps count for more (SC_INNER_LAMP) and less of the map's daylight is left
+      if (!by.size && (r.name === 'class' || r.name === 'lab')) r.look = { ...r.look, lamp: r.look.lamp.map((c, i) => (i === 3 ? c * SC_INNER_LAMP : c)), inner: true };
       for (const g of by.values()) {
         const f = facing(g.n[0], g.n[1]), sgn = g.axis === 'x' ? g.n[0] : g.n[1];
-        add(r, g.axis, g.at, sgn, g.p, g.q, g.y0, g.y1, SKY[f].map((c) => c * SKY_K[f] * (r.look.sky || 1)), g.len * 0.85, (g.axis === 'x' ? g.n[0] * S[0] : g.n[1] * S[2]) > 0);
+        add(r, g.axis, g.at + sgn * SC_WIN.back, sgn, g.p, g.q, g.y0, g.y1, SKY[f].map((c) => c * SKY_K[f] * (r.look.sky || 1)), g.len * 0.85, (g.axis === 'x' ? g.n[0] * S[0] : g.n[1] * S[2]) > 0);
       }
       // doors: to the open air, or to the next room
       for (const d of k.voids.filter((v) => v[6] === 'door')) {
@@ -140,7 +145,8 @@ export function scLite(r) {
 // short branches out on both sides; tables of the openings as arrays, constant or uniform, cost ten times more.)
 // The other openings and the sun patches of the full form sit in a loop that the small form never enters.
 const v4 = (a) => 'vec4(' + a.map(f).join(',') + ')';
-const inBox = (r) => { const [x0, x1, y0, y1, z0, z1] = r.box; return `p.x>${f(x0 - 0.05)}&&p.x<${f(x1 + 0.05)}&&p.z>${f(z0 - 0.05)}&&p.z<${f(z1 + 0.05)}&&p.y>${f(y0 - 0.05)}&&p.y<${f(y1 + 0.05)}`; };
+const RV = 0.2;   // a room's light also falls on its window reveals (src/school_winframe.js), which lie in its walls
+const inBox = (r) => { const [x0, x1, y0, y1, z0, z1] = r.box; return `p.x>${f(x0 - RV)}&&p.x<${f(x1 + RV)}&&p.z>${f(z0 - RV)}&&p.z<${f(z1 + RV)}&&p.y>${f(y0 - 0.05)}&&p.y<${f(y1 + 0.05)}`; };
 const lum = (c) => (c[0] + c[1] + c[2]) / 3;
 function pickGlsl(r) {
   const [x0, x1, y0, y1, z0, z1] = r.box, L = r.look, T = scLite(r), G = SC_ATRIUM.gallery, none = { lo: [0, 0, 0], hi: [0, 0, 0], w: [0, 1, 0], A: 0, col: [0, 0, 0] };
@@ -170,6 +176,7 @@ vec2 scOp(vec3 p,vec3 n,vec3 a,vec3 b,vec3 w,float A){vec3 L=clamp(p,a,b)-p;floa
 vec3 scRoomMix(vec3 p,vec3 n,vec3 e,float up,vec3 lo,vec3 hi,vec3 fc,vec4 lc,float amb,float lamp){
 vec3 dd=min(p-lo,hi-p),q=.42+.58*sqrt(clamp(dd/.7,0.,1.)),an=abs(n);
 float occ=mix(q.x,1.,an.x)*mix(q.y,1.,an.y)*mix(q.z,1.,an.z);
+occ*=1.-.34*an.y*step(0.,n.y)*exp(-min(dd.x,dd.z)/.045)-.22*(1.-an.y)*exp(-max(dd.y-.1,0.)/.03)*step(dd.y,1.);
 scAmb=amb*occ;scDir=step(p.y,lo.y+3.05);
 vec3 ovT=mix(vec3(1.),vec3(1.18,1.24,1.32),scWx.y);
 vec3 l=e*ovT+fc*(up*mix(1.,1.05,scWx.y)*.55*(1.-an.y)*exp(-max(p.y-lo.y,0.)/1.3))+lc.rgb*(lc.a*.24*lamp*mix(1.,2.4+2.8*step(lc.a,.5),scWx.y));

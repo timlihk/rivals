@@ -55,39 +55,60 @@ export const PROP_GROUPS = Object.freeze({
   scenestreet: ['sc_chalkboard', 'sc_planter', 'sc_lpg', 'sc_wateringcan', 'pot_plant'],
   sceneworks: ['sc_generator', 'sc_toolchest', 'sc_ibc', 'sc_woodcrate', 'sc_rim', 'sc_welder',
     'sc_ladder', 'sc_toolcart'],
+  // Round 4 map pass: the scanned tree strip (src/tree_impostor.js) of the Peak's woodland and Headland Park's
+  // broad trees. A pack only.
+  f4trees: ['f4_canopy'],
+  // the same strip at a third of the size: embedded in the single-file page only (SINGLE_ONLY_PROPS)
+  f4lite: ['f4_canopy_lite'],
+  // Round 4 props pass: model trees for the places a player stands next to at the School and in Headland Park
+  // (src/tree_models.js). A pack only.
+  f4near: ['f4_tree_a', 'f4_tree_b', 'f4_palm'],
+  // Round 4 props pass: the things a player stands next to on the Peak and at the School (vehicles of
+  // src/vehicle_models.js). Packs only: without them every placement keeps the version built in code.
+  f4peak: ['f4_taxi', 'f4_minibus'],
+  // the double-deck bus: the Peak terminus and Chater Road in Central (round 6)
+  f4bus: ['f4_bus'],
+  f4school: ['f4_coach'],
+  // Round 6: Old Town's parked hatchback in three paints (src/town_cars.js)
+  f4town: ['f4_hatch', 'f4_hatch_b', 'f4_hatch_c'],
+  // what a closed park leaves out by its kiosks (src/oceanpark_clutter.js): scanned chairs and crates
+  f4park: ['f4_chair', 'sc_crate_b'],
 });
 // Prop groups that exist only as a pack: the single-file page does not embed them (it is near its size budget)
 // and does not ask for them, so the maps that use them keep their built versions there.
-export const PACK_ONLY_PROPS = Object.freeze(['town', 'scenekit', 'scenestreet', 'sceneworks']);
+export const PACK_ONLY_PROPS = Object.freeze(['town', 'scenekit', 'scenestreet', 'sceneworks', 'f4trees', 'f4near', 'f4peak', 'f4bus', 'f4school', 'f4town', 'f4park']);
+// Prop groups only the single-file page carries: the light stand-in for a pack-only group. A packs build leaves them out.
+export const SINGLE_ONLY_PROPS = Object.freeze(['f4lite']);
 export const MAP_PROPS = Object.freeze({
   port: 'yard supplies street scenekit sceneworks', bridge: 'yard street scenekit sceneworks',
-  pier: '', town: 'town',
+  pier: '', town: 'town f4town',
   // No loaded prop model on 'oceanpark' and 'peak': they build their street furniture and planting procedurally,
   // so a packs build fetches nothing for them. 'hkcentral' and 'namwai' build theirs the same way (src/hk_props.js,
   // src/namwai_props.js) and add the scene pass's small things from two packs only (src/scene_props.js).
   // 'school' loads its classroom furniture and a few small props (src/school_models.js); every placement keeps
   // its box-built fallback. Each entry stays explicit so every map in MAP_ORDER is answered here and a later
   // map cannot lose its prop pack by omission (test/asset_pack_props.test.mjs).
-  school: 'school', hkcentral: 'scenekit scenestreet', namwai: 'scenekit scenestreet', oceanpark: '', peak: '',
+  school: 'school f4school f4near', hkcentral: 'scenekit scenestreet f4bus', namwai: 'scenekit scenestreet', oceanpark: 'f4trees f4lite f4near f4park', peak: 'f4trees f4lite f4peak f4bus',
 });
 // packs false: the page has no pack files (the single-file build), so the pack-only groups are left out.
 export function propGroups(map, packs = true) {
-  return (MAP_PROPS[map] || '').split(' ').filter(key => key && (packs || !PACK_ONLY_PROPS.includes(key))).map(key => ({
+  return (MAP_PROPS[map] || '').split(' ').filter(key => key && !(packs ? SINGLE_ONLY_PROPS : PACK_ONLY_PROPS).includes(key)).map(key => ({
     name: 'props-' + key, paths: PROP_GROUPS[key].map(file => 'props/' + file + '.glb'),
   }));
 }
 
-export function activePropGroups() {
+// The groups a map names. single false: the ones that travel as packs; true: every group (the embedded page's view).
+export function activePropGroups(single = false) {
   const seen = new Set();
   for (const list of Object.values(MAP_PROPS)) {
-    for (const key of (list || '').split(' ').filter(Boolean)) seen.add(key);
+    for (const key of (list || '').split(' ').filter(Boolean)) if (single || !SINGLE_ONLY_PROPS.includes(key)) seen.add(key);
   }
   return [...seen];
 }
 
 export function activePropFiles() {
   const seen = new Set();
-  for (const group of activePropGroups()) {
+  for (const group of activePropGroups(true)) {
     if (PACK_ONLY_PROPS.includes(group)) continue; // embedded files only: a pack-only group is never embedded
     for (const key of PROP_GROUPS[group] || []) seen.add('props/' + key + '.glb');
   }

@@ -2,19 +2,19 @@
 export const SCHOOL_REAL_META = {
  "surfaces": {
   "scpaint": {
-   "metres": 1.5,
+   "metres": 1,
    "meanCol": [
-    0.2801,
-    0.2677,
-    0.2334
+    0.2604,
+    0.2452,
+    0.2164
    ]
   },
   "sclino": {
    "metres": 2,
    "meanCol": [
-    0.2645,
-    0.1948,
-    0.1328
+    0.2197,
+    0.1648,
+    0.1276
    ]
   },
   "sctile": {

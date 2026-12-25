@@ -10,7 +10,9 @@ import { opSpots } from './oceanpark_spots.js';
 import { opPaint } from './oceanpark_look.js';
 import { OP_FURNITURE as F, OP_PAINT } from './oceanpark_config.js';
 import { OP_CLUTTER as K } from './oceanpark_geo_config.js';
+import { placeProp } from './assets_props.js';
 
+const CRATE_H = 0.3; // height of one scanned crate: the second stands on the first
 const hash = (a, b) => { const s = Math.sin(a * 39.3 + b * 17.9) * 43758.5453; return s - Math.floor(s); };
 
 function aFrame(D, M, P, x, y, z, ry) {
@@ -19,7 +21,11 @@ function aFrame(D, M, P, x, y, z, ry) {
   D.box(P.dark, x, y + 0.9, z, 0.6, 0.04, 0.38, ry);
 }
 
+// A stack of scanned plastic chairs when their pack is loaded (group 'f4park'), else the stack built here.
 function chairs(D, M, x, y, z, ry, n) {
+  let got = 0;
+  for (let k = 0; k < n; k++) got += placeProp(D.base, 'f4_chair', x, y + k * 0.085, z, { s: 1, ry: ry + k * 0.02 }) ? 1 : 0;
+  if (got) return;
   const col = opPaint(M, OP_PAINT.ride, 4);
   for (let k = 0; k < n; k++) D.box(col, x, y + 0.42 + k * 0.06, z, 0.46, 0.05, 0.46, ry + k * 0.03);
   D.box(col, x, y + 0.2, z, 0.42, 0.4, 0.42, ry);
@@ -43,6 +49,7 @@ function pallet(D, P, x, y, z, ry) {
 }
 
 function empties(D, M, x, y, z, ry) {
+  if (placeProp(D.base, 'sc_crate_b', x, y, z, { s: 1, ry })) { placeProp(D.base, 'sc_crate_b', x + 0.04, y + CRATE_H, z, { s: 1, ry: ry + 0.2 }); return; }
   D.box(opPaint(M, OP_PAINT.kiosk, 1), x, y + 0.15, z, 0.5, 0.3, 0.35, ry);
   D.box(opPaint(M, OP_PAINT.kiosk, 3), x + 0.05, y + 0.45, z, 0.5, 0.3, 0.35, ry + 0.2);
 }

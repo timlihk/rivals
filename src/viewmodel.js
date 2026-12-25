@@ -23,6 +23,7 @@ import { FP_LOAD, FP_RELOAD, FP_RELOAD_POSE, FP_SLIDE, FP_SPRINT, FP_SIGHT_AXIS,
 import { keepLoader, magPath, mountLoader, mountWorker, stepLoader, stepWorker } from './viewmodel_load.js';
 import { carried, carryHands, carryHip, carryRot, seatRest, seatTweak, viewFov } from './viewmodel_seat.js';
 import { stepFragHand } from './viewmodel_frag.js';
+import { createFingerLife, stepFingerLife } from './viewmodel_fingers.js';
 import { isReducedMotion } from './player_exertion.js';
 import { motionBobMul, motionSwayMul } from './access_motion.js';
 import { uGearWet, gearWetTarget, stepGearWet } from './viewmodel_wet.js';
@@ -31,8 +32,8 @@ import { placeReticles } from './weapon_markings.js';
 import { ENERGY_TIME } from './weapon_materials.js';
 import { ensureHD, startHD, setupVmShadows, shadowFlags, wantHD } from './viewmodel_hd.js';
 import { SPECIALS_IDS } from './config_specials.js';
-import { SERVICE_BASE } from './config_service.js';
-import { serviceFallbacks, installServiceModel, requestService, serviceView, animateServiceCharge } from './weapon_service_model.js';
+import { SERVICE_BASE, REAL_BUILTIN, realAsset, realBase, serviceViewDetail } from './config_service.js';
+import { serviceFallbacks, installServiceModel, builtinModel, requestService, serviceView, animateServiceCharge } from './weapon_service_model.js';
 import { drain } from './slice_job.js';
 import { deferFit, ensureFit, cancelFit } from './viewmodel_fit_queue.js';
 import { warmServiceView } from './viewmodel_service_warm.js';
@@ -134,7 +135,7 @@ function mountView(w, M, root, fits, prio) {
   w.hip = carryHip(w);
   w.hipRot = carryRot(w);
   mountLoader(w, M);
-  mountWorker(w);
+  mountWorker(w, M);
   w.arms = { r: attachArm(w, M, 'r'), l: attachArm(w, M, 'l') };
   shadowFlags(w.group);
   holder.visible = false;
@@ -145,12 +146,13 @@ function mountView(w, M, root, fits, prio) {
   return w;
 }
 
-async function installServiceView(ars, asset, lod) {
-  const id = asset.manifest.id;
+// id: the weapon the model is for (a service weapon, or a built-in one that a real model replaces).
+async function installServiceView(ars, asset, lod, id = asset.manifest.id) {
   const cache = ars.serviceViews ||= new Map();
   let w = cache.get(asset);
   if (!w) {
-    w = serviceView(asset, ars.models[SERVICE_BASE[id]], ars.game.MM);
+    w = serviceView(asset, builtinModel(ars.models, realBase(id)), ars.game.MM);
+    if (Object.hasOwn(REAL_BUILTIN, id)) w.hd = true; // nothing to upgrade: the procedural model's high-detail build is not wanted
     // baked hand fits (assets/weapons_real/<id>.json) hold for the seating they were
     // made with; any other is fitted here
     const baked = asset.manifest.handFits;
@@ -176,6 +178,7 @@ function liteFitPrio(id, hdIds) {
   return SPECIALS_IDS.includes(id) ? P.now : wantHD() && hdIds.includes(id) ? P.spare : P.later;
 }
 
+const _life = { id: '', away: 0, transit: { r: 0, l: 0 } };
 let fpBody;
 export function buildViewModels(M, root, deferAll = false) {
   const models = {};
@@ -225,8 +228,8 @@ function shiftArm(a, dz) {
 export function animateParts(ars, dt, st) {
   ensureFit(ars.models[ars.current]); // a weapon whose hands were left for later is fitted before it shows
   ensureHD(ars);
-  if (SERVICE_BASE[ars.current]) {
-    const lod = ars.game.touchMode || ars.game.qualityLevel === 'low' || ars.game.qualityLevel === 'tablet' ? 'lod' : 'full';
+  if (realAsset(ars.current)) {
+    const lod = serviceViewDetail(ars.game);
     requestService(ars, ars.current, lod, installServiceView);
   }
   const m = ars.models[ars.current], tl = ars.tl;
@@ -308,6 +311,13 @@ export function animateParts(ars, dt, st) {
     bodyFx.elbowY = -Math.min(FP_BREATH.landElbowMax, landTrail * FP_BREATH.landElbowGain);
   }
   if (fpBody) stepFragHand(fpBody, ars, dt);
+  if (fpBody) {
+    const life = ars.fingerLife || (ars.fingerLife = createFingerLife()), lk = _life;
+    const lf = m.loader ? loadK : m.worker ? workK : magK;
+    lk.id = ars.current; lk.away = ars.switchT || 0;
+    lk.transit.l = lf; lk.transit.r = boltK;
+    fpBody.life = stepFingerLife(life, lk, dt);
+  }
   fpBody?.update(m, ars.current, adsSmooth, ars.scopeOn || (ars.current==='drone' && ars.game.specials?.feedActive()), ars.game.mapKey === 'pier', press, release, bodyFx);
   // red-dot reticles at infinity and the energy-glow clock
   ENERGY_TIME.value += dt;

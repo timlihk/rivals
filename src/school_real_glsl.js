@@ -45,11 +45,14 @@ export const SC_ROOM = `
 // The share of the plaster body's own fine grain kept once the scan is in (the scan's grain takes its place).
 export const SC_ROOM_GRAIN = OFF(['scpaint']) + 'float scGrainK=1.-.4*SC_ON_scpaint;\n';
 
-// scprop kind 2: sheet vinyl floors (corridors, classrooms, labs, art rooms). Hex-tiled on the floor plane.
+// scprop kind 2: the terrazzo tile floors (corridors, classrooms, labs, art rooms): the scan is 8 x 8 tiles of
+// 0.25 m, laid on the world grid the body's own joints follow (not hex-tiled: that would cut its joints up).
 export const SC_VINYL = `
 #ifdef PK_REAL_sclino
-{float k=pksclino_on; if(k>0.){ float T=pksclinoT; pkRS r=pksclinoHex(nwPos.xz*T,scPx*T,scPy*T);
-  base=scLay(base,r.col,pksclinoA,k); scNrm(r.nrm.xy,vec3(0.,1.,0.),k*nwNear); nwRough=mix(nwRough,mix(nwRough,r.rough,pksclinoRk),k);}}
+{float k=pksclino_on; if(k>0.){ float T=pksclinoT; pkRS r=pksclinoAt(nwPos.xz*T,scPx*T,scPy*T);
+  base=scLay(base,r.col,pksclinoA,k); scNrm(r.nrm.xy,vec3(0.,1.,0.),k*nwNear); nwRough=mix(roughness,mix(roughness,r.rough,pksclinoRk),k);}}
+#else
+nwRough=roughness;
 #endif
 `;
 // scprop kind 1: timber (desks, tables, shelves, benches): the veneer's grain (along its v) laid along the piece.
@@ -61,7 +64,7 @@ export const SC_TIMBER = `
 #endif
 `;
 // The share of the procedural grain (ring, fibre) kept once the veneer is in, at the same mean.
-export const SC_TIMBER_GRAIN = OFF(['scoak', 'sclino']) + 'float scWoodK=1.-SC_ON_scoak, scFleckK=1.-.8*SC_ON_sclino;\n';
+export const SC_TIMBER_GRAIN = OFF(['scoak', 'sclino']) + 'float scWoodK=1.-SC_ON_scoak, scFleckK=1.-.8*SC_ON_sclino, scSeamK=1.-.7*SC_ON_sclino;\n';
 
 // scfloor: sprung boards (sports hall, library): each board takes its own stretch of the veneer, grain along it.
 export const SC_BOARDS = `

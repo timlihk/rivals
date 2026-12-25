@@ -33,7 +33,7 @@ export function approach(brain) {
 
 // a walkable spot near the opponent (m: remembered position) on the bot's side, about pref m out; when
 // climbing, within a few metres of them and at their height
-function approachNode(bot, m, pref, climb) {
+export function approachNode(bot, m, pref, climb) {
   const g = bot.game, nav = g.nav, b = bot.body;
   const toBot = Math.atan2(b.z - m.z, b.x - m.x);
   let best = null, bs = -Infinity;

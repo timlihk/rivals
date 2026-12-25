@@ -89,6 +89,13 @@ export class FlightStreaks {
   put(from,to,width,life,color,owner,previous) {
     const len=delta.subVectors(to,from).length();
     if (len<.02 || !(life>0)) return null;
+    // a round going away from the eye is a dot a fraction of a pixel wide: keep it at least TRACER.minPx across
+    const cam=this.game?.camera, h=this.game?.renderer?.domElement?.height;
+    if (cam && h>1 && cam.fov>1) {
+      const dist=Math.min(cam.position.distanceTo(from),cam.position.distanceTo(to));
+      const floor=TRACER.minPx*dist*Math.tan(cam.fov*Math.PI/360)/(h*.5);
+      if (width<floor) width=Math.min(floor,TRACER.maxWidth);
+    }
     let t=previous;
     if (!owner || !t || t.owner!==owner || t.life<=0) {
       t=this.slots[0];

@@ -5,10 +5,11 @@
 //               comes up from the belt with a shell lying on the fingers, lays it in the loading port and thumbs it
 //               home. The carrier is a moving part like a magazine (viewmodel.js followArm).
 //   worker      a gun with neither (FP_WORK: crossbow, launchers, energy guns): the support hand goes to the belt and
-//               comes up to the part that is loaded, on a carrier of its own
+//               comes up to the part that is loaded, on a carrier of its own, with what it loads in it: the rocket,
+//               the bolt or the disc itself, a speed loader of cartridges, a grenade round, a power cell
 import * as THREE from 'three';
 import { FP_LOAD, FP_RELOAD, FP_WORK } from './viewmodel_config.js';
-import { add, compact, lathe } from './weapon_geo.js';
+import { add, compact, cyl, lathe } from './weapon_geo.js';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -88,25 +89,90 @@ export function workPath(at, c, f, out = [0, 0, 0]) {
 }
 
 const _box = new THREE.Box3(), _mid = new THREE.Vector3(), _inv = new THREE.Matrix4();
+let dark = null;
+const _v = new THREE.Vector3(), HELD_AT = [0.0, 0.012, -0.03]; // along the fingers of the hand on the carrier (FP_LOAD.pose)
+// What the working hand brings (FP_WORK held), drawn in the carrier's frame. 'part': the loaded part itself, placed so
+// that it meets the gun's own exactly when the hand arrives; else a small model lying where the fingers hold it.
+function heldItem(kind, part, home, M) {
+  if (kind === 'part') {
+    const g = part.clone(true);
+    g.visible = true; // the gun's own part is hidden while the gun is empty
+    part.updateWorldMatrix(true, false);
+    g.matrix.copy(_inv).multiply(part.matrixWorld);
+    g.matrix.elements[12] -= home[0]; g.matrix.elements[13] -= home[1]; g.matrix.elements[14] -= home[2];
+    g.matrix.decompose(g.position, g.quaternion, g.scale);
+    // in the gun at the end of the hand's way; until the last stretch it lies in the hand, by its middle
+    g.userData.seat = g.position.clone();
+    g.userData.hand = g.position.clone().sub(_mid).add(_v.set(home[0] + HELD_AT[0], home[1] + HELD_AT[1], home[2] + HELD_AT[2]));
+    g.traverse((o) => { o.frustumCulled = false; });
+    return g;
+  }
+  const g = new THREE.Group(), brass = (M && M.brass) || hull || (hull = new THREE.MeshStandardMaterial({ color: 0xb08d3c, roughness: 0.4, metalness: 0.9 }));
+  dark = dark || new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.6, metalness: 0.2 });
+  if (kind === 'loader') { // six cartridges in a speed loader, bullets forward
+    add(g, cyl(0.0185, 0.0185, 0.009, 18, 'z'), dark, 0, 0, 0.014);
+    add(g, cyl(0.006, 0.0075, 0.012, 12, 'z'), dark, 0, 0, 0.024);
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3, x = Math.cos(a) * 0.0118, y = Math.sin(a) * 0.0118;
+      add(g, cyl(0.0048, 0.0048, 0.024, 8, 'z'), brass, x, y, 0);
+      add(g, cyl(0.0022, 0.0046, 0.009, 8, 'z'), dark, x, y, -0.0165);
+    }
+  } else if (kind === 'round') { // a 40 mm grenade round
+    add(g, cyl(0.02, 0.02, 0.05, 16, 'z'), dark, 0, 0, 0.02);
+    add(g, cyl(0.0204, 0.0204, 0.006, 16, 'z'), brass, 0, 0, 0.042);
+    add(g, lathe([[0, -0.052], [0.009, -0.049], [0.017, -0.036], [0.02, -0.018], [0.02, -0.005]], 16), brass, 0, 0, 0, -Math.PI / 2);
+  } else { // a power cell
+    add(g, cyl(0.021, 0.021, 0.075, 16, 'z'), dark, 0, 0, 0);
+    add(g, cyl(0.0216, 0.0216, 0.012, 16, 'z'), brass, 0, 0, -0.02);
+    add(g, cyl(0.012, 0.012, 0.006, 12, 'z'), brass, 0, 0, -0.04);
+  }
+  compact(g); // one mesh per material: two draw calls while it is shown
+  g.position.set(HELD_AT[0], HELD_AT[1], HELD_AT[2]);
+  g.traverse((o) => { o.frustumCulled = false; });
+  return g;
+}
+
 // Gives w its working-hand carrier (before its arms are attached), if FP_WORK has the weapon and it has a support hand.
-export function mountWorker(w) {
+export function mountWorker(w, M) {
   const c = FP_WORK.weapons[w.holdId];
   let part = c && !w.serviceId && w.hands && w.hands.l ? w.parts[c.part] : null;
   if (Array.isArray(part)) part = part[0];
   if (!part || w.loader || w.parts.mag) return;
   w.group.updateWorldMatrix(true, true);
   _box.setFromObject(part).getCenter(_mid).applyMatrix4(_inv.copy(w.group.matrixWorld).invert());
-  const carrier = new THREE.Group();
+  const carrier = new THREE.Group(), off = c.off || FP_WORK.off;
   carrier.name = 'worker';
-  w.worker = { part: carrier, cfg: c, at: [_mid.x, _mid.y, Math.max(_mid.z, FP_WORK.near)], pos: [0, 0, 0] };
-  w.follow = { ...w.follow, l: { part: 'worker', pose: FP_LOAD.pose, grip: 'shell' } };
+  w.worker = { part: carrier, cfg: c, at: [_mid.x, _mid.y, Math.max(_mid.z, FP_WORK.near)], pos: [0, 0, 0], held: null, src: part, M: null };
+  w.worker.M = M;
+  // at the belt from the start: the hand's hold on the carrier is fitted there, clear of the gun
+  workPath(w.worker.at, c, -1, w.worker.pos);
+  carrier.position.set(w.worker.pos[0], w.worker.pos[1], w.worker.pos[2]);
+  carrier.updateMatrix();
+  w.follow = { ...w.follow, l: { part: 'worker', pose: FP_LOAD.pose, grip: c.grip || 'shell' } };
   keepLoader(w);
 }
+
+// The held thing is drawn while the hand brings it: from the belt until it is in the gun.
+export const heldShown = (c, f) => f >= FP_WORK.rise * 0.5 && f < c.home;
 
 // Once a frame: the carrier on its path; f: share of the reload, or -1 when there is none. Returns the hand's share.
 export function stepWorker(w, f) {
   const K = w.worker, k = workPath(K.at, K.cfg, f, K.pos);
   K.part.position.set(K.pos[0], K.pos[1], K.pos[2]);
+  // what the hand brings is made at the weapon's first reload and is in the scene only while it is shown
+  const shown = !!K.cfg.held && heldShown(K.cfg, f);
+  if (shown && !K.held) {
+    const off = K.cfg.off || FP_WORK.off;
+    w.group.updateWorldMatrix(true, true);
+    _box.setFromObject(K.src).getCenter(_mid).applyMatrix4(_inv.copy(w.group.matrixWorld).invert());
+    K.held = heldItem(K.cfg.held, K.src, [K.at[0] + off[0], K.at[1] + off[1], K.at[2] + off[2]], K.M);
+  }
+  if (K.held) {
+    if (shown && K.held.parent !== K.part) K.part.add(K.held);
+    else if (!shown && K.held.parent) K.held.parent.remove(K.held);
+    const u = K.held.userData;
+    if (shown && u.seat) K.held.position.lerpVectors(u.hand, u.seat, smooth((f - K.cfg.home + 2 * FP_WORK.reach) / (2 * FP_WORK.reach)));
+  }
   if (K.cfg.show && f >= K.cfg.home) {
     const p = w.parts[K.cfg.part];
     if (p && !Array.isArray(p)) p.visible = true;

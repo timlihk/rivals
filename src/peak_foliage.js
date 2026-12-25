@@ -6,6 +6,7 @@
 //   crown's centre, the sun, the sky and the shadow map are read in the vertex shader, and the fragment
 //   shader is one texture fetch. A crown then shades as one volume (light side, dark side, glowing far side)
 //   at a fraction of the per-pixel cost of a standard material, which is what pays for the fuller cards.
+import { impostorMap, impostorPlanes } from './tree_impostor.js';
 import * as THREE from 'three';
 import { WIND_U } from './weather_wind.js';
 import { createFlora } from './namwai_flora.js';
@@ -361,6 +362,32 @@ const richTier = (level) => level === 'high' || level === 'ultra';
 // leaves the extras out only lowers mesh.count (src/peak_fx.js frame). Filled by flush(): [mesh, core, all].
 export const PEAK_EXTRA_WOODS = [];
 // Instanced woodland in chunks (prototype x sector of the map) so the frustum culls whole sectors.
+// The woodland as photographs of a scanned tree (src/tree_impostor.js), when its strip is loaded: the same
+// instances, light and wind, three crossed planes a tree in place of the leaf-card crowns.
+export const WOODLAND_SCAN = Object.freeze({ height: 9.4, base: -0.5, tone: 1.08, sway: 0.1 });
+let scanProto = null, scanMat = null;
+function woodlandScanProto() {
+  if (scanProto) return scanProto;
+  const S = WOODLAND_SCAN, p = impostorPlanes(S.height, S.base), g = new THREE.BufferGeometry(), n = p.lift.length;
+  const f32 = (a, k) => new THREE.BufferAttribute(Float32Array.from(a), k);
+  g.setAttribute('position', f32(p.position, 3)); g.setAttribute('normal', f32(p.normal, 3)); g.setAttribute('uv', f32(p.uv, 2));
+  g.setAttribute('color', f32(new Array(n * 3).fill(S.tone), 3));
+  g.setAttribute('aWind', f32(p.lift.map((t) => S.sway * t * t), 1));
+  g.setAttribute('aCard', f32(p.lift.flatMap((_, i) => [p.plane[i * 3], p.plane[i * 3 + 1], p.plane[i * 3 + 2], 1]), 4));
+  g.setIndex(p.index);
+  return (scanProto = g);
+}
+function woodlandScanMaterial(map) {
+  if (scanMat) { scanMat.uniforms.pkMap.value = map; return scanMat; }
+  const base = getWoodlandMaterial(), m = base.clone();
+  m.uniforms.wxWind = base.uniforms.wxWind; m.uniforms.pkNightFill = base.uniforms.pkNightFill;
+  m.uniforms.pkMap = { value: map };
+  m.defines = { ...base.defines, PK_ALBEDO: 'vec3(1.,1.,1.)' };
+  m.name = 'Peak Woodland (scan)';
+  m.userData.taaBias = true;
+  return (scanMat = m);
+}
+
 export class PeakWoodland {
   constructor() { this.items = new Map(); PEAK_EXTRA_WOODS.length = 0; }
   // far: the light LOD prototype (trees well away from the play area)
@@ -374,7 +401,7 @@ export class PeakWoodland {
   }
   get count() { let n = 0; for (const v of this.items.values()) n += v.list.length; return n; }
   flush(b) {
-    const mat = getWoodlandMaterial(), rich = richTier(globalThis.__game?.qualityLevel);
+    const scan = impostorMap(), mat = scan ? woodlandScanMaterial(scan) : getWoodlandMaterial(), rich = richTier(globalThis.__game?.qualityLevel);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     let total = 0;
@@ -383,7 +410,7 @@ export class PeakWoodland {
       const core = list.length - all.filter((t) => t.extra).length;
       const pk = (far ? 2 : 0) + (rich ? 10 : 0);
       PROTOS[pk] ||= far ? buildWoodlandProto(19, 3, 1.55) : rich ? buildWoodlandProto(19, 10) : buildWoodlandProto(19, 7, 1.1);
-      const mesh = new THREE.InstancedMesh(PROTOS[pk], mat, list.length);
+      const mesh = new THREE.InstancedMesh(scan ? woodlandScanProto() : PROTOS[pk], mat, list.length);
       for (let i = 0; i < list.length; i++) {
         const it = list[i];
         pos.set(it.x, it.y, it.z);

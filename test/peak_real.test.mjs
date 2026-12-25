@@ -46,7 +46,7 @@ test('peakreal: pack names parse back and every name is a legal pack name', () =
   }
   assert.equal(parseRealPack('real-full-nope'), null);
   assert.equal(parseRealPack('sky-full-peak'), null);
-  assert.deepEqual(realPackNames('bridge', 'full'), ['real-bridge-full-sky']);
+  assert.deepEqual(realPackNames('bridge', 'full'), ['real-bridge-full-sky', 'real-bridge-full-deck', 'real-bridge-full-steel', 'real-bridge-full-banks']);
   assert.deepEqual(realPackNames('pier', 'full'), ['real-pier-full-sky', 'real-pier-full-deck', 'real-pier-full-steel']);
   assert.deepEqual(realPackNames('nope', 'full'), []);
 });

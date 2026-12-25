@@ -15,7 +15,7 @@ export class BodyMotion {
   }
 
   reset() {
-    this.x = this.z = NaN; this.vx = 0; this.vz = 0; this.yaw = 0; this.twist = 0; this.af = 0; this.ar = 0; this.first = true;
+    this.x = this.z = NaN; this.vx = 0; this.vz = 0; this.yaw = 0; this.twist = 0; this.turn = 0; this.af = 0; this.ar = 0; this.first = true;
     this.pitch = 0; this.roll = 0; this.sprint = 0; this.exert = 0; this.breathT = Math.random() * 6; this.breath = 0;
     this.y = 0; this.vy = 0; this.wasGround = true; this.land.x = 0; this.land.v = 0; this.drop = 0;
     this.swayT = Math.random() * 10; this.swayX = 0; this.swayY = 0;
@@ -38,6 +38,7 @@ export class BodyMotion {
     this.yaw = yaw;
     const warped = root && (Math.abs(root.position.x-this.x)>B.warpDistance || Math.abs(root.position.z-this.z)>B.warpDistance);
     if (root) { this.x=root.position.x; this.z=root.position.z; }
+    this.turn = warped || Math.abs(turn) > B.turnWarp ? 0 : turn; // this frame's turn, for the head
     this.twist = warped || Math.abs(turn) > B.turnWarp ? 0
       : clamp((this.twist-turn)*Math.exp(-B.shoulderFollow*dt), -B.maxTwist, B.maxTwist);
     const sp = Math.hypot(vf, vr);

@@ -28,6 +28,7 @@ import { droneBarred } from './ctf_carrier.js';
 import { cleanDroneId } from './drone_rules.js';
 import { NET_LIMITS } from './config_net.js';
 import { t } from './menu_text.js';
+import { onRestartMsg } from './duel_restart.js';
 
 const _dir = new THREE.Vector3(), _aim = new THREE.Vector3(), _from = new THREE.Vector3(), _to = new THREE.Vector3(), _muz = new THREE.Vector3();
 const BEAM_A = new THREE.Color(1.3, 2.2, 6.0), BEAM_B = new THREE.Color(0.25, 0.45, 1.6);
@@ -81,7 +82,7 @@ export class NetGamePart {
         break;
       }
       case 'dx': if (this.destruct) this.destruct.onNet(d, f); else earlyDx(this, d, f); break; // broken glass / props / car parts (src/destruct.js)
-      case 'again': this.hud.toast(t('lan.wantsRematch')); break;
+      case 'again': onRestartMsg(this, d); break; // src/duel_restart.js
       case 'quit': if (this.mode === 'duel' && (this._inMatch() || this.state === 'matchEnd')) { this.toMenu(); this.hud.toast(t('lan.otherLeft')); } break;
       default: break;
     }

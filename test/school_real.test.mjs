@@ -54,8 +54,8 @@ test('school real: each scan is a detail over the procedural colour, measured, a
     assert.equal(SCHOOL_REAL_META.surfaces[k].meanCol.length, 3, k + ' measured');
     assert.ok(Object.values(SC_REAL_KINDS).flat().includes(k), k + ' is sampled');
   }
-  // the walls stay quiet: the painted plaster is the subtlest scan
-  assert.ok(SC_SURFACES.scpaint.detail <= Math.min(...Object.values(SC_SURFACES).map((s) => s.detail)));
+  // round 5: the walls carry the scan's patches and grime, but never more of it than the floors carry of theirs
+  assert.ok(SC_SURFACES.scpaint.detail <= 0.6 && SC_SURFACES.scpaint.detail <= SC_SURFACES.sclino.detail);
   for (const keys of Object.values(SC_REAL_KINDS)) assert.ok(keys.length <= 2, 'at most two scans per body');
 });
 
@@ -85,8 +85,8 @@ test('school real: CREDITS lists each School scan with its authors and licence',
   const sec = CREDITS.find((s) => /Hillside School/.test(s.title) && /Scanned/.test(s.title));
   assert.ok(sec, 'section');
   const text = JSON.stringify(sec);
-  for (const id of ['plaster_grey_04', 'linoleum_brown', 'granite_tile', 'oak_veneer_01', 'concrete_wall_006', 'concrete_floor_01']) {
+  for (const id of ['white_plaster_02', 'terrazzo_tiles', 'granite_tile', 'oak_veneer_01', 'concrete_wall_006', 'concrete_floor_01']) {
     assert.ok(text.includes(id), id);
   }
-  for (const a of ['Rob Tuytel', 'Charlotte Baglioni', 'Jenelle van Heerden', 'Dario Barresi']) assert.ok(text.includes(a), a);
+  for (const a of ['Rob Tuytel', 'Amal Kumar', 'Charlotte Baglioni', 'Jenelle van Heerden', 'Dario Barresi']) assert.ok(text.includes(a), a);
 });

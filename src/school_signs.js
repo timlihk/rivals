@@ -137,7 +137,17 @@ export function signFace(b, M, key, x, y, z, w, h, ry = 0, t = 0.02, mat = null)
 }
 
 // One-sided plate on a wall: (x, z) on the wall surface, n = outward normal [nx, nz].
-export function wallSign(b, M, key, x, y, z, w, h, n) {
+// With P (the school's materials) the plate is the face of a folded steel tray SC_SIGN.d deep whose rim shows
+// SC_SIGN.rim round the print, hung SC_SIGN.gap off the wall on two rails (drawn only).
+export const SC_SIGN = { d: 0.03, rim: 0.022, gap: 0.012 };
+export function wallSign(b, M, key, x, y, z, w, h, n, P = null) {
   const ry = Math.atan2(n[0], n[1]);
+  if (P) {
+    const S = SC_SIGN, ax = Math.abs(n[0]) > 0.5, hw = w / 2 + S.rim, hh = h / 2 + S.rim;
+    const box = (mat, u0, u1, y0, y1, d0, d1) => { const c = (u0 + u1) / 2, dm = (d0 + d1) / 2, sx = ax ? d1 - d0 : u1 - u0, sz = ax ? u1 - u0 : d1 - d0;
+      b.box(mat, x + (ax ? n[0] * dm : c), (y0 + y1) / 2, z + (ax ? c : n[1] * dm), sx, y1 - y0, sz, { collide: false }); };
+    box(P.rail, -hw, hw, y - hh, y + hh, S.gap, S.d - 0.001);
+    for (const u of [-w * 0.3, w * 0.3]) box(P.metalDark, u - 0.02, u + 0.02, y - hh + 0.03, y + hh - 0.03, 0, S.gap);
+  }
   signFace(b, M, key, x + n[0] * 0.03, y, z + n[1] * 0.03, w, h, ry, 0.01);
 }

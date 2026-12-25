@@ -64,6 +64,8 @@ export const PROPS = [
   // ('props-scene_kit', 'props-scene_street', 'props-scene_works').
   { key: 'sc_handtruck', id: 'hand_truck', ratio: 0.1, error: 0.01, tex: 512 },
   { key: 'sc_crate_b', id: 'plastic_crate_02', ratio: 0.35, error: 0.006, tex: 256 },
+  // Round 4 props pass (pack-only group 'f4park'): the stacked chairs by Headland Park's kiosks
+  { key: 'f4_chair', id: 'plastic_monobloc_chair_01', ratio: 0.6, error: 0.004, tex: 512 },
   { key: 'sc_utilbox_a', id: 'utility_box_01', ratio: 0.5, error: 0.004, tex: 512 },
   { key: 'sc_utilbox_b', id: 'utility_box_02', ratio: 0.4, error: 0.004, tex: 512 },
   { key: 'sc_propane', id: 'propane_tank', ratio: 0.35, error: 0.004, tex: 256 },

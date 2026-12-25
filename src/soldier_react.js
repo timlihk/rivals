@@ -5,7 +5,8 @@
 //   arm    that shoulder is thrown back (or forward), the torso twists after it
 //   head   the head snaps along the shot, the torso follows a little
 //   leg    that knee gives way: the hips drop and tip over the hit leg, a short stumble
-// plus a stagger of the hips along the shot and a jolt of the weapon. Strength scales with the damage.
+// plus a stagger of the hips along the shot, a jolt of the weapon, and a flinch whatever was hit: the trunk curls
+// forward, the head ducks and the knees give a little, slower to come back than the jolts. Strength scales with the damage.
 // The hit volumes are attached to the bones, so they move with what is drawn.
 import * as THREE from 'three';
 import { HIT_REACT } from './soldier_config.js';
@@ -14,7 +15,7 @@ import { rotateWorld, worldQ } from './soldier_rig.js';
 
 const _q = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _ri = new THREE.Quaternion(), _e = new THREE.Euler();
 const Y = new THREE.Vector3(0, 1, 0), _ax = new THREE.Vector3();
-const NAMES = ['p', 'y', 'r', 'hp', 'hy', 'shL', 'shR', 'drop', 'bL', 'bR', 'sx', 'sz'];
+const NAMES = ['p', 'y', 'r', 'hp', 'hy', 'shL', 'shR', 'drop', 'bL', 'bR', 'sx', 'sz', 'f'];
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // Which part a hit landed on, from its zone and its position in the soldier's frame (x right, y up from the
@@ -42,6 +43,7 @@ export class HitReact {
     const jit = 0.85 + Math.random() * 0.3;
     this.active = true;
     this.sx.v += dx * H.staggerV * s; this.sz.v += dz * H.staggerV * s;
+    this.f.v += H.flinchV * s;
     if (part === 'head') {
       this.hp.v += dz * H.headV * s * jit; this.hy.v -= dx * H.headV * s * jit;
       this.p.v += dz * H.pitchV * 0.35 * s; this.r.v -= dx * H.rollV * 0.35 * s;
@@ -71,7 +73,7 @@ export class HitReact {
     const H = HIT_REACT;
     let e = 0;
     for (const n of NAMES) {
-      const sp = this[n], slow = n === 'drop' || n === 'bL' || n === 'bR' || n === 'sx' || n === 'sz', head = n === 'hp' || n === 'hy';
+      const sp = this[n], slow = n === 'drop' || n === 'bL' || n === 'bR' || n === 'sx' || n === 'sz' || n === 'f', head = n === 'hp' || n === 'hy';
       springStep(sp, slow ? H.kSlow : head ? H.kHead : H.k, slow ? H.cSlow : head ? H.cHead : H.c, dt);
       const lim = slow ? H.maxSlow : H.maxAngle;
       if (sp.x > lim) { sp.x = lim; if (sp.v > 0) sp.v = 0; } else if (sp.x < -lim) { sp.x = -lim; if (sp.v < 0) sp.v = 0; }
@@ -83,7 +85,7 @@ export class HitReact {
   // pelvis part, before the legs are solved: I = Legs.in (drop, shift, knee buckle)
   legs(I) {
     if (!this.active) return;
-    I.drop += Math.max(0, this.drop.x);
+    I.drop += Math.max(0, this.drop.x) + Math.max(0, this.f.x) * HIT_REACT.flinchDrop;
     I.shiftX += this.sx.x; I.shiftZ += this.sz.x;
     I.buckleL = Math.max(0, this.bL.x); I.buckleR = Math.max(0, this.bR.x);
     I.drop += (I.buckleL + I.buckleR) * HIT_REACT.buckleDrop;
@@ -95,10 +97,11 @@ export class HitReact {
     const H = HIT_REACT, n = rig.chest.length;
     worldQ(rig.root, _rq);
     _ri.copy(_rq).invert();
-    _e.set(this.p.x / n, this.y.x / n, this.r.x / n, 'XYZ');
+    const f = Math.max(0, this.f.x);
+    _e.set((this.p.x - f * H.flinchChest) / n, this.y.x / n, this.r.x / n, 'XYZ');
     _q.setFromEuler(_e).premultiply(_rq).multiply(_ri);
     for (const b of rig.chest) rotateWorld(b, _q);
-    _e.set(this.p.x * H.head + this.hp.x, this.y.x * H.head + this.hy.x, this.r.x * H.head, 'XYZ');
+    _e.set(this.p.x * H.head + this.hp.x - f * H.flinchHead, this.y.x * H.head + this.hy.x, this.r.x * H.head, 'XYZ');
     _q.setFromEuler(_e).premultiply(_rq).multiply(_ri);
     rotateWorld(rig.head, _q);
     _ax.copy(Y).applyQuaternion(_rq);
@@ -107,6 +110,6 @@ export class HitReact {
   }
 
   // jolt of the weapon (rad): pitch, yaw
-  gunPitch() { return this.active ? (this.p.x + this.shR.x * 0.5) * HIT_REACT.gun : 0; }
+  gunPitch() { return this.active ? (this.p.x + this.shR.x * 0.5 - Math.max(0, this.f.x) * HIT_REACT.flinchGun) * HIT_REACT.gun : 0; }
   gunYaw() { return this.active ? (this.y.x + this.shL.x - this.shR.x) * HIT_REACT.gun : 0; }
 }

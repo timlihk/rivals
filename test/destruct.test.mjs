@@ -126,6 +126,7 @@ const digest = (solids) => {
 // (town: 1199 -> 1270 when every house casement was glazed, src/town_panes.js)
 // glass: every piece of every glass batch within DESTRUCT.glassReach of the play area (BREAKALL; hkcentral -1 pane after REALGEO removed bus shelter inside footbridge stair)
 const EXPECT = { pier: [10, 0, 86], bridge: [2, 0, 0], port: [14, 6, 26], town: [28, 2, 1270], hkcentral: [0, 0, 14], namwai: [0, 0, 919], oceanpark: [7, 0, 50], school: [0, 0, 120], peak: [16, 0, 278] };
+// (peak: 235 for one release, when the vehicles' panes were not breakable; 278 again in round 6)
 
 for (const key of MAP_ORDER) {
   test(`${key}: breaking every breakable prop removes its collider and patches nav; restore is exact`, () => {

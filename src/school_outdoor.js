@@ -249,20 +249,20 @@ function flowCover(b, P, M) {
 
 function signs(b, P, M) {
   const sw = 1.6, sh = 0.4;
-  wallSign(b, M, 'library', 24.0 - 0.0, Y1 + 3.1, 4.75, sw, sh, [-1, 0]);
-  wallSign(b, M, 'art', -24.0, Y1 + 3.1, 4.75, sw, sh, [1, 0]);
-  wallSign(b, M, 'music', -31.25, Y1 + 3.1, 13, sw, sh, [0, 1]);
-  wallSign(b, M, 'gym', -18, Y0 + 3.9, 34, sw, sh, [1, 0]);
-  wallSign(b, M, 'gym', -32, Y0 + 3.7, 23, sw, sh, [0, -1]);
-  wallSign(b, M, 'pool', 18, Y0 + 3.9, 34, sw, sh, [-1, 0]);
-  wallSign(b, M, 'pool', 32, Y0 + 3.7, 23, sw, sh, [0, -1]);
-  wallSign(b, M, 'canteen', 0, Y2 + 3.5, -9, sw, sh, [0, 1]);
-  wallSign(b, M, 'lab2', 22, Y2 + 3.0, -18, sw, sh, [-1, 0]);
-  wallSign(b, M, 'level4', 0, Y3 + 3.5, -27, sw, sh, [0, -1]);
+  wallSign(b, M, 'library', 24.0 - 0.0, Y1 + 3.1, 4.75, sw, sh, [-1, 0], P);
+  wallSign(b, M, 'art', -24.0, Y1 + 3.1, 4.75, sw, sh, [1, 0], P);
+  wallSign(b, M, 'music', -31.25, Y1 + 3.1, 13, sw, sh, [0, 1], P);
+  wallSign(b, M, 'gym', -18, Y0 + 3.9, 34, sw, sh, [1, 0], P);
+  wallSign(b, M, 'gym', -32, Y0 + 3.7, 23, sw, sh, [0, -1], P);
+  wallSign(b, M, 'pool', 18, Y0 + 3.9, 34, sw, sh, [-1, 0], P);
+  wallSign(b, M, 'pool', 32, Y0 + 3.7, 23, sw, sh, [0, -1], P);
+  wallSign(b, M, 'canteen', 0, Y2 + 3.5, -9, sw, sh, [0, 1], P);
+  wallSign(b, M, 'lab2', 22, Y2 + 3.0, -18, sw, sh, [-1, 0], P);
+  wallSign(b, M, 'level4', 0, Y3 + 3.5, -27, sw, sh, [0, -1], P);
   for (const s of [-1, 1]) {
-    wallSign(b, M, 'level1', s * 54.5, Y1 - 0.9, 17, 1.4, 0.35, [0, 1]);
-    wallSign(b, M, 'level2', s * 54.5, Y2 - 0.9, -3, 1.4, 0.35, [0, 1]);
-    wallSign(b, M, 'level3', s * 54.5, Y3 - 0.9, -27, 1.4, 0.35, [0, 1]);
+    wallSign(b, M, 'level1', s * 54.5, Y1 - 0.9, 17, 1.4, 0.35, [0, 1], P);
+    wallSign(b, M, 'level2', s * 54.5, Y2 - 0.9, -3, 1.4, 0.35, [0, 1], P);
+    wallSign(b, M, 'level3', s * 54.5, Y3 - 0.9, -27, 1.4, 0.35, [0, 1], P);
   }
   signFace(b, M, 'banner', 9.2, Y2 + 0.62, -3.21, 7.6, 0.95, 0, 0.012);
   // a second banner on a solid board hung inside the atrium over its south door

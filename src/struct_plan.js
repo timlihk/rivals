@@ -8,10 +8,11 @@
 //   encode / decode records                    the `b` list of a 'dx' message
 // Ids are positions in the map's collider list as built, the same on every client. A wall's frame: u along
 // its length from its low end, v up from its base, the thin axis `ax` (0: x, 2: z).
-import { STRUCT as S, STRUCT_FIELDS, STRUCT_KIND, STRUCT_WEAPONS } from './config_struct.js';
+import { STRUCT as S, STRUCT_FIELDS, STRUCT_KIND, STRUCT_WEAPONS, STRUCT_MSG } from './config_struct.js';
 import { DAMAGE } from './config_damage.js';
 import { damageClass, className } from './damage_marks.js';
 import { subtractRects, mixSeed, makeRnd } from './struct_math.js';
+import { findHouses, houseLayout } from './struct_house.js';
 
 const fixed = (s) => !!s && !s.breakable && !s.vehicle && !s.stair && !s.bulletPass && !s.parts && !s.dynamic && !s.navStep && !s.noMarks;
 const inside = (B, x, z, m) => !B || (x > B.minX + m && x < B.maxX - m && z > B.minZ + m && z < B.maxZ - m);
@@ -90,11 +91,12 @@ export function holeClear(w, rect, y, physics) {
   return true;
 }
 
-// The collision opening of a burst at pos on wall w. large: the walk-through size. floor: the world height of
-// the floor both sides share there (a number), or undefined for open air only. holes: the wall's existing
-// openings. Integers in cm: [u0, u1, v0, v1], or null when the wall is too small there.
+// The collision opening of a burst at pos on wall w. large: the walk-through size (true), the small one (false)
+// or a size of its own ([width, height]: a loophole, which stays where it was shot and never reaches down to
+// the floor). floor: the world height of the floor both sides share there (a number), or undefined for open
+// air only. Integers in cm: [u0, u1, v0, v1], or null when the wall is too small there.
 export function planHole(w, pos, large, floor) {
-  const [hw, hh] = large ? S.hole.large : S.hole.small, gap = S.minGap;
+  const own = Array.isArray(large), [hw, hh] = own ? large : large ? S.hole.large : S.hole.small, gap = own ? 0.12 : S.minGap;
   const pu = (w.ax === 0 ? pos.z : pos.x) - w.lo, pv = pos.y - w.c.minY;
   let u0, u1, v0, v1;
   if (w.L <= hw + gap) { u0 = 0; u1 = w.L; }
@@ -105,12 +107,31 @@ export function planHole(w, pos, large, floor) {
     if (w.L - u1 < gap) u1 = w.L;
   }
   const fl = floor === undefined ? null : Math.max(0, floor - w.c.minY);
-  if (fl !== null && pv - fl <= S.doorReach) { v0 = fl; v1 = fl + hh; }
+  if (own) { v0 = Math.max(fl === null ? 0 : fl + 0.1, Math.min(w.H - hh, pv - hh / 2)); v1 = v0 + hh; }
+  else if (fl !== null && pv - fl <= S.doorReach) { v0 = fl; v1 = fl + hh; }
   else { v0 = Math.max(fl === null ? 0 : fl, pv - hh / 2); v1 = v0 + hh; }
   if (v1 > w.H - gap) v1 = w.H;
-  if (v0 < gap) v0 = 0;
-  if (v1 - v0 < 0.4 || u1 - u0 < 0.4) return null;
+  if (v0 < gap && !own) v0 = 0;
+  if (v1 - v0 < (own ? 0.2 : 0.4) || u1 - u0 < (own ? 0.2 : 0.4)) return null;
   return [cm(u0), cm(u1), cm(v0), cm(v1)];
+}
+// is the opening `rect` (cm) a loophole (too small for a body)?
+export function isLoop(rect) { return rect[1] - rect[0] < 80 && rect[3] - rect[2] < 80; }
+
+// The collision opening of a hole as rectangles (cm): its plain rect and, row by row, how far the drawn outline
+// `ring` ([u, v] m, src/struct_math.js holeShape) reaches at that height, so that what collides follows what is
+// drawn to within S.fringe.row / 2 up and S.fringe.snap / 2 along (the same on every client: the ring is)
+export function holeRects(rect, ring) {
+  const F = S.fringe, out = [rect];
+  if (!F || !ring || isLoop(rect)) return out;
+  const vs = ring.map((p) => p[1]), v0 = Math.min(...vs), v1 = Math.max(...vs), n = Math.max(1, Math.round((v1 - v0) / F.row)), snap = (u) => Math.round(u / F.snap) * F.snap;
+  for (let j = 0; j < n; j++) {
+    const a = v0 + (v1 - v0) * j / n, e = v0 + (v1 - v0) * (j + 1) / n, v = (a + e) / 2, xs = [];
+    for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; if ((p[1] > v) !== (q[1] > v)) xs.push(p[0] + (q[0] - p[0]) * (v - p[1]) / (q[1] - p[1])); }
+    xs.sort((x, y) => x - y);
+    for (let i = 0; i + 1 < xs.length; i += 2) { const r = [cm(snap(xs[i])), cm(snap(xs[i + 1])), cm(a), cm(e)]; if (r[1] > r[0] && r[3] > r[2]) out.push(r); }
+  }
+  return out;
 }
 
 // the colliders of wall w with `holes` ([u0, u1, v0, v1] in cm) cut out of it: plain boxes carrying its tags
@@ -168,9 +189,10 @@ export function findBlocks(solids, physics, nav, bounds) {
     if (!low) for (const m of B.roof) { if (m > roof && clear(m, c.maxY - B.eaves, c.maxY + 1)) roof = m; else if (m > roof) break; }
     out.push({ id, c, cls, H, margin, roof, wide });
   });
-  // within the cap: first what the narrow rules take, then huts, then what only the wider rules take
+  // within the cap: first what the narrow rules take, then huts, then houses, then what only the wider rules take
   const first = out.filter((b) => !b.wide).slice(0, B.maxPerMap), shells = findShells(solids, nav, physics, bounds, B.maxPerMap - first.length);
-  return first.concat(shells, out.filter((b) => b.wide).slice(0, Math.max(0, B.maxPerMap - first.length - shells.length)));
+  const houses = findHouses(solids, physics, nav, bounds, B.house.max, { fixed, inside, floorNear, classOf: (s) => wallClass(s, 0), taken: new Set(out.map((b) => b.id)) });
+  return first.concat(shells, houses, out.filter((b) => b.wide).slice(0, Math.max(0, B.maxPerMap - first.length - shells.length - Math.min(houses.length, B.house.capShare))));
 }
 // Hollow structures that collapse: the wall colliders one hut was built of (src/prefabs.js tags them `shell`),
 // taken together as a block with nothing inside. Its id is its first wall's.
@@ -247,6 +269,7 @@ function roofLinked(nav, c, rise = -Infinity) {
 // stood (not across its door), no fill (nothing is ever added where somebody inside could stand); at stage 1
 // the column b.opens[1] and the next are gone too (where it was hit: the host's choice, carried in the record).
 export function blockLayout(b, stage, epoch = 0) {
+  if (b.house) return houseLayout(b, stage, epoch);
   const B = S.block, HO = b.hollow ? B.hollow : null, c = b.c, k = stage - 1, H = b.H, m = b.margin;
   const t = HO ? b.t : Math.min(B.shell, Math.min(c.maxX - c.minX, c.maxZ - c.minZ) * 0.3), stub = HO ? HO.stub : B.stub;
   const rnd = makeRnd(mixSeed(b.id, stage, epoch) * 7919 + 13);
@@ -294,13 +317,18 @@ export function blockLayout(b, stage, epoch = 0) {
   return { cols, fill, top, inner, core, boxes };
 }
 
+// the damage that brings block b to stage k + 1 (a house takes more than a kiosk)
+export const stageHp = (b, k) => S.block.hp[k] * (b.house ? S.block.house.hp : 1);
+
 // ---------------------------------------------------------------- wire
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // a hole's seed carries `flat` (it stands on a floor: a straight threshold) in its top bit
 export const holeRec = (wall, rect, seed, flat) => [STRUCT_KIND.hole, wall, rect[0], rect[1], rect[2], rect[3], (seed & 0x7fff) | (flat ? 0x8000 : 0)];
 export const stageRec = (block, stage, seed) => [STRUCT_KIND.collapse, block, stage, 0, 0, 0, seed & 0xffff];
+// a wound: (u, v) m on face `face` of wall or block `id`, level 1..3, src 0 rounds / 1 a blast
+export const woundRec = (id, u, v, level, face, src, seed) => [STRUCT_KIND.wound, id, cm(u), cm(v), level, (face & 7) | (src ? 8 : 0), seed & 0xffff];
 // records of a wire list (arrays of STRUCT_FIELDS integers), or null when any part is malformed
-export function decodeRecs(a, max = S.maxHoles + S.block.maxPerMap * 2) {
+export function decodeRecs(a, max = STRUCT_MSG) {
   if (!Array.isArray(a) || a.length % STRUCT_FIELDS || a.length > max * STRUCT_FIELDS) return null;
   const out = [];
   for (let i = 0; i < a.length; i += STRUCT_FIELDS) {
@@ -308,9 +336,16 @@ export function decodeRecs(a, max = S.maxHoles + S.block.maxPerMap * 2) {
     if (!isInt(r[1], 0, 65535) || !isInt(r[6], 0, 0xffff)) return null;
     if (r[0] === STRUCT_KIND.hole) { if (!isInt(r[2], 0, 100000) || !isInt(r[3], r[2] + 1, 100000) || !isInt(r[4], 0, 100000) || !isInt(r[5], r[4] + 1, 100000)) return null; }
     else if (r[0] === STRUCT_KIND.collapse) { if (!isInt(r[2], 1, 2) || r[3] || r[4] || r[5]) return null; }
+    else if (r[0] === STRUCT_KIND.wound) { if (!isInt(r[2], 0, 100000) || !isInt(r[3], 0, 100000) || !isInt(r[4], 1, 3) || !isInt(r[5], 0, 15) || (r[5] & 7) > 3) return null; }
     else return null;
     out.push(r);
   }
+  return out;
+}
+// a list of records as the `b` lists of as many messages as it takes (STRUCT_MSG records each)
+export function recChunks(list) {
+  const out = [], n = STRUCT_MSG * STRUCT_FIELDS;
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
   return out;
 }
 // a request to the host: one burst [x, y, z (cm), weapon code]
@@ -318,6 +353,14 @@ export const burstReq = (pos, weapon) => [cm(pos.x), cm(pos.y), cm(pos.z), Math.
 export function decodeBurst(a) {
   if (!Array.isArray(a) || a.length !== 4 || !a.slice(0, 3).every((v) => isInt(v, -10000000, 10000000)) || !isInt(a[3], 0, STRUCT_WEAPONS.length - 1)) return null;
   return { pos: { x: a[0] / 100, y: a[1] / 100, z: a[2] / 100 }, weapon: STRUCT_WEAPONS[a[3]] };
+}
+// quanta of sustained fire a weapon name stands for ('fire3' -> 3), 0 for an explosive
+export const fireQuanta = (weapon) => { const q = typeof weapon === 'string' && weapon.startsWith('fire') ? +weapon.slice(4) : 0; return Number.isInteger(q) && q >= 1 && q <= S.fire.maxQuanta ? q : 0; };
+// weighted damage that shoots a loophole through wall w (STRUCT.fire), Infinity when it is too thick or of no class that opens
+export function fireHp(w) {
+  const F = S.fire, hp = F.hp[w.cls];
+  if (!hp || w.t > F.thin) return Infinity;
+  return hp * Math.max(F.hpThick[0], Math.min(F.hpThick[1], w.t / 0.2));
 }
 export const lookOf = (cls) => S.look[cls] || S.look.concrete;
 export const chunkColour = (cls) => (DAMAGE.look[cls] || DAMAGE.look.concrete).chunk;

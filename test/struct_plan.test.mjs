@@ -115,3 +115,19 @@ test('records and burst requests survive the wire and malformed ones are refused
   assert.equal(decodeBurst([1, 2, 3]), null);
   assert.equal(decodeBurst([1, 2, 3, 99]), null);
 });
+
+test('holeRects: what collides follows the drawn outline of a hole', async () => {
+  const { holeRects } = await import('../src/struct_plan.js');
+  const { holeShape, inRing } = await import('../src/struct_math.js');
+  const L = 8, H = 3.2, dist = (ring, u, v) => Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], du = b[0] - a[0], dv = b[1] - a[1], t = Math.max(0, Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return Math.hypot(u - a[0] - du * t, v - a[1] - dv * t); }));
+  for (const [rect, flat, seed] of [[[300, 450, 0, 205], true, 11], [[250, 355, 90, 220], false, 77], [[0, 150, 0, 205], true, 5]]) {
+    const ring = holeShape(rect.map((v) => v / 100), L, H, seed, S.jag, flat, S.teeth.masonry).ring, rects = holeRects(rect, ring);
+    assert.deepEqual(rects[0], rect); assert.deepEqual(holeRects(rect, ring), rects);
+    assert.ok(rects.length > 3 && rects.length <= 24 && rects.every((r) => r.every(Number.isInteger) && r[1] > r[0] && r[3] > r[2]), `${rects.length} rows`);
+    const open = (u, v) => rects.some((r) => u * 100 > r[0] && u * 100 < r[1] && v * 100 > r[2] && v * 100 < r[3]);
+    let worst = 0;
+    for (let u = 0.02; u < L; u += 0.04) for (let v = 0.02; v < H; v += 0.04) if (open(u, v) !== inRing(ring, u, v)) worst = Math.max(worst, dist(ring, u, v));
+    assert.ok(worst <= 0.16, `the opening and the outline differ by ${worst.toFixed(2)} m at most`);
+  }
+  assert.equal(holeRects([100, 144, 100, 140], [[0.9, 0.9], [1.5, 0.9], [1.5, 1.5], [0.9, 1.5]]).length, 1, 'a loophole keeps its plain opening');
+});
