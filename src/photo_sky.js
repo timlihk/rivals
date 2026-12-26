@@ -10,10 +10,11 @@ import { REAL_SKY_META } from './real_sky_meta.js';
 import { cloudDome } from './pier_sky.js';
 
 const D2R = Math.PI / 180;
+const NO_AWAY = Object.freeze({ gain: 1, horizon: 0, fall: 30, desat: 0, from: 80, to: 30 }); // the photograph as it is
 
 // Numbers differ per map, so they are uniforms: one program serves every map.
 const PHOTO_GLSL = `
-uniform sampler2D psPhoto; uniform vec3 psSun, psFog; uniform vec4 psK; // psK: lowest elevation, 1 / k * gain, blend, haze
+uniform sampler2D psPhoto; uniform vec3 psSun, psFog; uniform vec4 psK, psD; uniform vec2 psE; // psK: lowest elevation, 1 / k * gain, blend, haze; psD, psE: the dome away from the sun
 vec3 photoSky(vec3 d, vec2 dx, vec2 dy, bool grad){
   float el=asin(clamp(d.y,-1.,1.));
   vec2 uv=vec2(atan(d.z,d.x)*.15915494+.5,clamp((el-psK.x)/(1.5707963-psK.x),0.,1.));
@@ -35,8 +36,11 @@ void main(){
 export function photoUniforms(map, photo, sun, fog) {
   const s = PHOTO_SKY[map], m = REAL_SKY_META[map];
   const c = Array.isArray(fog) ? new THREE.Vector3(...fog) : new THREE.Vector3(fog.r, fog.g, fog.b);
+  const a = s.away || NO_AWAY;
   return { psPhoto: { value: photo }, psSun: { value: sun.clone() }, psFog: { value: c },
-    psK: { value: new THREE.Vector4(m.elMin * D2R, s.gain / m.k, s.blend * D2R, s.haze) } };
+    psK: { value: new THREE.Vector4(m.elMin * D2R, s.gain / m.k, s.blend * D2R, s.haze) },
+    psD: { value: new THREE.Vector4(a.gain, a.horizon, Math.cos(a.from * D2R), Math.cos(a.to * D2R)) },
+    psE: { value: new THREE.Vector2(1 / (a.fall * D2R), a.desat) } };
 }
 
 // Renders the photo into the plate target.
@@ -67,7 +71,12 @@ vec3 photoGrad(vec3 d){
   vec2 uv=vec2(atan(d.z,d.x)*.15915494+.5,(asin(clamp(d.y,-1.,1.))-psK.x)/(1.5707963-psK.x)); vec2 dx=dFdx(uv), dy=dFdy(uv);
   float u2=fract(uv.x+.5), dx2=dFdx(u2), dy2=dFdy(u2);
   if(abs(dx2)<abs(dx.x)) dx.x=dx2; if(abs(dy2)<abs(dy.x)) dy.x=dy2;
-  return photoSky(d,dx,dy,true); }`)
+  vec3 L=photoSky(d,dx,dy,true);
+  // the dome away from the sun (a map's away table, src/photo_sky_config.js): seen only, the plate that lights the map is untouched
+  float el=asin(clamp(d.y,-1.,1.));
+  float w=(1.-smoothstep(psD.z,psD.w,dot(d,psSun)))*smoothstep(psK.z,psK.z+.17,el), hz=exp(-max(el-psK.z,0.)*psE.x);
+  L*=1.+w*(psD.x-1.+psD.y*hz);
+  return mix(L,vec3(dot(L,vec3(.2126,.7152,.0722))),w*psE.y*(.4+.6*hz)); }`)
     .replace(/min\(textureLod\(plate,st,0\.\)\.rgb,vec3\(limit\)\)/, `min(photoGrad(d),vec3(limit))`);
   if (!mat.fragmentShader.includes('min(photoGrad(d),')) throw new Error('photo sky dome: cloudDome changed shape');
   return mat;

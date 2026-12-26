@@ -43,7 +43,8 @@ export function facePlanes(removed, ax, mid, lim) {
 const covered = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[2], b[2])) / ((a[1] - a[0]) * (a[3] - a[2]));
 const SAME_HOLE = 0.6;     // a new opening this much inside an existing one adds nothing
 const within = (a, b) => b[0] >= a[0] && b[1] <= a[1] && b[2] >= a[2] && b[3] <= a[3]; // rect b lies in rect a
-const TEETH_LOOP = { masonry: { core: 0.5, step: [0.05, 0.12], spike: 1, gap: 0.2 }, wood: { core: 0.3, step: [0.035, 0.07], spike: 2.6, gap: 0.3 } };
+// (a shot-through hole is broken out piece by piece: most of its outline is teeth of uneven reach, not a ring)
+const TEETH_LOOP = { masonry: { core: 0.22, step: [0.04, 0.15], spike: 1, gap: 0.32 }, wood: { core: 0.3, step: [0.035, 0.07], spike: 2.6, gap: 0.3 } };
 
 export class Structures {
   constructor(game, dx, view = null, scars = null) {
@@ -381,7 +382,7 @@ export class Structures {
     w.depth = [d0, d1];
     w.tint ||= this.view.tints.tintOf(out.removed);
     this.view.holeRims('w' + w.id, w, w.holes.map((h) => ({ outline: this._shape(w, h).ring, flat: h.flat, seed: h.seed, v0: h.rect[2] / 100 })), w.depth);
-    this._masks();
+    this._masks(this._holeBox(w, hole));
     for (const d of this.game.fx?.decals || []) if (d.visible && this.removedAt(d.position.x, d.position.y, d.position.z)) d.visible = false; // no scorch mark hangs in the hole
     if (j.silent) return;
     yield; this.cut.stats.phase = 'effects'; // (what flies and sounds starts in the next slice: the cut and the ruin fill this one)
@@ -416,7 +417,7 @@ export class Structures {
     if (b.house) { this.view.clear('h' + b.id); this.view.houseRuin(key, b, lay, mixSeed(b.id, stage), pre); } else this.view.blockRuin(key, b, lay, mixSeed(b.id, stage));
     lap('ruin');
     this.view.chunks.loosen({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, minY: c.minY + lay.fill + 0.1 }, c.minY);
-    this._masks();
+    this._masks(this._goneBox(b));
     for (const d of this.game.fx?.decals || []) if (d.visible && this.removedAt(d.position.x, d.position.y, d.position.z)) d.visible = false; // no scorch mark hangs where a wall was
     if (j.silent) return;
     yield; this.cut.stats.phase = 'effects'; t = performance.now(); // (as in _holeJob)
@@ -453,7 +454,7 @@ export class Structures {
     if (!this.view) return;
     b.tint ||= this.view.tints.tintOf(out.removed);
     this.view.houseHoles('h' + b.id, b, list);
-    this._masks();
+    this._masks(this._goneBox(b));
     for (const d of this.game.fx?.decals || []) if (d.visible && this.removedAt(d.position.x, d.position.y, d.position.z)) d.visible = false;
     const q = j.fresh;
     if (j.silent || !q) return;
@@ -470,11 +471,13 @@ export class Structures {
   _scarsNow() { this.scarsDue = false; if (this.scars) this.scars.set(scarSpecs(this, this.game.physics)); }
 
   // building damage marks are not drawn inside a hole or on a fallen wall (src/damage_view.js cutout)
-  _masks() {
+  _goneBox(b) { const c = b.c, m = (b.margin || 0) + 0.5; return { minX: c.minX - m, maxX: c.maxX + m, minY: c.minY - m, maxY: c.maxY + m, minZ: c.minZ - m, maxZ: c.maxZ + m }; }
+  // (box: the volume that went; only marks that reach it are cut again, a few a frame)
+  _masks(box = null) {
     const view = this.dx.marks && this.dx.marks.view;
     if (!view) return;
-    view.cutout = (x, y, z) => this.removedAt(x, y, z);
-    view.masks = new Map(); view.slots = []; view.dirty = true;
+    view.recut(this._gone || (this._gone = (x, y, z) => this.removedAt(x, y, z)), box);
+    view.dirty = true;
   }
   // the breaches one walks through, as rectangles on the ground (the minimap opens the wall's line there)
   gaps() {

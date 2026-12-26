@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { cylGeo, rodGeo, place } from './geo.js';
 import { makeRng } from './textures.js';
-import { ridgeHeight, horizonTown } from './town_horizon.js';
+import { ridgeHeight, horizonTown, DUST_ROAD } from './town_horizon.js';
 import { wearField } from './surface_weathering.js';
 import { withAO } from './materials.js';
 import { TOWN_SUN, TOWN_SUN_GLSL } from './town_sun.js';
@@ -255,7 +255,28 @@ function cypress(b, M, x, z, h, rnd, far = false) {
   s.computeVertexNormals();
   b.add(leafMat, s);
 }
-const HILL_SECTORS = 224; // enough for the ridge line's finest ripple at this distance
+const LANE_CLEAR = 5.2; // m from a lane's centre line to the nearest cypress trunk
+const HILL_SECTORS = 224;
+const APRON = Object.freeze({ inner: 52, rings: 3, sectors: 96, drop: 0.07 }); // m below the paving at its inner edge // enough for the ridge line's finest ripple at this distance
+const apronHeight = (t) => -APRON.drop - (3 - APRON.drop) * t ** 5;
+// Low field walls beside each lane where it leaves town, and one across the fields either side: what the eye
+// meets first past the last house (desktop tiers). Drawn only: they stand outside the map's bounds.
+const FIELD_WALL = Object.freeze({ off: 4.6, from: 57.5, to: 93, piece: 4.4, h: [0.75, 1.05], t: 0.5, gap: 0.22, cross: [66, 81] });
+function fieldWalls(b, M, height) {
+  const W = FIELD_WALL, rnd = makeRng(9127), mat = M.stone, NO = { collide: false };
+  const ground = (x, z) => height((Math.hypot(x, z) - APRON.inner) / (100.5 - APRON.inner));
+  const piece = (x, z, alongZ) => {
+    if (rnd() < W.gap) return; // fallen, or a field gate
+    const h = W.h[0] + rnd() * (W.h[1] - W.h[0]), y = ground(x, z), l = W.piece + 0.06;
+    b.box(mat, x, y + h / 2 - 0.15, z, alongZ ? W.t : l, h + 0.3, alongZ ? l : W.t, NO);
+  };
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) for (const side of [-1, 1]) {
+    const x = sx * DUST_ROAD.lane + side * W.off;
+    for (let z = W.from; z < W.to; z += W.piece) piece(x, sz * (z + W.piece / 2), true);
+    const z = sz * W.cross[(sx * side > 0) ? 0 : 1];
+    for (let k = 0; k < 5; k++) piece(x + side * (W.t / 2 + W.piece * (k + 0.5)), z, false);
+  }
+}
 export function hills(b, M) {
   const rnd = makeRng(7031),
     rich = detailOf(globalThis.__game?.qualityLevel) > 0.9;
@@ -263,7 +284,9 @@ export function hills(b, M) {
     for (let k = 0; k < 28; k++) {
       const x = (k - 14) * 6.4 + rnd() * 3,
         z = s * (57 + rnd() * 14);
-      cypress(b, M, x, z, 8 + rnd() * 13, rnd, true);
+      // not in a lane's dust road where it leaves town (x = +-25): such a tree stands on the verge beside it
+      const lane = Math.abs(Math.abs(x) - DUST_ROAD.lane);
+      cypress(b, M, lane < LANE_CLEAR ? Math.sign(x) * (DUST_ROAD.lane + (Math.abs(x) < DUST_ROAD.lane ? -LANE_CLEAR : LANE_CLEAR)) : x, z, 8 + rnd() * 13, rnd, true);
     }
     // The row behind each spawn fence stands 8 to 14 m from the spawn points: it gets the full crown on the
     // desktop tiers, the far one on the tablet (src/town_history.js detailOf).
@@ -293,6 +316,18 @@ export function hills(b, M) {
         float lane = abs(plots.y+.38*sin(plots.x*1.4)-.21*sin(plots.x*2.6));
         field = mix(field,vec3(.06,.088,.041),verge*.66);
         field = mix(field,vec3(.295,.267,.207),.70*(1.-smoothstep(.008,.024,lane)));
+        { // seen from the lanes' ends the first fields are 20 to 80 m off: furrows in the tilled plots (each ploughed
+          // its own way), rough grass in the others, a dry-stone wall where two plots meet; all faded out by distance
+          float tilled=smoothstep(.24,.79,parcel), fPx=max(length(dFdx(p)),length(dFdy(p)));
+          float fRow=(parcel>.6?plots.x*34.:plots.y*49.)/.85;
+          float fur=sin(fRow*6.2832)*(1.-smoothstep(.12,.4,fPx/.85));
+          float rough=(pn(p*1.9)-.5)*(1.-smoothstep(.15,.6,fPx))+(pn(p*8.3+4.)-.5)*.7*(1.-smoothstep(.04,.15,fPx));
+          field*=1.+.3*fur*tilled+rough*mix(.6,.35,tilled);
+          field=mix(field,field*vec3(.78,.9,.6),(1.-tilled)*smoothstep(.55,.8,pn(p*.6+9.))*.5);
+          float wallD=min(edge.x*34.,edge.y*49.); // metres to the plot's edge
+          float wall=(1.-smoothstep(.35,.6,wallD))*smoothstep(.3,.5,ph(floor(plots)+3.))*(1.-smoothstep(.3,1.2,fPx));
+          field=mix(field,vec3(.36,.33,.27)*(.75+.5*pn(p*6.)),wall*.8);
+        }
         vec3 slope = normalize(cross(dFdx(hillside),dFdy(hillside)));
         float sun = max(0.,dot(slope*sign(slope.y),${TOWN_SUN_GLSL}));
         field *= (.55+.85*sun*townWet.y)*(.67+.64*turf)*(1.-.28*wxWet);
@@ -305,8 +340,8 @@ export function hills(b, M) {
         float hazeAmt = clamp(haze+.12*glow+(1.-townWet.y)*(.18+.28*smoothstep(95.,360.,dist)),0.,.96);
         diffuseColor.rgb = mix(field*mix(vec3(1.),vec3(1.08,.98,.86),townWet.y),airCol,hazeAmt);`);
   };
-  function slope(inner, outer, rings, height) {
-    const sectors = HILL_SECTORS, geo = new THREE.PlaneGeometry(1, 1, sectors, rings);
+  function slope(inner, outer, rings, height, sectors = HILL_SECTORS) {
+    const geo = new THREE.PlaneGeometry(1, 1, sectors, rings);
     const pos = geo.attributes.position, uv = geo.attributes.uv;
     for (let i=0; i<pos.count; i++) {
       const a = uv.getX(i)*Math.PI*2, t = uv.getY(i), r = inner+(outer-inner)*t;
@@ -314,7 +349,12 @@ export function hills(b, M) {
     }
     b.add(mat, geo);
   }
+  // The apron between the town's paving and the foot of the hills (the paving ends 56 m out, the first slope
+  // starts at 100 m): the same fields come up to the last houses. It lay open before, and the horizon's haze
+  // showed under the hills as a pale band at every lane end.
+  slope(APRON.inner, 100.5, APRON.rings, (a, r, t) => apronHeight(t), APRON.sectors);
   slope(100, 370, 36, ridgeHeight);
+  if (rich) fieldWalls(b, M, apronHeight);
   // The second chain recedes behind the first. Its gullies continue down the slope into the gap.
   slope(352, 552, 14, (a,r,t) => -13 + t*(82+19*Math.sin(a*5+.4)+12*Math.cos(a*9)+8*Math.cos(a*21+.8)
     +3*Math.sin(a*53-t*4)) + Math.sin(t*7+a*11)*7*t);

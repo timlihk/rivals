@@ -6,12 +6,14 @@
 import { boxGeo } from './geo.js';
 
 export const OP_KIOSK = Object.freeze({
-  batten: [0.42, 0.036, 0.016],        // m: batten spacing, width, how far it stands off the wall
+  batten: [0.42, 0.05, 0.028],         // m: batten spacing, width, how far it stands off the wall
   corner: 0.1, fascia: [0.2, 0.03],    // corner board; eaves fascia height and stand-off
-  roof: [0.18, 0.05],                  // roof sheet: overhang, thickness
+  roof: [0.3, 0.05],                   // roof sheet: overhang, thickness
   awning: [1.25, 0.58, 0.035, 0.14],   // run out from the wall, drop over that run, sheet thickness, valance height
   door: [0.86, 2.02, 0.07],            // service door leaf w, h, frame width
   louvre: [0.6, 0.36, 5],              // vent w, h, blades
+  plinth: [0.2, 0.035],                // base course height, stand-off
+  window: [0.9, 0.62, 0.06, 4],        // barred side window w, h, frame width, bars
 });
 const K = OP_KIOSK;
 // a drawn-only box, straight into the material's batch (b.box would walk the collider and registry path for each of ~600 pieces)
@@ -36,11 +38,39 @@ export function battens(b, mat, W, a0, a1, y0, y1, skip = null) {
 // Service door on a wall: frame, leaf, kick plate, lever handle, and a concrete step in front.
 export function serviceDoor(b, P, leaf, W, along, y) {
   const [dw, dh, fw] = K.door;
-  onWall(b, P.dark, W, along, y + (dh + fw) / 2, 0.014, dw + 2 * fw, dh + fw, 0.028);
-  onWall(b, leaf, W, along, y + dh / 2, 0.022, dw, dh - 0.03, 0.044);
-  onWall(b, P.galv, W, along, y + 0.14, 0.046, dw - 0.06, 0.2, 0.004);
-  onWall(b, P.galv, W, along + dw * 0.36, y + 1.02, 0.07, 0.13, 0.025, 0.05);
+  onWall(b, P.dark, W, along, y + (dh + fw) / 2, 0.03, dw + 2 * fw, dh + fw, 0.06);
+  onWall(b, leaf, W, along, y + dh / 2, 0.036, dw, dh - 0.03, 0.072);
+  // two raised panels and a top light on the leaf, a drip over the head
+  for (const [py, ph] of [[0.62, 0.72], [1.42, 0.56]]) {
+    for (const s of [-1, 1]) onWall(b, leaf, W, along + s * (dw / 2 - 0.13), y + py, 0.078, 0.035, ph, 0.012);
+    for (const s of [-1, 1]) onWall(b, leaf, W, along, y + py + s * (ph / 2 - 0.0175), 0.078, dw - 0.26, 0.035, 0.012);
+  }
+  onWall(b, P.dark, W, along, y + dh - 0.2, 0.074, dw - 0.3, 0.14, 0.006);
+  onWall(b, P.galv, W, along, y + dh + fw + 0.02, 0.06, dw + 2 * fw + 0.12, 0.03, 0.12);
+  onWall(b, P.galv, W, along, y + 0.14, 0.074, dw - 0.06, 0.2, 0.004);
+  onWall(b, P.galv, W, along + dw * 0.36, y + 1.02, 0.095, 0.13, 0.025, 0.05);
   onWall(b, P.kerb, W, along, y + 0.06, 0.22, dw + 0.5, 0.12, 0.44);
+}
+
+// A concrete base course round the foot of a hut (skipping the doorway on the wall that has one).
+export function plinthCourse(b, P, cx, y, cz, w, d, fz, door = null) {
+  const [ph, po] = K.plinth, W = hutWalls(cx, cz, w, d, fz);
+  for (const [wall, a0, a1] of [[W.front, cx - w / 2, cx + w / 2], [W.back, cx - w / 2, cx + w / 2], [W.left, cz - d / 2, cz + d / 2], [W.right, cz - d / 2, cz + d / 2]]) {
+    const parts = door && door.wall === wall ? [[a0 - po, door.at - door.w / 2], [door.at + door.w / 2, a1 + po]] : [[a0 - po, a1 + po]];
+    for (const [p0, p1] of parts) if (p1 - p0 > 0.05) onWall(b, P.kerb, wall, (p0 + p1) / 2, y + ph / 2, po / 2, p1 - p0, ph, po);
+  }
+}
+
+// A small barred window high on a side wall: dark opening, frame, bars and a sill.
+export function barredWindow(b, P, trim, W, along, y) {
+  const [ww, wh, fw, bars] = K.window;
+  onWall(b, P.dark, W, along, y, 0.02, ww, wh, 0.04); // stands proud of the battens it crosses
+  for (const s of [-1, 1]) {
+    onWall(b, trim, W, along + s * (ww / 2 + fw / 2), y, 0.025, fw, wh + 2 * fw, 0.05);
+    onWall(b, trim, W, along, y + s * (wh / 2 + fw / 2), 0.025, ww, fw, 0.05);
+  }
+  for (let i = 1; i <= bars; i++) onWall(b, P.galv, W, along - ww / 2 + (ww * i) / (bars + 1), y, 0.048, 0.016, wh, 0.016);
+  onWall(b, P.kerb, W, along, y - wh / 2 - fw - 0.02, 0.05, ww + 2 * fw + 0.1, 0.04, 0.1);
 }
 
 // Louvre vent high on a wall: a dark opening behind slanted blades in a frame.

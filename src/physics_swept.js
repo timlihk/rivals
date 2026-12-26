@@ -7,6 +7,7 @@ import { followHeightInto, slideSteep } from './ground_follow.js';
 import { eyeStep, leadTarget, surfaceSmooth } from './eye_follow.js';
 
 const EPS = 0.001;
+const SWEEP_PAD = 1e-4; // m
 
 function tryStepUpAt(phys, body, testX, testZ, subStep, wasGrounded, vyBeforeHoriz) {
   const mv = phys.mv, r = body.r, h = body.h;
@@ -39,7 +40,17 @@ function moveHorizontalSwept(phys, body, dx, dz, subStep, wasGrounded, vyBeforeH
     const bx = body.x, by = body.y, bz = body.z, top = by + h;
     let bestT = 1.000001, bestSolid = null, hitX = false, hitZ = false, bestNx = 0, bestNz = 0;
 
-    for (let i = 0; i < solids.length; i++) {
+    // Only the hulls the swept footprint can reach (src/physics_index.js), in the list's order. A hull the
+    // loop below does not skip is crossed at some t in [0, bestT], so it overlaps the box around the
+    // whole sweep; SWEEP_PAD covers the rounding of that argument.
+    const ex = bx + remX * bestT, ez = bz + remZ * bestT;
+    const qx0 = Math.min(bx, ex) - r - SWEEP_PAD, qx1 = Math.max(bx, ex) + r + SWEEP_PAD;
+    const qz0 = Math.min(bz, ez) - r - SWEEP_PAD, qz1 = Math.max(bz, ez) + r + SWEEP_PAD;
+    const near = phys._near(qx0, qz0, qx1, qz1);
+    const list = near < 0 ? null : phys._ix.out, xz = list && phys._ix.xz, count = list ? near : solids.length;
+    for (let k = 0; k < count; k++) {
+      let i = k;
+      if (list) { i = list[k]; const o = i * 4; if (qx1 < xz[o] || qx0 > xz[o + 1] || qz1 < xz[o + 2] || qz0 > xz[o + 3]) continue; }
       const c = solids[i];
       if (top <= c.minY || by >= c.maxY) continue;
       const ex0 = c.minX - r, ex1 = c.maxX + r;

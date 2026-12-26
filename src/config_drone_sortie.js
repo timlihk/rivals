@@ -101,5 +101,26 @@ const SORTIE = Object.freeze({
   }),
 });
 
+// What helps the pilot find things in the drone's picture, for both drones (src/pilot_view.js, src/hud_minimap.js).
+// Each of the three can be switched off by itself. Screen only: nothing here changes what a round does.
+export const PILOT_VIEW = Object.freeze({
+  minimap: true,        // the corner map stays in the pilot view, centred on the drone, with the body marked
+  body: true,           // a marker with the distance on the pilot's own body (on the screen edge when out of view)
+  bodyNear: 4,          // m: closer than this no marker is needed (the launch)
+  padX: 0.05,           // share of the width kept free at the left and right edge for an edge marker ...
+  padPx: 44,            // ... plus this many px (half the marker's own width)
+  padY: 0.2,            // share of the height kept free at the top and bottom (the plates and the key line)
+  padYTouch: 0.28,      // the same on a touch screen, where the gun plate and the buttons stand higher
+  spot: true,           // thin brackets on enemy soldiers the camera sees (in view and in line of sight only)
+  spotRange: 70,        // m: no bracket further away than this (the weather's range can make it shorter)
+  spotNear: 6,          // m: closer than this the soldier is plain to see
+  spotEvery: 0.12,      // s between two line-of-sight tests of one target
+  spotMin: 22,          // px: the smallest bracket (a soldier at 60 m is 6 px tall)
+  spotGrow: 1.35,       // bracket height as a multiple of the soldier's height on screen
+  spotMax: 8,           // brackets at once
+  markSight: true,      // the MARK label of a marked enemy is drawn only in line of sight of the viewer's camera, and
+                        // not under Realistic (false: it follows the soldier behind cover for the mark's 8 s, as before)
+});
+
 export const DRONE_TUNES = Object.freeze({ sortie: SORTIE, classic: CLASSIC });
 export const DRONE_DEFAULT = 'sortie';

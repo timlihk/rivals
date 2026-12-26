@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { TOWN_SUN } from './town_sun.js';
 import { wetSurfaceU } from './wet_surfaces.js';
+import { TOWN_RENDER, renderMask, renderCoat } from './town_render.js';
 
 const STREET = { half: 5, laneIn: 21, laneOut: 29, laneMid: 25, piazzaX: 10 };
 const CHANNEL = 0.47; // width of the kerb channel: three courses of setts laid along the kerb
@@ -300,6 +301,7 @@ ${table('sInset', o.inset)}
     diffuseColor.rgb*=(1.-sFoot*.42)*(1.-sRun*.34)*(1.-(townDetail>.9?.26*(1.-smoothstep(0.,.22,vWPosAO.y)):.22*(1.-clamp(vWPosAO.y*4.5,0.,1.))));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.23,.15),sFoot*smoothstep(.5,.8,wxNoise(coatUV*2.3))*.3);
     vec2 sSlope=vec2(0.), sTilt=vec2(0.); float sMicro=0.;
+${renderMask}
     if(townDetail>.9){
       vec2 sM=vMapUv*${mm(o.size)};
       float sPx=max(length(dFdx(sM)),length(dFdy(sM))); // metres per pixel: every fine term is faded by it
@@ -322,7 +324,7 @@ ${table('sInset', o.inset)}
       float sBev=(1.-smoothstep(${mm(JOINT.half)},${mm(JOINT.arris)},sD))*min(1.,${mm(JOINT.arris)}/sPx);
       float sCov=min(clamp((${mm(JOINT.half)}-sD)/sPx+.5,0.,1.),2.*${mm(JOINT.half)}/sPx); // the mortar line, box-filtered
       vec2 sKey=vec2(sFace,sId);
-      diffuseColor.rgb*=(.97+.06*wxHash(sKey+7.))*mix(vec3(1.025,1.,.965),vec3(.985,.995,1.02),wxHash(sKey+19.));
+      diffuseColor.rgb*=(${mm(1 - TOWN_RENDER.stone / 2)}+${mm(TOWN_RENDER.stone)}*wxHash(sKey+7.))*mix(vec3(1.04,1.,.94),vec3(.97,.995,1.03),wxHash(sKey+19.));
       diffuseColor.rgb*=(1.-.22*sBev)*mix(vec3(1.),vec3(.64,.61,.57),sCov);
       // the sky: the top arris of a stone takes it, the bottom one is shut from it (on walls only)
       float sWall=1.-smoothstep(.5,.9,abs(inverseTransformDirection(normalize(vNormal),viewMatrix).y));
@@ -351,7 +353,9 @@ ${table('sInset', o.inset)}
       }
       diffuseColor.rgb*=1.+sFine*sOn;
       sMicro=sH*sOn;
-    }`;
+      sSlope*=1.-trOn; sTilt*=1.-trOn; sMicro*=1.-.7*trOn;
+    }
+${renderCoat('(1.-sFoot*.42)*(1.-sRun*.34)')}`;
 
 // Ashlar, after the plate's relief normal: the arris bevel and each stone's tilt in the plate's own tangent
 // frame, then the micro relief of the face.

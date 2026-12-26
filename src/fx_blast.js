@@ -6,7 +6,7 @@ import { TILE } from './fx_atlas.js';
 import { impactFinish } from './impact_material.js';
 import { IMPACT } from './config_gunfeel.js';
 import { visualSeed } from './ricochet_rule.js';
-import { BLAST_LOOK, FRAG_BLAST as B, isLookHigh } from './fx_look.js';
+import { BLAST_LOOK, FRAG_BLAST as B, isLookHigh, DEBRIS_LOOK, debrisTint } from './fx_look.js';
 import { blastFront } from './fx_blast_front.js';
 import { BLAST_LIGHT } from './config_lighting.js';
 import { blastLightPeak } from './muzzle_light.js';
@@ -15,7 +15,7 @@ import { motionExplosionFlashMul } from './access_motion.js';
 const centre = new THREE.Vector3(), p = new THREE.Vector3(), v = new THREE.Vector3(), s = new THREE.Vector3();
 const core = new THREE.Color(...B.core), fire = new THREE.Color(...B.fire), halo = new THREE.Color(...B.halo), ember = new THREE.Color(...B.ember);
 const soot = new THREE.Color(...B.soot), ash = new THREE.Color(...B.ash), hotAsh = new THREE.Color(...B.hotAsh);
-const dust = new THREE.Color(), chips = new THREE.Color(), tint = new THREE.Color();
+const dust = new THREE.Color(), tint = new THREE.Color(), _rgb = [0, 0, 0];
 const o = { pos: p, vel: v };
 let state = 1;
 function rand() {
@@ -52,7 +52,6 @@ export function fragBurst(fx, pos) {
   const open = fx.sourceOpen ? fx.sourceOpen(centre) : 1;
   const dustRGB = recipe.dust?.[5] || [0.7, 0.65, 0.59], chipRGB = recipe.chips?.[4] || [0.40, 0.38, 0.35];
   dust.setRGB(...dustRGB, THREE.SRGBColorSpace).multiplyScalar(B.dustMul);
-  chips.setRGB(...chipRGB, THREE.SRGBColorSpace);
 
   p.copy(centre); p.y += 0.25; v.set(0, 0, 0); o.wind = 0; o.open = 1;
   const exp = fx.game?.renderer?.toneMappingExposure;
@@ -133,8 +132,8 @@ export function fragBurst(fx, pos) {
     v.set(Math.cos(a) * speed, (B.chipUp[0] + rand() * B.chipUp[1]) * lowArc, Math.sin(a) * speed);
     p.set(centre.x, floor + 0.08, centre.z).addScaledVector(v, 0.025);
     if (mat === 'wood') s.set(size * 0.28, size * 0.21, size * 2.3);
-    else s.set(size, size * (mat === 'metal' || mat === 'glass' ? 0.14 : 0.62), size * (0.66 + rand() * 0.58));
-    tint.copy(chips).multiplyScalar(0.75 + rand() * 0.55);
+    else s.set(size, size * (mat === 'metal' || mat === 'glass' ? 0.14 : DEBRIS_LOOK.flat[0] + rand() * DEBRIS_LOOK.flat[1]), size * (0.55 + rand() * 0.8));
+    tint.setRGB(...debrisTint(chipRGB, dustRGB, rand(), rand(), _rgb), THREE.SRGBColorSpace);
     fx.addDebris(p, v, s, tint, B.chipLife[0] + rand() * B.chipLife[1], floor, rand, true, mat);
   }
 

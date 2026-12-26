@@ -49,18 +49,27 @@ const keep = (game, ms, drawDt) => {
   a.push([ms, drawDt * 1000, game.post ? game.post.worldScale ?? 1 : 1]);
 };
 
+// The main thread's own time in this frame: from the start of the tick (update, then the drawing) to now. A late
+// frame with most of the budget spent here is the CPU's, whatever the GPU reading says.
+export function busyMs(game, t0, now = performance.now()) {
+  const from = game._tickT0 > 0 && game._tickT0 <= t0 ? game._tickT0 : t0;
+  return Math.max(0, now - from);
+}
+
 // After the frame is drawn: close the probe, then run the controller for the frame.
 export function afterDraw(game, t0, drawDt, dyn) {
   const p = game.gpuProbe;
   p?.end(t0, drawDt * 1000);
+  const busy = busyMs(game, t0);
+  game.busyLast = busy;
   if (!dyn) {
     const ms = game.perfProbe && p ? p.take() : null;
     if (ms > 0) keep(game, ms, drawDt);
     return;
   }
-  if (game.profile.cls === 'desktop') return worldStep(game, drawDt);
+  if (game.profile.cls === 'desktop') return worldStep(game, drawDt, busy);
   const strict = isCountdownActive(game); // the match is still being set up on the CPU (src/render_scale.js)
-  const s = game.scaleCtl.feed(drawDt * 1000, strict);
+  const s = game.scaleCtl.feed(drawDt * 1000, strict, busy);
   if (s) game.post.setScale(s);
   const ms = p ? p.take() : null;
   if (!(ms > 0)) return;
@@ -70,10 +79,12 @@ export function afterDraw(game, t0, drawDt, dyn) {
   if (s2) game.post.setScale(s2);
 }
 
-function worldStep(game, drawDt) {
+function worldStep(game, drawDt, busy = 0) {
   const c = game.worldCtl, floor = worldFloor(game.mapKey);
   const lifted = c.setFloor(floor); // a map's own floor (Peak's woodland)
-  const w = c.feed(drawDt * 1000) ?? lifted;
+  // the countdown's frames are the match being set up (programs linking, textures arriving): they say nothing
+  // about the fight's frames and step nothing (a step taken there was kept for the match)
+  const w = (isCountdownActive(game) ? null : c.feed(drawDt * 1000, busy)) ?? lifted;
   if (w !== null) { game.post.setWorldMap?.(game.mapKey); game.post.setWorldScale(w); }
   const cost = game.gpuProbe ? game.gpuProbe.take() : null;
   if (c.probing && game.gpuProbe?.mode === 'intervals') c.probeLost();
@@ -83,4 +94,5 @@ function worldStep(game, drawDt) {
     if (game._probeAt === c.changes) c.measure(cost); // the frame it timed was drawn at the current level
   }
   if (c.scale > floor + 1e-6 && !c.holding) { game.perf.t = 0; game.perf.n = 0; }
+  if (c.takeStuck()) game._gpuStuck?.(); // late on the GPU with no level left: the preset's turn (src/quality_step.js stuckStep)
 }

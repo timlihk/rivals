@@ -29,7 +29,7 @@ export function createDroneAlertHud(doc) {
     sync(a, angle = null) {
       if (el.hidden === !!a) el.hidden = !a;
       if (!a) return;
-      const s = t(a.key, { n: a.n });
+      const s = t(a.key, { n: a.n }) + (a.hint ? '  ' + t('droneRecallHint', { key: a.hint }) : '');
       if (text.textContent !== s) text.textContent = s;
       if (el.dataset.tone !== a.tone) el.dataset.tone = a.tone;
       const deg = angle == null ? null : Math.round(angle * 180 / Math.PI / 5) * 5;

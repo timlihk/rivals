@@ -15,7 +15,7 @@ import { loadMaps } from './map_harness.mjs';
 const { WorldBuilder } = await import('../../src/geo.js');
 // Builder plumbing and the add() wrappers that tint or batch geometry on its way in (not where it is drawn).
 const SKIP_FRAME = /[/\\](geo|map_opt|destruct_registry|pier_tint|hk_tint|town_tint|props_clutter)\.js/;
-const FOLIAGE = /^(peak_foliage|namwai_flora|school_flora)\.js$/;
+const FOLIAGE = /^(peak_foliage|namwai_flora|school_flora|bridge_flora)\.js$/;
 // A mesh is a terrain-like surface (read by triangle contact, not joined as a box) when it is not box-shaped and its
 // bounding box is at least this big: wider than SURF_SPAN on both horizontal axes and taller than SURF_RISE.
 const SURF_SPAN = 8, SURF_RISE = 0.5, EDGE = 0.15;

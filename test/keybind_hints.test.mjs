@@ -145,7 +145,9 @@ test('with default bindings every help row, coach prompt and HUD hint reads exac
   for (const step of COACH_STEPS) assert.equal(coachDesktopHint(step.id, DEFAULT_BINDINGS), step.desktop, step.id);
   const d = droneHudHints(DEFAULT_BINDINGS, false);
   assert.deepEqual([d.fireKey, d.diveKey, d.climbKey, d.descendKey], ['', 'E', 'SPACE', 'C']);
-  assert.equal(d.recallKey, undefined, 'the drone line never showed recall');
+  assert.equal(d.recallKey, 'RIGHT-CLICK', 'the drone line names the recall key');
+  assert.equal(droneHudHints(rebindAction(DEFAULT_BINDINGS, 'droneRecall', 'KeyX').bindings, false).recallKey, 'X');
+  assert.equal(droneHudHints(DEFAULT_BINDINGS, true).recallKey, '', 'touch has its own RECALL button');
   assert.equal(d.bombKey, 'G', 'the drone grenade hint names G by default');
   assert.equal(droneHudHints(rebindAction(DEFAULT_BINDINGS, 'droneBomb', 'KeyB').bindings, false).bombKey, 'B');
   const bombRow = HELP_SECTIONS.flatMap((s) => s.rows).find((r) => r.codes.includes('KeyG') && r.label.includes('drone'));

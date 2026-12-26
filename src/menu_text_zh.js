@@ -35,7 +35,7 @@ export const MENU_ZH = {
   vol: '音量', quality: '画质', invertY: '上下视角反转', autoLean: '瞄准时在墙角自动侧身',
   autoVault: '奔跑时自动翻越矮墙', leanButtons: '显示侧身按钮', voice: '播报语音',
   lensFx: '屏幕上的雨滴和霜冻', dof: '瞄准时虚化枪身（超高）', batterySaver: '省电模式（30 帧）',
-  showFps: '显示帧率', minimap: '在角落显示小地图',
+  showFps: '显示帧率', keepQuality: '保持我选择的画质（不为帧率自动降低）', minimap: '在角落显示小地图',
   fullscreen: '全屏', fsAuto: '自动', fsOff: '关闭',
   dynRes: '分辨率', drOn: '动态（保持帧率）', drOff: '始终全分辨率',
   qAuto: '自动', qLow: '低', qTablet: '平板', qMedium: '中', qHigh: '高', qUltra: '超高',

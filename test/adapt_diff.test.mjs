@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAM } from '../src/config_team.js';
-import { humansSide, oneSided, nextStreak, adaptOffer, stepDiff, NO_STREAK } from '../src/adapt_diff.js';
+import { humansSide, oneSided, nextStreak, adaptOffer, stepDiff, duelOffer, ADAPT_DUEL, NO_STREAK } from '../src/adapt_diff.js';
 
 const H = (team) => ({ team, bot: 0 }), B = (team) => ({ team, bot: 1 });
 
@@ -41,7 +41,21 @@ test('adaptOffer: after two in a row, one level, within the existing levels', ()
   assert.equal(adaptOffer({ dir: -1, n: 1 }, 'normal'), null, 'one match is not enough');
   assert.deepEqual(adaptOffer({ dir: -1, n: 2 }, 'normal'), { dir: 'easier', from: 'normal', to: 'easy' });
   assert.deepEqual(adaptOffer({ dir: 1, n: 3 }, 'normal'), { dir: 'harder', from: 'normal', to: 'hard' });
-  assert.equal(adaptOffer({ dir: -1, n: 2 }, 'easy'), null, 'no level below Rookie');
+  assert.deepEqual(adaptOffer({ dir: -1, n: 2 }, 'easy'), { dir: 'easier', from: 'easy', to: 'trainee' }, 'Trainee is below Rookie');
+  assert.equal(adaptOffer({ dir: -1, n: 2 }, 'trainee'), null, 'no level below Trainee');
   assert.equal(adaptOffer({ dir: 1, n: 2 }, 'hard'), null, 'no level above Elite');
   assert.equal(stepDiff('bogus', 1), null);
+});
+
+test('duelOffer: one solo match lost or won by three rounds or more', () => {
+  assert.equal(ADAPT_DUEL.margin, 3);
+  assert.deepEqual(duelOffer([1, 5], 'easy'), { dir: 'easier', from: 'easy', to: 'trainee' });
+  assert.deepEqual(duelOffer([0, 3], 'normal'), { dir: 'easier', from: 'normal', to: 'easy' }, 'a quick match lost 0:3');
+  assert.deepEqual(duelOffer([5, 2], 'trainee'), { dir: 'harder', from: 'trainee', to: 'easy' });
+  assert.equal(duelOffer([3, 5], 'easy'), null, 'a close match: nothing');
+  assert.equal(duelOffer([5, 3], 'easy'), null);
+  assert.equal(duelOffer([1, 5], 'trainee'), null, 'nothing below Trainee');
+  assert.equal(duelOffer([5, 0], 'hard'), null, 'nothing above Elite');
+  assert.equal(duelOffer(null, 'easy'), null);
+  assert.equal(duelOffer([1, 5], 'bogus'), null);
 });

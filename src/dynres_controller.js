@@ -14,6 +14,14 @@
 //          `costReadings` readings at this level, times the pixel ratio of the two levels, under target x costUnder.
 //          Without any reading (no timer in the browser), after `upNoCost` s of calm. A step down within
 //          `failWithin` s of a step up means it failed: the dwell before the next step up doubles (to upBackoffMax x).
+//          Fed the frames' busy time (below), an unproven level above is tried after the dwell without a reading.
+//          A level that held the frame rate before (`okSecs` of calm windows at it) is proven: the step back up to
+//          it needs `upDwellKnown` s and the calm, no reading (a fight's burst of late frames cost pier its full
+//          resolution for the rest of a match, with 99% of frames on time). A proven step up that fails loses the proof.
+//   cpu    a late frame in which the main thread itself was busy (feed's busyMs at target x cpuBusy or over) is not
+//          the GPU's: it ends a calm stretch and counts toward no step down.
+//   stuck  late, GPU-limited play with no level left to give (the floor, or held off) for `stuckSecs`: reported once
+//          through takeStuck(), for the preset's extras to step (src/quality_step.js), then quiet for `stuckHold` s.
 // So in steady play a level change needs either a sustained miss (down) or 30 s of measured headroom (up), and the
 // two cannot alternate: no down / up pairs, at most about one change per 30 s once settled.
 // Pure: no three.js, no clock (tests: test/dynres_controller.test.mjs).
@@ -33,6 +41,13 @@ export function createWorldScaleController(cfg = {}) {
   let atLevel = 0, sinceUp = Infinity, hold = 0, holdNext = C.noGainHold, backoff = 1;
   let settle = 0, verify = null, costs = [], cost = null, lastWin = null, probing = false;
   let levelCost = {}, lost = false; // median GPU cost of each level when it was left (for the predicted saving of a step down)
+  let okAt = {}, upKnown = false;   // s of calm windows per level (proof that it holds); the last step up was a proven one
+  let stuckT = 0, stuck = false, stuckWait = 0; // s of late windows with no level left; the report; s until the next
+  // The caller reports each frame's main-thread time (feed's busyMs). From then on what limits a late frame is read
+  // from the frame itself, and the GPU reading no longer forbids a step down: on a desktop GPU the fence pair read 13 to
+  // 19 ms (median) on maps that held 60 and on maps that did not, under the 16.7 ms a
+  // step down used to ask of it.
+  let busyFed = false;
 
   const clearWindow = () => { t = 0; n = 0; sum = 0; late = 0; raw = 0; };
   const moved = (to) => {
@@ -43,7 +58,7 @@ export function createWorldScaleController(cfg = {}) {
   };
   const stepDown = (mean, share) => {
     const far = share >= C.farShare && mean > target * C.farMean;
-    if (sinceUp < C.failWithin) backoff = Math.min(C.upBackoffMax, backoff * 2); // the last step up failed
+    if (sinceUp < C.failWithin) { backoff = Math.min(C.upBackoffMax, backoff * 2); if (upKnown) okAt[idx] = 0; } // the last step up failed
     verify = { from: idx, mean, share, sum: 0, late: 0, k: 0, cost: costs.length ? median(costs) : null };
     downs++;
     // leaving full scale adds the upscale passes at full resolution, which a one-level step barely pays for
@@ -76,6 +91,7 @@ export function createWorldScaleController(cfg = {}) {
   // and a predicted saving of at least minSaving (a smaller one would be undone, or not worth a change).
   const downReady = (far) => {
     if (!probing) return true;
+    if (busyFed) return !(idx > 0 && atLevel < C.downDwell && !far); // the late frames are the GPU's own (feed)
     if (costs.length < C.costReadings) return false;
     const med = median(costs);
     if (med < target * C.downCost) return false;
@@ -97,7 +113,8 @@ export function createWorldScaleController(cfg = {}) {
     const avg = verify.sum / verify.k, lateAvg = verify.late / verify.k, v = verify;
     verify = null;
     if (lateAvg < C.overShare) return null; // on time now
-    if (byCost && costs.length) { if (median(costs) <= v.cost * (1 - C.costGainMin)) return null; }
+    if (busyFed) { if (avg <= v.mean * (1 - C.gainMin) || lateAvg <= v.share * (1 - C.lateGainMin) || (byCost && costs.length && median(costs) < v.cost * (1 - C.gainMin))) return null; }
+    else if (byCost && costs.length) { if (median(costs) <= v.cost * (1 - C.costGainMin)) return null; }
     else if (avg <= v.mean * (1 - C.gainMin)) return null;
     hold = holdNext; holdNext = Math.min(C.noGainMax, holdNext * 2);
     undos++;
@@ -111,7 +128,9 @@ export function createWorldScaleController(cfg = {}) {
   };
   // whether the frame is known not to be GPU-limited; with a working probe, a step down waits for one reading at
   // the level (at most probeEvery s), so a CPU-limited frame is never stepped at all
-  const gpuIdle = () => (probing && !costs.length) || (costs.length > 0 && median(costs) < target * C.cpuBound);
+  const gpuIdle = () => !busyFed && ((probing && !costs.length) || (costs.length > 0 && median(costs) < target * C.cpuBound));
+  // a late frame the main thread made late itself; a reading at or over budget says the GPU is behind as well
+  const cpuLate = (busyMs) => busyMs >= target * C.cpuBusy && !(costs.length >= C.costReadings && median(costs) >= target * C.downCost);
 
   const windowDone = (w) => {
     const mean = sum / n, share = late / n, nn = n, ll = late, ms = sum, rawShare = raw / n;
@@ -127,17 +146,32 @@ export function createWorldScaleController(cfg = {}) {
     const lateWins = recent.reduce((a, r) => a + (r[1] > 0 ? 1 : 0), 0);
     if (recent.length === C.downWindows && lateN >= frames * C.overShare && lateWins >= C.downWindows - 1) {
       calm = 0;
-      if (idx >= last || hold > 0 || gpuIdle()) return null;
+      const idle = gpuIdle();
+      // no level left and the GPU is what is late: after stuckSecs of it the preset has to give (takeStuck)
+      if ((idx >= last || hold > 0) && !idle && !verify && stuckWait <= 0) { stuckT += w; if (stuckT >= C.stuckSecs) { stuck = true; stuckT = 0; stuckWait = C.stuckHold; } }
+      if (idx >= last || hold > 0 || idle) return null;
       const mean2 = recent.reduce((a, r) => a + r[2], 0) / frames, share2 = lateN / frames; // the 2 s window
       if (!downReady(share2 >= C.farShare && mean2 > target * C.farMean)) return null;
       return stepDown(mean2, share2);
     }
     calm = wasCalm ? calm + w : 0;
-    if (idx === 0 || atLevel < C.upDwell * backoff || calm < C.upCalm) return null;
-    const up = predictedUp();
-    if (up === null ? atLevel < C.upNoCost * backoff || costs.length > 0 : up >= target * C.costUnder) return null;
-    ups++; sinceUp = 0;
-    return moved(idx - 1);
+    if (wasCalm) { okAt[idx] = (okAt[idx] || 0) + w; stuckT = Math.max(0, stuckT - w); }
+    if (idx === 0 || calm < C.upCalm) return null;
+    // a level above that held before (the nearest one): back to it after the short dwell, without a reading. The
+    // first step from full goes two levels or more, so the proven level is often not the next one up.
+    let to = idx - 1;
+    while (to >= 0 && !((okAt[to] || 0) >= C.okSecs)) to--;
+    const known = to >= 0;
+    if (atLevel < (known ? C.upDwellKnown : C.upDwell) * backoff) return null;
+    if (!known) {
+      // with the frames' busy time the reading is not asked (it read 15 ms where the frame fitted and where it did
+      // not): the level above is tried, and a try that does not hold doubles the dwell before the next
+      const up = busyFed ? null : predictedUp();
+      if (!busyFed && (up === null ? atLevel < C.upNoCost * backoff || costs.length > 0 : up >= target * C.costUnder)) return null;
+      to = idx - 1;
+    }
+    ups++; sinceUp = 0; upKnown = known;
+    return moved(to);
   };
 
   return {
@@ -150,6 +184,9 @@ export function createWorldScaleController(cfg = {}) {
     get cooling() { return settle > 0 || !!verify; },
     get target() { return target; },
     get window() { return lastWin; },
+    // true once when late, GPU-limited play has no resolution level left to give (see `stuck` above)
+    takeStuck() { const v = stuck; stuck = false; return v; },
+    get proven() { return Object.keys(okAt).filter((k) => okAt[k] >= C.okSecs).map((k) => L[k]); },
     setTarget(ms) { if (ms > 0) { target = ms; clearWindow(); recent = []; calm = 0; costs = []; } },
     // the lowest scale allowed (a map's floor); returns the new scale when the current one was below it
     setFloor(s) {
@@ -166,17 +203,21 @@ export function createWorldScaleController(cfg = {}) {
       for (let i = 1; i < L.length; i++) if (Math.abs(L[i] - s) < Math.abs(L[best] - s)) best = i;
       idx = Math.min(best, last); clearWindow(); recent = []; calm = 0; atLevel = 0; sinceUp = Infinity;
       hold = 0; holdNext = C.noGainHold; backoff = 1; settle = 0; verify = null; costs = []; cost = null; lastWin = null; probing = false; levelCost = {};
+      okAt = {}; upKnown = false; stuckT = 0; stuck = false; stuckWait = 0; busyFed = false;
     },
-    // ms: interval since the previous drawn frame. Returns the new scale on a change, else null.
-    feed(ms) {
+    // ms: interval since the previous drawn frame; busyMs (optional): the main thread's own time in this frame,
+    // from its start to the end of its drawing. Returns the new scale on a change, else null.
+    feed(ms, busyMs = 0) {
       if (!(ms > 0) || ms > C.hitchMs) return null; // a hitch or a hidden tab says nothing about the GPU
       const s = ms / 1000;
       t += s; n++; sum += ms;
       // a long frame out of calm play is a hitch: the catch-up frames after it are not counted (graceSecs)
       if (ms > target * C.graceOver && wasCalm && grace <= 0 && raw === 0 && !verify) { grace = C.graceSecs; recent = []; }
-      if (ms > target * C.late) { raw++; if (grace <= 0) late++; }
+      // late by the main thread's own work: the calm ends (raw), the GPU is not charged (late)
+      if (busyMs > 0) busyFed = true;
+      if (ms > target * C.late) { raw++; if (grace <= 0 && !cpuLate(busyMs)) late++; }
       grace = Math.max(0, grace - s);
-      hold = Math.max(0, hold - s); sinceUp += s;
+      hold = Math.max(0, hold - s); sinceUp += s; stuckWait = Math.max(0, stuckWait - s);
       if (t < C.window) return null;
       return windowDone(t);
     },

@@ -64,6 +64,19 @@ function surfaceKinds(g) {
   return kind;
 }
 
+// Ground height where a point of the play area is lawn (a grass terrace cell that is not a closed yard), else
+// null: the turf mask's source (src/turf.js, bound by src/oceanpark_runtime.js).
+let lawnKinds = null;
+export function parkLawnAt(x, z) {
+  const g = oceanparkGround();
+  if (!g.inPlay(x, z)) return null;
+  if (!lawnKinds) lawnKinds = surfaceKinds(g);
+  const i = Math.floor((x - g.x0) / g.cx), j = Math.floor((z - g.z0) / g.cz);
+  if (i < 0 || j < 0 || i >= g.nx || j >= g.nz) return null;
+  const q = j * g.nx + i;
+  return lawnKinds[q] === 1 && !g.closed[q] ? G.baseY + g.level[q] * G.step : null;
+}
+
 // Subtract open intervals `cuts` ([[a, b], ...]) from [s0, s1] -> remaining railing segments.
 function subtractGaps(s0, s1, cuts) {
   let segs = [[s0, s1]];

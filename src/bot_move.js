@@ -9,6 +9,7 @@ import { botCrouchStep } from './bot_rules.js';
 import { length2 } from './bot_math.js';
 import { AI, NOISE, PLAYER, damp } from './config.js';
 import { DEFAULT_EXPAND } from './nav.js';
+import { PATH_PENDING } from './nav_search.js';
 import { botSlideMove } from './bot_slide.js';
 import { botMoveMul } from './bot_special.js';
 import { steerApart } from './bot_team.js';
@@ -49,17 +50,22 @@ export function evasiveWeave(vx, vz, time, seed, gain, out) {
 }
 
 export function setPath(bot, node) {
-  const g = bot.game, sq = g.squad, large = !!(g.map && g.map.large);
-  if (sq && sq.grantPath && !sq.grantPath(large)) { bot.pathWant = node; return true; } // queued: keep the old path a frame
-  bot.pathWant = null;
+  const g = bot.game, sq = g.squad, nav = g.nav, large = !!(g.map && g.map.large);
   const reuse = bot.routeBuffer || (bot.routeBuffer = { nodes: [], path: [], pool: [] });
-  const b = bot.body;
   // Hold hops short distances and wanders on a failed route (src/dom_bot_goal.js), so it keeps the tight
-  // default cap and its deterministic sim; every other mode uses the map's cap (large maps raise it).
-  const cap = g.mode === 'hold' ? DEFAULT_EXPAND : undefined;
-  const from = b.onGround ? offGridStart(g.nav, g.physics, b) : null; // feet off the grid: walk to it first
-  const path = from ? g.nav.findPath(from.x, from.h, from.z, node.x, node.h, node.z, cap, reuse)
-    : g.nav.findPath(b.x, b.y, b.z, node.x, node.h, node.z, cap, reuse);
+  // default cap and its deterministic sim; every other mode uses the map's cap (large maps raise it) and
+  // spreads a long search over frames (src/nav_search.js: a route over the largest map is 10-25 ms at once).
+  const hold = g.mode === 'hold', cap = hold ? DEFAULT_EXPAND : undefined;
+  const sliced = !hold && !!sq && Number.isFinite(sq.frame) && !!nav.findPathSliced;
+  if (sliced && nav.pathBusy(reuse, sq.frame)) { bot.pathWant = node; return true; } // another bot's search is under way
+  if (sq && sq.grantPath && !sq.grantPath(large)) { bot.pathWant = node; return true; } // queued: keep the old path a frame
+  const b = bot.body;
+  const from = b.onGround ? offGridStart(nav, g.physics, b) : null; // feet off the grid: walk to it first
+  const sx = from ? from.x : b.x, sy = from ? from.h : b.y, sz = from ? from.z : b.z;
+  const path = sliced ? nav.findPathSliced(sx, sy, sz, node.x, node.h, node.z, cap, reuse, sq.frame)
+    : nav.findPath(sx, sy, sz, node.x, node.h, node.z, cap, reuse);
+  if (path === PATH_PENDING) { bot.pathWant = node; return true; } // not known yet: keep the old path, go on next frame
+  bot.pathWant = null;
   bot.path = path;
   bot.pi = path && path.length > 1 && !from ? 1 : 0;
   return !!path;

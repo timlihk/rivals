@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { turnProfile, wallFace } from './town_shapes.js';
 import { inscription } from './town_graphics.js';
 import { registryOf } from './destruct_registry.js';
-import { townDresser, townBedroom } from './town_models.js';
+import { townDresser, townBedroom, townLit, townFull } from './town_models.js';
+import { ROOM, curtains, sideTable, bed, rugPattern } from './town_room_kit.js';
 
 const reverse = { '+x': '-x', '-x': '+x', '+z': '-z', '-z': '+z' };
 function roomStock(M) {
@@ -15,6 +16,8 @@ function roomStock(M) {
     slip: M.plain('salt glaze', 0xc3b596, { roughness: 0.39 }),
     cork: M.surface('timber', 0xd1b592),
   };
+  // the room's daylight reaches the glass and glaze as it does the walls (they stood as black shapes on the shelf)
+  for (const k of ['glass', 'honey', 'slip']) townLit(M.stock[k]);
   return M.stock;
 }
 export function pantry(b, M, side, face, a0, a1, ops, seed) {
@@ -107,9 +110,17 @@ export function clearSpan(a0, a1, ops) {
 // dresser with its plate rack downstairs, a wardrobe and a framed picture upstairs. y0: the floor.
 export function furnish(b, M, side, face, a0, a1, ops, y0, seed) {
   const { span, centre } = clearSpan(a0 + 0.4, a1 - 0.4, ops);
+  const inner = face - (side[0] === '+' ? 1 : -1) * 0.3, rich = townFull();
+  if (rich) for (const op of ops) if (op.y > 0) curtains(wallFace(b, reverse[side], inner, op.c), M, op, y0, seed + Math.round(op.c * 3));
   if (span < 1.5) return;
-  const A = roomStock(M), F = wallFace(b, reverse[side], face - (side[0] === '+' ? 1 : -1) * 0.3, centre);
+  const A = roomStock(M), F = wallFace(b, reverse[side], inner, centre);
   const carcass = M.surface('timber', seed % 2 ? 0x90735f : 0xc3aa80);
+  // one wall in three carries a different piece (desktop tiers): a side table with chairs downstairs, a bed upstairs
+  if (rich && seed % 3 === 0 && span >= (y0 < 1 ? ROOM.table.span : ROOM.bed.span)) {
+    if (y0 < 1) sideTable(F, M, A, y0, seed, span);
+    else bed(F, M, y0, seed, span);
+    return;
+  }
   if (y0 < 1) {
     // the scanned cabinet where its model is there (src/town_models.js), else the box-built carcass
     const scanned = townDresser(F, y0, seed, span);
@@ -151,8 +162,10 @@ export function lampAndRug(b, M, x, z, yFloor, yCeil, seed) {
   const reg = registryOf(b);
   if (reg) reg.decor('lampFit', reg.capture(() => b.add(M.lampLit, new THREE.SphereGeometry(0.045, 8, 6).translate(x, yFloor + 2.33, z))));
   else b.add(M.lampLit, new THREE.SphereGeometry(0.045, 8, 6).translate(x, yFloor + 2.33, z));
-  const turn = seed % 2 ? [2.3, 1.5] : [1.5, 2.3];
-  b.add(M.surface('plaster', 0x9a6f5c), new THREE.BoxGeometry(turn[0], 0.006, turn[1]).translate(x, yFloor + 0.005, z));
-  b.add(M.surface('plaster', 0xd0bba2), new THREE.BoxGeometry(turn[0] - 0.3, 0.007, turn[1] - 0.3).translate(x, yFloor + 0.005, z));
-  b.add(M.surface('plaster', 0x607373), new THREE.BoxGeometry(turn[0] - 0.7, 0.008, turn[1] - 0.7).translate(x, yFloor + 0.005, z));
+  const turn = seed % 2 ? [2.3, 1.5] : [1.5, 2.3], R = ROOM.rug[Math.abs(seed) % ROOM.rug.length];
+  // a woven rug: a dark border, a pale band and a warm field (the old dark middle read as a hole in the floor)
+  b.add(M.surface('plaster', R[0]), new THREE.BoxGeometry(turn[0], 0.006, turn[1]).translate(x, yFloor + 0.005, z));
+  b.add(M.surface('plaster', R[1]), new THREE.BoxGeometry(turn[0] - 0.16, 0.007, turn[1] - 0.16).translate(x, yFloor + 0.005, z));
+  b.add(M.surface('plaster', R[2]), new THREE.BoxGeometry(turn[0] - 0.36, 0.008, turn[1] - 0.36).translate(x, yFloor + 0.005, z));
+  if (townFull()) rugPattern(b, M, x, yFloor, z, turn, R);
 }

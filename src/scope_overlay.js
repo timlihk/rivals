@@ -25,6 +25,7 @@ import { ReticleLayer } from './reticle_shader.js';
 import { RETICLE_IDS, reticleSpec } from './reticle_spec.js';
 
 // which reticle spec an OPTICS.sights entry shows; sights not listed here (iron) have no overlay reticle
+const RETICLE_CLIP = 0.985; // of the lens radius: inside the soft edge of the glass
 const SIGHT_RETICLE = { dot: 'dot', holo: 'holo', bdc: 'bdc', mildot: 'mildot', mildot_hash: 'mildot_hash' };
 
 /**
@@ -281,6 +282,9 @@ export class ScopeOverlay {
       ? fovForMagnification(f.focusMag) : f.fovDeg || OPTICS.baseFovDeg;
     r.pxPerMrad = pxPerMrad(fov, this.deviceHeight) * this.reticleScale;
     r.cx = this.deviceWidth / 2; r.cy = this.deviceHeight / 2;
+    // a tube's stadia end at the glass: the posts run to the lens edge and are cut there
+    r.lensPx = v.radius * this.deviceHeight;
+    r.clipPx = this.sight && this.sight.overlay ? r.lensPx * RETICLE_CLIP : 0;
     this.reticle.update(r);
   }
 
@@ -314,6 +318,19 @@ export class ScopeOverlay {
     this.reticle.render(target || null);
     r.setRenderTarget(prevTarget);
     r.autoClear = prevAuto;
+  }
+
+  /**
+   * The uniforms the in-game scope picture reads (installScopeGrade): this overlay's own, so update() drives
+   * the display pass too. `alpha` is the caller's: it is 0 whenever no tube is up.
+   * @param {{ value: number }} alpha
+   */
+  gradeUniforms(alpha) {
+    const u = this.u;
+    return {
+      uAspect: u.uAspect, uRadius: u.uRadius, uShadow: u.uShadow, uPupil: u.uPupil, uAlpha: alpha,
+      uBlur: u.uBlur, uPeripheryDark: u.uPeripheryDark, uTubeDark: u.uTubeDark, uRim: u.uRim,
+    };
   }
 
   /** Compile all tier programs now instead of on the first aimed frame. */

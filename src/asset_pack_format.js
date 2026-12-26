@@ -76,7 +76,7 @@ export const ASSET_PACK_CONFIG = Object.freeze({
     weaponsHdPrefix: 'weapons-hd-',
   }),
   maps: Object.freeze(['pier', 'bridge', 'port', 'town', 'hkcentral', 'namwai', 'oceanpark', 'school', 'peak']),
-  vehicleMaps: Object.freeze(['bridge', 'port', 'hkcentral', 'namwai']),
+  vehicleMaps: Object.freeze(['bridge', 'port', 'hkcentral', 'namwai', 'peak']),
   qualities: Object.freeze(['low', 'medium', 'high', 'ultra']),
 });
 

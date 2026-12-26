@@ -34,7 +34,8 @@ export const GROUPS = [
     + range('fov', FOV_BOUNDS.min, FOV_BOUNDS.sliderMax, 1)
     + select('fullscreen', FULLSCREEN, FS)
     + select('dynRes', DYNRES_OPTS, DESKTOP)
-    + check('lensFx') + check('dof') + check('batterySaver') + check('showFps') // no TAA row: ?taa=on (src/settings_load.js)
+    + check('keepQuality', ' desktop-only')
+    + check('lensFx') + check('dof') + check('batterySaver') + check('showFps') // no TAA row: ?taa=off (src/settings_load.js)
     + `<p class="tip" id="homescreen" ${dt('homescreen')}>${t('homescreen')}</p>`],
   ['sound', 'gSound', () => range('vol', 0, 1, 0.05) + check('voice') + range('voiceVol', 0, 1, 0.05) + check('callouts') + check('captions')],
   ['access', 'gAccess', () => select('cameraMotion', CAMERA_MOTION)

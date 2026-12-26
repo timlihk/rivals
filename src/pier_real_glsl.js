@@ -3,7 +3,7 @@
 // runs only once the scan's fade (pk<key>_on) has started. Library names: pk<key>At / Hex
 // (src/peak_real_glsl.js). A scan's relief reaches the light as a slope: prSlope turns a tangent normal into
 // the screen-space height differential the pier's microNormal takes (pierSlope).
-import { PIER_BOX } from './pier_real_config.js';
+import { PIER_BOX, PIER_RELIEF_FADE } from './pier_real_config.js';
 
 const f = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
@@ -86,18 +86,21 @@ if(prWallK>0.){ pierRough=mix(pierRough,min(pierRough,prWallR),prWallK*(1.-tide)
 export const PR_PAINT = `
 { vec2 m=upright>.5 ? (abs(faceN.x)>abs(faceN.z) ? vec2(pos.z,pos.y) : vec2(pos.x,pos.y)) : pos.xz;
   vec2 mdx=dFdx(m), mdy=dFdy(m);
+  // relief smaller than a few pixels only glints in low sun (the gantry legs seen from the far end): it fades out
+  float prFine=1.-smoothstep(${f(PIER_RELIEF_FADE[0])},${f(PIER_RELIEF_FADE[1])},length(mdx)+length(mdy));
 #ifdef PK_REAL_prhull
   { float k=pkprhull_on*(1.-float(PIER_CORR)); if(k>0.){ float T=pkprhullT;
     pkRS r=pkprhullAt(m*T,mdx*T,mdy*T);
     diffuseColor.rgb*=mix(vec3(1.),clamp(r.col,.4,1.22)*(.72+.28*r.ao),k*.8); // capped: the scan's bare chips sparkle on a far girder
     pierRough=mix(pierRough,clamp(pierRough+(r.rough-.6)*.7,.12,1.),k);
-    pierSlope+=prSlope(r.nrm,mdx,mdy,k); } }
+    pierSlope+=prSlope(r.nrm,mdx,mdy,k*prFine); } }
 #endif
 #ifdef PK_REAL_prrust
   if(PIER_CORR==0){ float T=pkprrustT, gather=clamp(1.2*rust+.6*max(run,weep)+.25*smoothstep(.7,.95,wash)+.8*hullTide*smoothstep(.3,.7,wash),0.,1.);
     // past 50 m the scan's blooms are smaller than a pixel and only sparkle (the far shed's doors): the family's own rust carries on
     gather*=1.-smoothstep(50.,95.,length(vViewPosition));
-    prRust(m*T+floor(m.y*T*.5)*.43,mdx*T,mdy*T,gather,diffuseColor.rgb,pierRough,pierSlope,mdx,mdy); }
+    vec2 rs=vec2(0.);
+    prRust(m*T+floor(m.y*T*.5)*.43,mdx*T,mdy*T,gather,diffuseColor.rgb,pierRough,rs,mdx,mdy); pierSlope+=rs*prFine; }
 #endif
 }
 `;

@@ -145,3 +145,31 @@ test('ground flames: quads only for patches that still have fuel, strength falli
   flames.update(1 / 60, many, () => 1, cam);
   assert.equal(flames.quads, 4 * (per + 1), 'never more than the pool');
 });
+
+test('wall flames: licks lie in the wall plane and climb it, with no pool, and the wall keeps a soot smear', async () => {
+  const { BurnFlames } = await import('../src/fx_burn_flames.js');
+  const W = G.flames.wall, flames = new BurnFlames(4), cam = { position: V(0, 1.6, 6) };
+  // a wall facing +x at x = 2
+  flames.update(1 / 60, [{ on: true, x: 2, y: 1.2, z: 0, nx: 1, ny: 0, nz: 0, seed: 3 }], () => 1, cam);
+  assert.equal(flames.quads, W.per, 'licks only');
+  const P = flames.pos.array, A = flames.att.array;
+  for (let v = 0; v < W.per * 4; v++) {
+    assert.ok(A[v * 4 + 1] >= 0, 'no pool quad');
+    assert.ok(P[v * 3] >= 2 && P[v * 3] < 2 + W.off + 0.05, `every vertex just off the wall (${P[v * 3]})`);
+  }
+  let top = -Infinity, low = Infinity, zmin = Infinity, zmax = -Infinity;
+  for (let v = 0; v < W.per * 4; v++) { top = Math.max(top, P[v * 3 + 1]); low = Math.min(low, P[v * 3 + 1]); zmin = Math.min(zmin, P[v * 3 + 2]); zmax = Math.max(zmax, P[v * 3 + 2]); }
+  assert.ok(top - low > 0.9 && top > 1.9, 'they climb the wall');
+  assert.ok(zmax - zmin > 0.8 && zmax - zmin < 2.6, 'spread along it');
+  const marks = [];
+  const fx = { quality: 'high', particles: { spawn() {} }, decal: (p, nx, ny, nz, size, tex) => marks.push({ nx, ny, size, tex }), soot: 'soot', scorchFloor: () => marks.push({ floor: true }), blastFloor: () => null };
+  const burns = new BurnPatches(fx);
+  burns.smear = 'smear'; // the texture needs a canvas: drawn in the page only
+  burns.feed(V(2, 1.2, 0), { nx: 1, ny: 0, nz: 0 });
+  assert.equal(marks.length, 1);
+  assert.ok(marks[0].nx === 1 && marks[0].tex === 'smear' && marks[0].size > 1.5 && marks[0].size < 3);
+  burns.feed(V(2, 1.3, 0.1), { nx: 1, ny: 0, nz: 0 });
+  assert.equal(marks.length, 1, 'a patch that is fed again leaves no second smear');
+  burns.feed(V(9, 0, 0), { nx: 0, ny: 1, nz: 0 });
+  assert.equal(marks[1].floor, true);
+});

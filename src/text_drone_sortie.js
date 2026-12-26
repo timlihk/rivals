@@ -2,9 +2,9 @@
 // The Settings row and the help row of the boost key are in src/keybind_text.js and src/help_data.js.
 export const DRONE_SORTIE_TEXT = {
   en: {
-    classicDrone: 'Classic drone (5 minutes, 200 rounds, 10 a match)',
+    classicDrone: 'Classic drone (automatic gun, no boost, 10 a match)',
     droneBoost: '{key} BOOST', droneBoostWait: 'BOOST {n}s', droneBoostOn: 'BOOSTING',
-    droneBoostButton: 'BOOST',
+    droneBoostButton: 'BOOST', droneRecallKey: '{key} RECALL', droneRecallHint: '[{key}]', pilotBody: 'YOUR BODY {n} m',
     droneBody: 'BODY {n}', droneHull: 'HULL {n}', droneWait: 'DRONE READY IN {n}s',
     dronesDive: 'DRONE DIVING AT YOU', dronesDiveBody: 'DRONE DIVING AT YOUR BODY',
     dronesBodyHit: 'YOUR BODY IS HIT: RECALL',
@@ -14,9 +14,9 @@ export const DRONE_SORTIE_TEXT = {
     dronesDown: 'DRONE DOWN', dronesLostShot: 'DRONE SHOT DOWN', dronesLostBattery: 'BATTERY EMPTY: DRONE LOST',
   },
   zh: {
-    classicDrone: '经典无人机（5 分钟、200 发、每场 10 架）',
+    classicDrone: '经典无人机（机枪全自动、没有加速、每场 10 架）',
     droneBoost: '{key} 加速', droneBoostWait: '加速 {n}秒', droneBoostOn: '加速中',
-    droneBoostButton: '加速',
+    droneBoostButton: '加速', droneRecallKey: '{key} 召回', droneRecallHint: '[{key}]', pilotBody: '你的本体 {n} 米',
     droneBody: '本体 {n}', droneHull: '机身 {n}', droneWait: '无人机 {n}秒后可用',
     dronesDive: '无人机正向你俯冲', dronesDiveBody: '无人机正俯冲你的本体',
     dronesBodyHit: '本体中弹：快召回',

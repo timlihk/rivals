@@ -1,6 +1,6 @@
 // The waves of Co-op Survival (pure): how many enemies, which kinds and how strong.
 //   waveKind(n, drones)                    'mixed' | 'rush' | 'marks' | 'drones' | 'leader' | 'heavy' | 'final'
-//   hasBeacon(n)                           this wave has a beacon to charge (COOP.beacon)
+//   hasBeacon(n)                           this wave has a beacon to charge (COOP.beacon); beaconMul(n): its size factor
 //   waveSize(n, humans, kind, more)        enemies in the wave (more: a beacon wave's multiplier)
 //   aliveMax(n, humans)                    of them on the field at once
 //   planWave(n, { humans, base, drones, rnd }) -> { n, kind, queue: [{ kind, diff }] }  in order of arrival
@@ -21,6 +21,12 @@ export function waveSize(n, humans = 1, kind = 'mixed', more = 1) {
 }
 
 export const hasBeacon = (n) => !!COOP.beacon && COOP.beacon.waves.includes(n);
+// how much bigger this wave is for having a beacon (COOP.beacon.sizeMul: one number, or one per beacon wave)
+export function beaconMul(n) {
+  if (!hasBeacon(n)) return 1;
+  const m = COOP.beacon.sizeMul, i = COOP.beacon.waves.indexOf(n);
+  return Array.isArray(m) ? m[Math.min(i, m.length - 1)] ?? 1 : m;
+}
 
 export function aliveMax(n, humans = 1) {
   const base = COOP.alive[Math.min(COOP.alive.length, Math.max(1, n)) - 1];
@@ -34,6 +40,9 @@ export function pickDiff(level, rnd) {
   const normal = level < COOP.normalFrom ? 0 : clamp01((level - COOP.normalFrom + 1) / (COOP.normalFull - COOP.normalFrom + 1));
   return rnd() < normal ? 'normal' : 'easy';
 }
+
+// a room set to TRAINEE meets TRAINEE soldiers where a ROOKIE room meets ROOKIE ones (the rest of the wave plan is the same)
+const lowest = (d, base) => (d === 'easy' && base === 'trainee' ? 'trainee' : d);
 
 // the kinds of a wave of `size` enemies, in order of arrival
 function kindsOf(kind, n, size) {
@@ -52,9 +61,9 @@ function kindsOf(kind, n, size) {
 
 export function planWave(n, { humans = 1, base = 'easy', drones = true, rnd = Math.random } = {}) {
   const kind = waveKind(n, drones), level = n + (COOP.baseLevel[base] ?? 0);
-  const queue = kindsOf(kind, n, waveSize(n, humans, kind, hasBeacon(n) ? COOP.beacon.sizeMul : 1)).map((k) => {
+  const queue = kindsOf(kind, n, waveSize(n, humans, kind, beaconMul(n))).map((k) => {
     const d = pickDiff(level, rnd);
-    return { kind: k, diff: k === 'leader' && d === 'easy' && level >= COOP.leaderNormal ? 'normal' : d };
+    return { kind: k, diff: lowest(k === 'leader' && d === 'easy' && level >= COOP.leaderNormal ? 'normal' : d, base) };
   });
   return { n, kind, queue, beacon: hasBeacon(n), final: kind === 'final' };
 }
@@ -84,7 +93,7 @@ export function leaderBackup({ hp, called, base = 'easy', wave = 1, room = Infin
   const at = steps[Number(called) || 0];
   if (!B || at === undefined || !(hp > 0) || hp > at || !Array.isArray(names)) return [];
   const level = wave + (COOP.baseLevel[base] ?? 0);
-  return names.slice(0, Math.max(0, room)).map((kind) => ({ kind, diff: pickDiff(level, rnd) }));
+  return names.slice(0, Math.max(0, room)).map((kind) => ({ kind, diff: lowest(pickDiff(level, rnd), base) }));
 }
 
 // how much bigger than an ordinary soldier this kind is drawn (hit volumes follow the drawn body)

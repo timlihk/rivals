@@ -210,3 +210,61 @@ test('during the countdown only frames that are late throughout lower the resolu
   const b = createScaleController({ start: 1 });
   assert.ok(strict(b, () => 33.3, 3).length >= 2, 'a GPU that misses every refresh is met before the fight starts');
 });
+
+// ---- late frames and what limits them
+const S = RENDER.scale;
+
+test('a scale that held the frame rate is returned to after a burst, without a cost reading', () => {
+  // pier on the tablet preset: on time at full scale, a handful of late frames at 110 s, 0.92 for the rest of the match
+  const c = createScaleController({ start: 1 });
+  run(c, B, 30, (i) => { if (i % 90 === 0) c.measure(24); }); // the probe over-reads: 24 ms with every frame on time
+  assert.equal(c.scale, 1);
+  assert.equal(c.proven, 1);
+  run(c, (i) => (i % 3 === 0 ? 33.3 : B), 1.2, (i) => { if (i % 30 === 0) c.measure(24); }); // the burst
+  const low = c.scale;
+  assert.ok(low < 1, 'stepped down in the burst');
+  const back = run(c, B, 40, (i) => { if (i % 90 === 0) c.measure(24); });
+  assert.equal(c.scale, 1, 'back at full scale: ' + JSON.stringify(back));
+  for (let i = 1; i < back.length; i++) assert.ok(back[i] > back[i - 1], 'only up: ' + JSON.stringify(back));
+});
+
+test('a return that fails waits twice as long the next time', () => {
+  const c = createScaleController({ start: 1 });
+  run(c, B, 15);
+  // from here on full scale is too much: late frames whenever the scale is 1
+  const times = [];
+  let t = 0, prev = c.scale;
+  for (let i = 0; i < 60 * 480; i++) {
+    const ms = c.scale > 0.95 ? 33.3 : B;
+    c.feed(ms); t += ms / 1000;
+    if (c.scale > 0.95 && prev <= 0.95) times.push(+t.toFixed(1)); // a return to full scale
+    prev = c.scale;
+  }
+  assert.ok(times.length >= 2 && times.length <= 6, 'a few returns in eight minutes: ' + JSON.stringify(times));
+  for (let i = 2; i < times.length && times[i] - times[i - 1] < 100; i++) assert.ok(times[i] - times[i - 1] > (times[i - 1] - times[i - 2]) * 1.4, 'spacing grows: ' + JSON.stringify(times));
+});
+
+test('late frames the main thread caused do not lower the resolution, reading or not', () => {
+  // DevTools CPU x4 on Central: 33 ms frames with 20 ms of them in the page's own update and render
+  const c = createScaleController({ start: 1 });
+  let t = 0;
+  for (let i = 0; i < 30 * 30; i++) { assert.equal(c.feed(33.3, false, 20), null); t += 33.3; }
+  assert.equal(c.scale, 1);
+  const d = createScaleController({ start: 1 });
+  for (let i = 0; i < 30 * 30; i++) { if (i % 45 === 0) d.measure(22); d.feed(33.3, false, 20); } // even with a high reading
+  assert.equal(d.scale, 1, 'two costly readings do not count frames the CPU made late');
+  const e = createScaleController({ start: 1 });
+  for (let i = 0; i < 60; i++) e.feed(33.3, false, 4); // the same intervals with the main thread idle: the GPU's
+  assert.ok(e.scale < 1);
+});
+
+test('a fresh reading under the budget holds the scale; one at the budget does not', () => {
+  const c = createScaleController({ start: 1 });
+  let t = 0;
+  c.measure(B * 0.62);
+  const steps = run(c, () => { t += 33.3; if (t >= S.probeEvery * 1000) { t = 0; c.measure(B * 0.62); } return 33.3; }, 20, null);
+  assert.deepEqual(steps, [], 'about 10 ms of GPU, the scale fell to 0.55');
+  const d = createScaleController({ start: 1 });
+  d.measure(B * 0.95);
+  assert.ok(run(d, 33.3, 1).length >= 1);
+});

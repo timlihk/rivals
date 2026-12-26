@@ -17,7 +17,7 @@ for (const key of MAP_ORDER) {
 }
 
 test('a weak player with the buddy gets past the first three waves, and the run does end', () => {
-  const runs = ['pier', 'town', 'peak', 'school'].flatMap((k) => [1, 2].map((s) => playCoop(k, { seed: s * 101, skill: 'easy', seconds: 1800 })));
+  const runs = ['pier', 'town', 'peak', 'school'].flatMap((k) => [1, 2].map((s) => playCoop(k, { seed: s * 101, skill: 'easy', seconds: 3000 })));
   assert.ok(runs.every((r) => r.over));
   const waves = runs.map((r) => r.wave).sort((a, b) => a - b);
   assert.ok(waves[0] >= 3, waves.join());

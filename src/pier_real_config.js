@@ -37,3 +37,7 @@ export const PIER_REAL_FAMILY = Object.freeze({
 // Tuning of the snippets. flutes: pressed flutes across the container scan; deckPitch: flute pitch (m) of the
 // deck boxes' own sheet (src/props_container.js); phase: where the scan's first flute starts, in flutes.
 export const PIER_BOX = Object.freeze({ flutes: 7, deckPitch: 0.25, phase: 0.05, wear: 0.85 });
+
+// Painted steel: the scans' relief fades out between these on-screen footprints (metres of surface a pixel,
+// summed over both screen axes): about 12 m to 30 m away at 900 lines.
+export const PIER_RELIEF_FADE = Object.freeze([0.02, 0.05]);

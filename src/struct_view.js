@@ -77,7 +77,13 @@ export class StructView {
     this.group.add(this.warm);
     this.stats = { pieces: 0, loose: 0, puffs: 0 };
   }
-  setWarmVisible(on) { this.warm.visible = !!on; this.chunks.setWarmVisible(!!on); }
+  // (the warm frame also draws the sun's shadow pass with the break material in it: a two-sided caster takes a
+  // depth program of its own, which would otherwise be linked at the first collapse of the match)
+  setWarmVisible(on) {
+    this.warm.visible = !!on; this.warm.castShadow = !!on; this.chunks.setWarmVisible(!!on);
+    const sm = this.game.renderer && this.game.renderer.shadowMap;
+    if (on && sm) sm.needsUpdate = true;
+  }
   _tier(table) { return tierCap(table, this.game.qualityLevel || 'high', table.tablet); }
   // a broken colour of class cls: its core (a rendered wall's is brick), or `of` 'coat' / 'brick'. tint: the
   // colour the wall itself is drawn in (src/struct_tint.js): its coat has that colour, split timber a paler one
@@ -88,7 +94,10 @@ export class StructView {
     // (the fine rubble of a heap is half mortar and dust, whatever the wall was made of)
     if (of === 'dust') { const g = S.look.dust, m = (q) => q.map((v, i) => v * 0.45 + g[i] * 0.55); a = m(a); b = m(b); }
     const t = rnd(), k = (0.8 + rnd() * 0.35) * dark;
-    return [(a[0] + (b[0] - a[0]) * t) * k, (a[1] + (b[1] - a[1]) * t) * k, (a[2] + (b[2] - a[2]) * t) * k];
+    const c = [(a[0] + (b[0] - a[0]) * t) * k, (a[1] + (b[1] - a[1]) * t) * k, (a[2] + (b[2] - a[2]) * t) * k];
+    // nothing broken is white: a coat that came off a white wall is dusty and shows its underside
+    const top = Math.max(c[0], c[1], c[2]), cap = S.look.brightest;
+    return top > cap ? c.map((v) => v * cap / top) : c;
   }
   _set(key, mesh) {
     this.clear(key);
@@ -134,6 +143,12 @@ export class StructView {
         const size = HL.size[0] + (HL.size[1] - HL.size[0]) * rnd() * rnd(), far = rnd() * rnd() * HL.spill;
         const d = rnd() < 0.5 ? w0 - far : w1 + far;
         lumpOf(G, w.cls, at(u0 - 0.25 + (u1 - u0 + 0.5) * rnd(), h.v0, d), size, rnd, colour);
+      }
+      // torn reinforcing bars lie bent among the pieces of a concrete wall
+      if (madeOf(w.cls)[0] === KIND.concrete && n > 4) for (let i = 0; i < HL.bars; i++) {
+        const far = 0.1 + rnd() * HL.spill * 0.6, a0 = at(u0 + (u1 - u0) * rnd(), h.v0 + 0.012, rnd() < 0.5 ? w0 - far : w1 + far), ang = rnd() * 6.283, len = 0.25 + rnd() * 0.45;
+        const mid = [a0[0] + Math.cos(ang) * len, a0[1] + 0.02 + rnd() * 0.1, a0[2] + Math.sin(ang) * len], rust = S.lining.rust.map((v) => v * (0.7 + rnd() * 0.6)), bend = ang + (rnd() - 0.5) * 1.6;
+        rod(G, a0, mid, S.lining.bar, rust); rod(G, mid, [mid[0] + Math.cos(bend) * len * 0.7, a0[1] + rnd() * 0.05, mid[2] + Math.sin(bend) * len * 0.7], S.lining.bar, rust);
       }
     }
     const reach = Math.abs(w1 - w0) + 0.15;
@@ -308,8 +323,7 @@ export class StructView {
   burst(pos, n, cls, scale, seed, floor, o = {}) {
     const g = this.game, fx = g.fx, rnd = makeRnd(seed * 97 + 11), C = S.chunk, span = o.span || [0.45 * scale, 0.45 * scale, 0.45 * scale];
     const count = Math.round(this._tier(S.thrown) * scale), top = o.top ?? pos.y + span[1];
-    const P = this.chunks.pools, cap = this._tier(S.chunkPool), shadow = this._tier(S.chunkShadow) > 0;
-    for (const pool of P) { pool.limit = Math.min(pool.cap, cap); pool.mesh.castShadow = shadow; }
+    this.chunks.tier((t) => this._tier(t));
     for (let i = 0; i < count; i++) {
       const late = rnd() < C.late, back = n && rnd() < C.back ? -1 : 1, size = C.size[0] + (C.size[1] - C.size[0]) * Math.pow(rnd(), 1.6) * Math.min(1.5, scale);
       const [kind, half, of] = chunkOf(cls, size, rnd), col = this._colour(cls, rnd, 0.8 + rnd() * 0.4, of, o.tint);
@@ -319,6 +333,17 @@ export class StructView {
       else { const a = rnd() * 6.283; _v.set(Math.cos(a) * sp * 0.6, 0, Math.sin(a) * sp * 0.6); }
       _v.y = late ? 0 : C.up[0] + (C.up[1] - C.up[0]) * rnd() * (n ? 1 : 0.5);
       this.chunks.throw(kind, _p, _v, half, col, floor, late ? C.lateFor * rnd() : 0, rnd);
+      this.stats.loose++;
+    }
+    // a few larger slabs of the wall among them: they leave slowly and lie where the wall stood
+    const big = scale >= 0.9 ? Math.round(this._tier(S.slabs) * Math.min(1.6, scale)) : 0, SL = S.slab2;
+    for (let i = 0; i < big; i++) {
+      const len = SL.size[0] + (SL.size[1] - SL.size[0]) * rnd(), wood = cls === 'wood', back = n && rnd() < 0.4 ? -1 : 1, sp = SL.speed[0] + (SL.speed[1] - SL.speed[0]) * rnd();
+      const half = wood ? [len * 1.6, 0.012 + rnd() * 0.01, 0.05 + rnd() * 0.05] : [len, SL.thick[0] + (SL.thick[1] - SL.thick[0]) * rnd(), len * (0.5 + rnd() * 0.4)];
+      _p.set(pos.x + (rnd() - 0.5) * 2 * span[0], pos.y + (rnd() - 0.2) * span[1], pos.z + (rnd() - 0.5) * 2 * span[2]);
+      if (n) _v.set(n.x * back * sp + (rnd() - 0.5) * 0.8, 0.3 + rnd() * 1.2, n.z * back * sp + (rnd() - 0.5) * 0.8);
+      else { const a = rnd() * 6.283; _v.set(Math.cos(a) * sp * 0.6, 0.2 + rnd(), Math.sin(a) * sp * 0.6); }
+      this.chunks.throw(wood ? 1 : 2, _p, _v, half, this._colour(cls, rnd, 0.75 + rnd() * 0.3, null, o.tint), floor, rnd() * 0.25, rnd);
       this.stats.loose++;
     }
     if (!fx || !fx.particles) return;

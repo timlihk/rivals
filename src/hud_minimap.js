@@ -7,6 +7,7 @@ import { rulesOf } from './rules.js';
 import { RAY } from './physics.js';
 import { TEAMS } from './soldier_config.js';
 import { injectMinimapCss } from './hud_minimap_css.js';
+import { PILOT_VIEW } from './config_drone_sortie.js';
 import {
   MINIMAP, MARKER, minimapRect, buildFootprint, bakeStaticLayer, createDrawState, drawMinimap,
 } from './hud_minimap_draw.js';
@@ -60,9 +61,23 @@ function getSlot(tr, id) {
   return s;
 }
 
+// The pilot of a spy drone looks at the map from the drone: it is the centre and gives the heading, and the
+// pilot's own body gets a marker (MARKER.body), which sits on the rim, towards home, when the body is off the map.
+export function pilotView(game) {
+  const s = PILOT_VIEW.minimap && game.specials && game.specials.feedActive && game.specials.feedActive() ? game.specials.slots.get(game.myId) : null;
+  return s && s.drone && s.drone.pos ? s.drone : null;
+}
+
 function resolveViewer(game, out) {
   const p = game.player;
   const sp = game.spectate;
+  const drone = pilotView(game);
+  out.body = !!drone && !!p?.body;
+  if (out.body) {
+    out.px = drone.pos.x; out.pz = drone.pos.z; out.yaw = drone.cam ? drone.cam.yaw || 0 : drone.yaw || 0;
+    out.id = game.roster ? game.roster.localId : 0;
+    return;
+  }
   if (sp && sp.active && sp.target && game.roster) {
     const c = game.roster.get(sp.target);
     if (c && c.ent && c.ent.alive && c.ent.body) {
@@ -76,7 +91,7 @@ function resolveViewer(game, out) {
   out.id = game.roster ? game.roster.localId : 0;
 }
 
-const _viewer = { px: 0, pz: 0, yaw: 0, id: 0 };
+const _viewer = { px: 0, pz: 0, yaw: 0, id: 0, body: false };
 
 /**
  * Sample firing and death transitions on every simulation tick (cheap O(N), zero allocations)
@@ -198,6 +213,10 @@ export function buildMarkers(tr, game, outState, now) {
   outState.pz = _viewer.pz;
   outState.yaw = _viewer.yaw;
   outState.markerCount = 0;
+  if (_viewer.body && game.player && game.player.body && outState.markers.length) { // first, so it always has a slot
+    const m = outState.markers[outState.markerCount++], b = game.player.body;
+    m.kind = MARKER.body; m.x = b.x; m.z = b.z; m.yaw = game.player.yaw || 0; m.team = -1; m.age = 0;
+  }
   if (!R || !R.list) return outState;
 
   const list = R.list;

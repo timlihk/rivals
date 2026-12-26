@@ -19,11 +19,17 @@ export const PHOTO_SKY_MAPS = Object.freeze(Object.keys(MAP_SUNS));
 //   map was tuned (measured on the plates themselves: tools/sky-calibrate.mjs)
 // blend: degrees above the horizon over which the photograph meets the map's fog colour
 // haze: warm tint of that low band toward the sun
+// away: the visible dome away from the sun, where the photograph at the gain above shows darker than the light it
+//   gives (a map whose look multiplies the sky light, Old Town's fill of 1.5, showed a navy dome over sunlit fronts).
+//   Seen only: the plate that lights the map and the reflections keep `gain`. gain: times the photograph there;
+//   horizon: added to it at the horizon band, falling to 1/e every `fall` degrees of elevation (a clear sky pales
+//   toward the horizon); desat: share of colour taken out (most low down); from / to: degrees from the sun over
+//   which it fades from whole to nothing, so the glow round the sun stays as photographed.
 export const PHOTO_SKY = Object.freeze({
   pier: { gain: 2.29, blend: 4, haze: 0.3 },
   port: { gain: 2.26, blend: 4, haze: 0.3 },
   bridge: { gain: 0.575, blend: 4, haze: 0.3 },
-  town: { gain: 1.27, blend: 5, haze: 0.4 },
+  town: { gain: 1.27, blend: 5, haze: 0.4, away: { gain: 2.2, horizon: 0.6, fall: 28, desat: 0.18, from: 80, to: 30 } },
   school: { gain: 0.282, blend: 4, haze: 0.3 },
   namwai: { gain: 0.285, blend: 4, haze: 0.3 },
   oceanpark: { gain: 2.7, blend: 4, haze: 0.3 },

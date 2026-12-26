@@ -211,11 +211,25 @@ export function farEdge(occ, x, zTop) {
   return null;
 }
 
+// A thing in the hand that is not part of the weapon (what a reloading hand brings: viewmodel_load.js), as occupancy
+// in the hand's axes about the grip point: a rod of radius r and half length `half` through the grip point, lying in
+// the palm plane along dir [x, y]; flat: its half width across, for a plate (a rod is as wide as it is thick).
+export function itemOcc(item) {
+  const dx = item.dir[0], dy = item.dir[1], r = item.r, h = item.half, w = item.flat || 0;
+  return (x, y, z) => {
+    const t = x * dx + y * dy;
+    if (t > h || t < -h) return false;
+    const a = Math.abs(x * dy - y * dx);
+    return w ? a <= w && Math.abs(z) <= r : a * a + z * z <= r * r;
+  };
+}
+
 // Fit a whole hand onto a grip. occ(x, y, z): occupancy in the hand's axes about the grip point.
-// style: { back, seat (default / fixed seat), fixedSeat, lean: [4], max, start, open, fixed: [[3] x 4],
+// style: { back, seat (default / fixed seat), fixedSeat, lean: [4], max, start, open, fixed: [[3] x 4], item (itemOcc),
 // trigger: [3] (index finger laid along the frame; used when trigger = true), thumb: {...} }.
 // Returns { back, seat, fingers: [[3] x 4], lean: [4], thumb: { dir, e, curls } }.
 export function fitGrip(hand, ts, style, occ, trigger) {
+  if (style.item) { const gun = occ, item = itemOcc(style.item); occ = (x, y, z) => item(x, y, z) || gun(x, y, z); }
   const lean = style.lean || [0.05, 0, -0.04, -0.1], zp = hand.palm.zPalm + (hand.palm.press || 0);
   let back = style.back ?? 0.08;
   let seat = style.fixedSeat ? style.seat : seatPalm(hand, ts, occ, back, style.seat ?? 0.03, style.need);
@@ -234,7 +248,7 @@ export function fitGrip(hand, ts, style, occ, trigger) {
     if (i === 0 && trigger && style.trigger) return capped(f, ts, lean[i], style.trigger, world);
     const r = closeFinger(f, ts, self, { max: style.max, start: style.start, lean: lean[i] });
     if (!r.hit[2] && r.hit[1]) r.curls[2] = Math.min(r.curls[2], r.curls[1] * 0.7);
-    if (!r.hit[0] && !r.hit[1] && !r.hit[2] && style.free) return style.free.slice();
+    if (!r.hit[0] && !r.hit[1] && !r.hit[2] && style.free) return (Array.isArray(style.free[0]) ? style.free[i] : style.free).slice();
     return r.curls.map((a, j) => Math.max((style.start || [0, 0, 0])[j], a * (1 - (style.open || 0))));
   });
   const shifted = (x, y, z) => world(x, y, z);

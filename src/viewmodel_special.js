@@ -4,6 +4,7 @@
 // rings), the loaded disc, the pod's rockets and lock screen, the held charge, its light and the detonator
 // button. Part names come from the builders (weapon_models_*.js).
 import { clamp, damp } from './config.js';
+import { FP_CHARGE } from './viewmodel_config.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
 const seg = (a, b, x) => smooth(clamp((x - a) / (b - a), 0, 1));
@@ -43,6 +44,14 @@ export function animateSpecial(ars, dt, st, m) {
   _o.charge = st.ammo > 0 && !(ars.chargeOut > 0) && !st.reloading; _o.press = ars.detonateT > 0;
   poseSpecialParts(m, _o);
   poseCharge(m, _o);
+  // the hand that holds a charge (it rides the part: viewmodel_grips.js follow.ride) goes down out of the picture
+  // when it is empty and brings the next one up, instead of waiting open and empty in the middle of the view
+  const c = m.parts.charge;
+  if (c) {
+    if (m.baseChargeY === undefined) m.baseChargeY = c.position.y;
+    m.chargeDown = damp(m.chargeDown || 0, _o.charge ? 0 : 1, _o.charge ? FP_CHARGE.up : FP_CHARGE.down, dt);
+    c.position.y = m.baseChargeY - FP_CHARGE.drop * smooth(clamp(m.chargeDown, 0, 1));
+  }
 }
 
 // energy cores, rings, disc, rockets, lock screen and the charge in hand

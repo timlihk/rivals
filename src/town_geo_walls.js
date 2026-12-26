@@ -5,6 +5,7 @@
 import { boxGeo, place } from './geo.js';
 import { longWalls, blockers, openGround } from './town_geo_foot.js';
 import { GEO_PIER, GEO_FOOT } from './config_town_geo.js';
+import { pierAllowed } from './town_spawn_walls.js';
 
 // Pier positions: { x, z, nx, nz, axis, h } on both long faces of each long wall, evenly spaced, on open ground.
 export function pierSpots(colliders, P = GEO_PIER) {
@@ -17,7 +18,7 @@ export function pierSpots(colliders, P = GEO_PIER) {
         const face = axis === 'x' ? (s < 0 ? c.minZ : c.maxZ) : (s < 0 ? c.minX : c.maxX);
         const nx = axis === 'x' ? 0 : s, nz = axis === 'x' ? s : 0;
         const x = axis === 'x' ? a : face, z = axis === 'x' ? face : a;
-        if (openGround(x + nx * 0.3, z + nz * 0.3, grid)) out.push({ x, z, nx, nz, axis, h });
+        if (openGround(x + nx * 0.3, z + nz * 0.3, grid) && pierAllowed(x, z)) out.push({ x, z, nx, nz, axis, h });
       }
     }
   }

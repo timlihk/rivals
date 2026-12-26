@@ -16,9 +16,10 @@ export const COOP = {
   firstRest: 5,          // s after FIGHT before wave 1
   rest: 12,              // s between waves
   // ---- wave size: round((base + perWave * (wave - 1)) * humansMul[humans]), at most max ----
-  size: { base: 3, perWave: 0.9, max: 26, leaderShare: 0.7 /* a leader brings fewer friends */, heavyShare: 0.7 /* so do the heavies */, humansMul: [1, 1, 1.2, 1.5, 1.8] },
+  size: { base: 3, perWave: 0.7 /* 0.9 until 2026-12-26 */, max: 26, leaderShare: 0.7 /* a leader brings fewer friends */, heavyShare: 0.7 /* so do the heavies */, humansMul: [1, 1, 1.2, 1.5, 1.8] },
   // enemies on the field at once, by wave (index 0 = wave 1; the last entry holds from there on), + per extra human
-  alive: [2, 2, 2, 3, 2, 3, 3, 3, 3, 3, 4],
+  // (2026-12-26: two at once in every wave; before: [2, 2, 2, 3, 2, 3, 3, 3, 3, 3, 4])
+  alive: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
   aliveExtra: 1,         // added when two or more humans play
   spawnGap: [2, 4],  // s between two arrivals
   // a kind for each wave: the opening ones by hand, then the cycle for ever
@@ -33,14 +34,17 @@ export const COOP = {
   winHold: 7,            // s the team celebrates on the field before the end screen
   winBonus: 2000,        // score for the mission
   // the last wave: one big leader that calls for help twice, and a full wave around it
-  finale: { backupAt: [0.66, 0.33], backup: ['rusher', 'heavy'], taken: 0.8 /* x the leader's own */, share: 0.8 /* of a full wave */ },
+  finale: { backupAt: [0.66, 0.33], backup: ['rusher', 'heavy'], taken: 0.95 /* x the leader's own; 0.8 until 2026-12-26 */, share: 0.8 /* of a full wave */ },
   // ---- the beacon: in these waves a ring lies near the team. People standing in it charge it; when it is full
   //      a shock wave takes every enemy of the wave. It is a short cut and a bonus, never a duty: the wave also
   //      ends the ordinary way. need: person-seconds; rate: people who count at once at most ----
-  beacon: { waves: [3, 8], radius: 5.5, dy: 3, need: 36, rate: 2, near: [6, 13], sizeMul: 1.5, points: 300, perWave: 50, markHide: 0 },
+  //      sizeMul: how much bigger a beacon wave is, per entry of `waves` (2026-12-26: wave 3 is an ordinary-sized
+  //      wave, and so is wave 8; both were 1.5: `sizeMul: 1.5` restores that). walk: the ring is never further to walk than
+  //      this times its straight distance (a ring across a wall or the water is not "near"; 0: no check)
+  beacon: { waves: [3, 8], radius: 5.5, dy: 3, need: 36, rate: 2, near: [6, 13], sizeMul: [1.0, 1.0], walk: 1.6, points: 300, perWave: 50, markHide: 0 },
   mixedHeavyFrom: 8,     // wave from which a mixed wave has a heavy among its soldiers
   // ---- strength of the enemies: level = wave + baseLevel[lobby difficulty of the red team] ----
-  baseLevel: { easy: 0, normal: 2, hard: 7 },
+  baseLevel: { trainee: -3, easy: -3, normal: 2, hard: 7 }, // (easy 0 until 2026-12-26: -3 keeps VETERAN soldiers out of a Rookie room until wave 8) // trainee: Rookie's waves, with TRAINEE soldiers where Rookie has ROOKIE ones
   normalFrom: 5, normalFull: 11, // level at which VETERAN enemies start to appear / all are at least VETERAN
   eliteFrom: 13, eliteFull: 24,  // the same for ELITE, up to eliteMax of them
   eliteMax: 0.6,
@@ -53,20 +57,20 @@ export const COOP = {
     pilot: { taken: 1.1, speed: 0.95, gun: null, points: 150 },
     leader: { taken: 0.3, speed: 0.9, gun: 'm4a1', points: 500, scale: 1.28 },
     // slow, tough, dangerous only close by (a shotgun), never hides: "keep your distance"
-    heavy: { taken: 0.55, speed: 0.74, gun: 'shotgun', points: 250, scale: 1.15 },
+    heavy: { taken: 0.7, speed: 0.74, gun: 'shotgun', points: 250, scale: 1.15 }, // taken 0.55 until 2026-12-26
   },
   sizes: true,           // false: every enemy has the ordinary body size (kinds.*.scale is ignored)
   // ---- the leader's fight: at this share of its health it calls these in once (false / []: it never does) ----
   boss: { backupAt: 0.5, backup: ['rusher', 'rusher'], markUp: 0.5 /* m the marker sits higher over a big body */ },
-  gentle: 2,             // the first waves...
+  gentle: 3,             // the first waves... (2026-12-26: 3, was 2)
   gentleTaken: 1.4,      // ...take this much more damage on top
   leaderNormal: 9,       // level from which a leader is at least VETERAN
   leaderTough: 0.94,     // a leader's taken is multiplied by this for every leader wave already seen
   leaderFloor: 0.18,
   headBonus: 50, clearBonus: 200, clearPerWave: 50, revivePoints: 200, // score
   // ---- the players: softer than a duel, by the waves' difficulty; and rest heals ----
-  playerTaken: { easy: 0.5, normal: 0.75, hard: 1 }, // damage multiplier
-  heal: { after: 4, rate: 10 }, // s without a hit, then health per second (players and the buddy)
+  playerTaken: { trainee: 0.35, easy: 0.4, normal: 0.75, hard: 1 }, // damage multiplier (easy 0.5 until 2026-12-26)
+  heal: { after: 3, rate: 14 }, // s without a hit, then health per second (players and the buddy); { after: 4, rate: 10 } until 2026-12-26
   // ---- a team-mate down ----
   reviveDist: 2.2, reviveDy: 1.8, // m, how close a rescuer stands
   reviveTime: 3,         // s standing there
@@ -74,6 +78,12 @@ export const COOP = {
   reviveHp: 70,          // health of a revived player (the breather brings everyone back with full health)
   lastStand: 30,         // s: with every human down the buddy bot has this long to reach one, then the run ends
   reviveWait: 3,         // s a revived player's page may take to stand up before the host counts it down again
+  // ---- the second chance (2026-12-26): the first `secondChance` times a mission the run would end (everybody
+  //      down, or the last stand run out), it does not: after secondChanceAfter s everyone who is down stands up
+  //      where they fell with secondChanceHp health. 0: off, the run ends as before ----
+  secondChance: 2,       // (1 at first, 2026-12-26 morning)
+  secondChanceAfter: 4,
+  secondChanceHp: 50,
   // ---- the buddy bot ----
   buddy: { diff: 'normal', taken: 0.45, near: 3, far: 7, leash: 12, protectRevive: 2 },
   // ---- where a wave comes from ----

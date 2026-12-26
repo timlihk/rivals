@@ -8,6 +8,10 @@
 // its textures uploaded (renderer.initTexture), and it is drawn once off-screen (vertex buffers, the
 // driver's pipeline state, its shadow pass). One model at a time, in slices on timers, so it also runs in
 // the menus and behind the round countdown.
+// In a match the timers stand still; the same queue is then worked from inside frames where a pause is not
+// felt (warmSlice: the start countdown, the respawn card), so a weapon picked mid-match has been drawn before
+// it is first held. The off-screen draw goes material by material, every mesh shown once (parts that only
+// appear later, such as a lens or a loaded bolt, included): a program's first use is what waits for its link.
 import * as THREE from 'three';
 import { runSlice, sliceMeter } from './slice_job.js';
 import { compileAsyncCapped } from './load_warm.js';
@@ -60,6 +64,43 @@ export function texturesOf(mat) {
   return out;
 }
 
+// The model's meshes grouped by the material(s) they are drawn with, for one off-screen draw per group. The
+// muzzle flash (vmKeep) is left out, as in warmKey.
+export function drawGroups(holder) {
+  const groups = new Map();
+  const visit = (o) => {
+    if (o.userData.vmKeep) return;
+    if (o.isMesh && o.material) {
+      const key = materialsOf(o).map((m) => m.id).join(',');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(o);
+    }
+    for (const c of o.children) visit(c);
+  };
+  visit(holder);
+  return [...groups.values()];
+}
+
+// Show only the meshes `only` of the model under holder: they and the groups above them are made visible, every
+// other mesh is taken off the camera's layers (its children still draw). Lights are not touched, so the
+// programs are the ones the model really uses. Returns the function that puts everything back.
+export function showOnly(holder, only) {
+  const keep = new Set(only), vis = [], masks = [];
+  const hide = (o) => {
+    if (o.userData.vmKeep) return;
+    if (o.isMesh && !keep.has(o)) { masks.push(o, o.layers.mask); o.layers.mask = 0; }
+    for (const c of o.children) hide(c);
+  };
+  hide(holder);
+  for (const mesh of only) {
+    for (let o = mesh; o && o !== holder; o = o.parent) if (!o.visible) { vis.push(o); o.visible = true; }
+  }
+  return () => {
+    for (const o of vis) o.visible = false;
+    for (let i = 0; i < masks.length; i += 2) masks[i].layers.mask = masks[i + 1];
+  };
+}
+
 class Warmer {
   constructor(ars) {
     const g = ars.game;
@@ -70,6 +111,7 @@ class Warmer {
     this.uploaded = new WeakMap(); // texture -> version uploaded
     this.job = null; // { id, key, steps, meter, t0, p0, waiting }
     this.rt = null;
+    this.idleUntil = 0; // warmSlice: nothing was stale at the last look, look again after this page time
     this.tick = this.tick.bind(this);
     setTimeout(this.tick, WARM.checkMs);
   }
@@ -94,9 +136,10 @@ class Warmer {
   }
 
   // The first model (in check order) whose key changed since it was last warmed becomes the job.
-  pick() {
+  pick(first = null) {
     const env = this.scene.environment, now = performance.now();
-    for (const id of warmOrder(this.ids, this.ars.slots, this.ars.current)) {
+    this.ids = Object.keys(this.models); // a pack weapon's model joins the list when it is installed
+    for (const id of warmOrder(this.ids, this.ars.slots, first || this.ars.current)) {
       const m = this.models[id], key = warmKey(m.holder, env);
       if (this.done.get(id) === key || now - (this.when.get(id) ?? -1e9) < WARM.gapMs) continue;
       const p = this.renderer.info.programs;
@@ -104,6 +147,32 @@ class Warmer {
       this.job.steps = this.steps(m, this.job);
       return;
     }
+  }
+
+  // One slice of the queue from inside a frame (warmSlice). Returns true while there is, or may be, more to do.
+  slice(budgetMs, first) {
+    const now = performance.now();
+    if (!this.job && now < this.idleUntil) return false;
+    try {
+      if (!this.job) this.pick(first);
+      if (!this.job) { this.idleUntil = now + WARM.checkMs; return this.pending() > 0; }
+      if (!this.job.waiting) {
+        const r = runSlice(this.job.steps, budgetMs);
+        this.job.meter.add(r.ms);
+        if (r.done) this.finish(true);
+      }
+    } catch (e) {
+      if (this.job) this.finish(false);
+    }
+    return true;
+  }
+
+  // How many models are not warm as they stand now (their key changed, or they were never warmed).
+  pending() {
+    const env = this.scene.environment;
+    let n = 0;
+    for (const id of this.ids) if (this.done.get(id) !== warmKey(this.models[id].holder, env)) n++;
+    return n;
   }
 
   // Compile mesh by mesh (each call only builds the programs that are missing), wait for the driver, upload
@@ -128,8 +197,15 @@ class Warmer {
       r.initTexture(t);
       yield;
     }
-    yield; // draw on a fresh slice so texture uploads and off-screen draw never stack in one frame
-    this.draw(m);
+    // each group on a slice of its own: texture uploads and first uses never stack in one frame
+    for (const group of drawGroups(m.holder)) { yield; this.draw(m, false, group); }
+  }
+
+  // The whole model, group by group, at once (behind the loading veil).
+  drawAll(m, withMuzzle = false) {
+    let first = true;
+    for (const group of drawGroups(m.holder)) { this.draw(m, withMuzzle && first, group); first = false; }
+    if (first) this.draw(m, withMuzzle);
   }
 
   // A 1x1 render target of the composer's format (the driver's pipeline state depends on it).
@@ -145,7 +221,9 @@ class Warmer {
 
   // One off-screen draw of the model alone in the view-model scene (its shadow pass included): vertex
   // buffers and the driver's pipeline objects are made now instead of in the frame it first shows.
-  draw(m, withMuzzle = false) {
+  // only: the meshes to draw (showOnly); without it the model as it is shown now.
+  draw(m, withMuzzle = false, only = null) {
+    const restore = only ? showOnly(m.holder, only) : null;
     const r = this.renderer, root = this.ars.root, cur = this.models[this.ars.current], prev = r.getRenderTarget();
     const flash = withMuzzle ? this.ars.muzzleFlash : null;
     const mf = flash ? flash.group : null, mfVis = mf ? mf.visible : false, mfParent = mf ? mf.parent : null;
@@ -173,6 +251,7 @@ class Warmer {
       if (shadow) shadow.needsUpdate = needs;
       root.visible = vis[0]; cur.holder.visible = vis[1]; m.holder.visible = vis[2];
       r.setRenderTarget(prev);
+      if (restore) restore();
     }
   }
 
@@ -194,6 +273,43 @@ export function startWarm(ars) {
   if (!g.deploying) ars.picture.warm();
   warmer = new Warmer(ars);
 }
+
+// One slice (about budgetMs) of the warm-up queue from inside a frame, for the stretches of a match where a
+// long frame is not felt: the start countdown (src/match_prep.js) and the respawn card (src/mode_tdm_life.js).
+// first: the weapon to take before the others (the one picked on the card). Returns true while there is more.
+export function warmSlice(ars, budgetMs = WARM.sliceMs, first = null) {
+  const g = ars?.game;
+  if (!warmer) {
+    if (!g?.renderer || !g.vmScene || !g.vmCamera || typeof g.renderer.compileAsync !== 'function') return false;
+    warmer = new Warmer(ars);
+  }
+  return warmer.slice(budgetMs, first && ars.models[first] ? first : null);
+}
+
+// A model that is not one of the Arsenal's view models (a pack weapon's view before it is installed, built by
+// src/warm_pickables.js): the same compile, texture upload and first draw. holder must be in the view-model
+// scene, under the Arsenal's root. Resolves false when the compile did not finish in deadlineMs.
+export async function warmLoose(ars, holder, deadlineMs = 1000) {
+  const g = ars?.game;
+  if (!g?.renderer || !g.vmScene || !g.vmCamera) return false;
+  if (!warmer) warmer = new Warmer(ars);
+  const r = g.renderer;
+  const ok = await compileAsyncCapped(r, holder, g.vmCamera, warmer.target(), deadlineMs, g.vmScene);
+  if (!ok || !holder.parent) return false; // not linked in time (a draw now would wait for it), or dropped meanwhile
+  holder.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    for (const mat of materialsOf(o)) for (const t of texturesOf(mat)) {
+      if (warmer.uploaded.get(t) === t.version) continue;
+      warmer.uploaded.set(t, t.version);
+      r.initTexture(t);
+    }
+  });
+  try { warmer.drawAll({ holder }); } catch { return false; }
+  return true;
+}
+
+// Models not warm as they stand (0: every weapon has been drawn in its present form). For the probes.
+export function warmPending() { return warmer ? warmer.pending() : -1; }
 
 // Kick off parallel KHR shader compilation for the active weapon's shared materials before
 // its CPU HD bake/fit runs behind the veil, so warmSlotsNow finds its programs already linked.
@@ -386,7 +502,7 @@ export function createWeaponWarmer(ars, ids) {
           }
         });
         try {
-          warmer.draw(m, false);
+          warmer.drawAll(m, false);
           warmer.done.set(id, key);
           warmer.when.set(id, performance.now());
           const p1 = r.info?.programs ? r.info.programs.length : 0;
@@ -423,7 +539,7 @@ export async function warmSlotsNow(ars, ids, deadlineMs = 3000) {
       r.initTexture(t);
     }
     try {
-      warmer.draw(m, !drewMuzzle);
+      warmer.drawAll(m, !drewMuzzle);
       drewMuzzle = true;
       warmer.done.set(id, key);
       warmer.when.set(id, performance.now());

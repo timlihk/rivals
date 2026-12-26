@@ -80,9 +80,10 @@ export function buildBridge(b, library, D) {
 
   // the banks the bridge joins (stone revetment, rolling ground, approach roads) and a skyline
   riverBanks(b, M);
-  for (const [x, z, w, h, d, t] of [[-72, -34, 18, 22, 16, 0], [-98, 22, 24, 30, 20, 1], [-62, 44, 14, 16, 14, 0.5], [76, -28, 20, 26, 18, 1], [102, 32, 26, 34, 22, 0], [64, 48, 16, 18, 14, 0.5], [-126, -60, 30, 40, 24, 0], [130, -70, 26, 46, 26, 1], [118, 80, 22, 28, 20, 0.5]]) {
-    officeBlock(b, M, x, z, w, h, d, t);
-    officeExtras(b, M, x, z, w, h, d, t, Math.round(x + z));
+  // [x, z, width, height, depth, seed]: the seed picks the kind of front, its colour and its bay (src/bridge_facade.js)
+  for (const [x, z, w, h, d, seed] of [[-72, -34, 18, 22, 16, 1], [-98, 22, 24, 30, 20, 2], [-62, 44, 14, 16, 14, 3], [76, -28, 20, 26, 18, 4], [102, 32, 26, 34, 22, 5], [64, 48, 16, 18, 14, 6], [-126, -60, 30, 40, 24, 7], [130, -70, 26, 46, 26, 8], [118, 80, 22, 28, 20, 9]]) {
+    officeBlock(b, M, x, z, w, h, d, seed);
+    officeExtras(b, M, x, z, w, h, d, seed, Math.round(x + z));
   }
 
   // pedestrian overpass across the carriageway

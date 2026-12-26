@@ -5,7 +5,7 @@
 // Built-in extra keys (arrows, ] / [, Right Shift) still work until an action claims them
 // (src/keybind_route.js), and the hints mention them only while they do.
 import { DEFAULT_BINDINGS } from './config_keybind.js';
-import { kt, formatKey, shortKey } from './keybind_text.js';
+import { kt, formatKey, shortKey, getKeybindLang } from './keybind_text.js';
 import { t as menuText } from './menu_text.js';
 
 const bOf = (bindings) => (bindings && typeof bindings === 'object' ? bindings : DEFAULT_BINDINGS);
@@ -78,12 +78,15 @@ export function formatHelpRowKeys(row, bindings) {
 }
 
 /** Desktop key names for the drone camera line (src/specials_hud.js); touch shows TAP for the dive.
- *  Called every frame: the result is kept until the bindings change. */
-let droneMemo = { b: null, touch: null, out: null };
+ *  recallKey also stands behind the red "RECALL" warnings (src/drone_alerts.js): the right mouse button reads as
+ *  words, since a new player does not know "RMB". Touch has its own RECALL button, so no key is named there.
+ *  Called every frame: the result is kept until the bindings or the language change. */
+let droneMemo = { b: null, touch: null, lang: null, out: null };
 export function droneHudHints(bindings, touch) {
-  const b = bOf(bindings);
-  if (droneMemo.b === b && droneMemo.touch === !!touch) return droneMemo.out;
-  const out = touch ? { fireKey: '', diveKey: 'TAP', climbKey: '', descendKey: '', bombKey: '', boostKey: '' } : {
+  const b = bOf(bindings), lang = getKeybindLang();
+  if (droneMemo.b === b && droneMemo.touch === !!touch && droneMemo.lang === lang) return droneMemo.out;
+  const out = touch ? { fireKey: '', diveKey: 'TAP', climbKey: '', descendKey: '', bombKey: '', boostKey: '', recallKey: '' } : {
+    recallKey: b.droneRecall === 'Mouse2' ? t('rightClick').toUpperCase() : sk(b, 'droneRecall'),
     fireKey: b.fire === 'Mouse0' ? '' : sk(b, 'fire'),
     diveKey: sk(b, 'droneDive'),
     climbKey: sk(b, 'droneClimb'),
@@ -91,7 +94,7 @@ export function droneHudHints(bindings, touch) {
     bombKey: sk(b, 'droneBomb'),
     boostKey: sk(b, 'droneBoost'),
   };
-  droneMemo = { b, touch: !!touch, out };
+  droneMemo = { b, touch: !!touch, lang, out };
   return out;
 }
 
@@ -102,6 +105,8 @@ export function grappleHudHint(nearLedge, kind, bindings, touch) {
 }
 
 export const nadeHudKey = (bindings) => '[' + sk(bOf(bindings), 'grenade') + ']';
+
+export const reloadHudKey = (bindings) => '[' + sk(bOf(bindings), 'reload') + ']';
 
 export const slotHudKeys = (bindings) => ['slot1', 'slot2', 'slot3'].map((id) => sk(bOf(bindings), id));
 

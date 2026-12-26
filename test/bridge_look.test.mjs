@@ -76,12 +76,12 @@ test('the stair pans and mid stringer stay inside the flight and add no collider
 test('every side face of a skyline block carries the block seed and a whole number of bays', () => {
   const { b, added } = recorder(), M = materials(), mats = new Set();
   let start = 0;
-  for (const [x, z, w, h, d, t] of [[76, -28, 20, 26, 18, 1], [-98, 22, 24, 30, 20, 1], [130, -70, 26, 46, 26, 1], [64, 48, 16, 18, 14, 0.5]]) {
+  for (const [x, z, w, h, d, t] of [[76, -28, 20, 26, 18, 4], [-98, 22, 24, 30, 20, 2], [130, -70, 26, 46, 26, 8], [64, 48, 16, 18, 14, 6]]) {
     officeBlock(b, M, x, z, w, h, d, t);
     const piece = added[start]; start = added.length; // the facade box is the first piece of a block
     mats.add(piece.mat);
     const seed = Math.floor(Math.abs(piece.uv[0]) / FACADE.seedSpan + 0.5);
-    assert.ok(seed >= 1 && seed <= 8, 'the seed rides in the u offset');
+    assert.equal(seed, t, 'the seed rides in the u offset');
     const bay = FACADE.bays[(seed - 1) % FACADE.bays.length];
     let reach = 0;
     for (let i = 0; i < piece.uv.length / 2; i++) {
@@ -94,6 +94,7 @@ test('every side face of a skyline block carries the block seed and a whole numb
     assert.ok(Math.abs(bays - Math.round(bays)) < 1e-3, `the block is not snapped to its own bay grid (${bays} bays)`);
   }
   assert.equal(mats.size, 1, 'one facade material for the whole skyline');
+  assert.equal([...mats][0].userData.bridgeTier, 'lite', 'the plain boxes are what the tiers without the modelled fronts draw');
 });
 
 test('the facade shader reads the seed from |u| and the bay index the builder snaps to', () => {
@@ -105,4 +106,5 @@ test('the facade shader reads the seed from |u| and the bay index the builder sn
   facadeMaterial().onBeforeCompile(shader);
   assert.match(shader.fragmentShader, /floor\(abs\(vFacUv\.x\) \/ 512\.0 \+ 0\.5\)/, 'mirrored faces must keep the seed');
   assert.match(shader.fragmentShader, /mod\(fSeed - 1\.0, 4\.0\)/, 'the shader bay index must match (seed - 1) % bays');
+  assert.match(shader.fragmentShader, /floor\(vFacUv\.y \/ 1024\.0 \+ 0\.5\)/, 'the piece mode rides in v');
 });

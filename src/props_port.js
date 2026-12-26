@@ -134,7 +134,8 @@ function cylinderFender(b, M, x, z, s) {
 
 // ------------------------------------------------------------------ moored container ship (visual)
 export function ship(b, M, x, z, len, s, colors) {
-  const beam = 24, hull = M.paint(0.16, 0.2, 0.26), red = M.paint(0.46, 0.12, 0.08), white = M.paint(0.85, 0.86, 0.84);
+  const beam = 24, hull = M.hullPaint ? M.hullPaint(0.16, 0.2, 0.26) : M.paint(0.16, 0.2, 0.26), white = M.paint(0.85, 0.86, 0.84);
+  const red = M.hullPaint ? M.hullPaint(0.46, 0.12, 0.08) : M.paint(0.46, 0.12, 0.08); // boot-topping, stained at the waterline
   const zc = z + s * beam / 2;
   b.box(red, x, -3.2, zc, len, 4, beam, { collide: false, c: 0.3 });
   b.box(hull, x, 2.0, zc, len, 8, beam, { collide: false, c: 0.3 });
@@ -275,6 +276,13 @@ function shipDressing(b, M, x, z, len, s, hull, white) {
   const seam = M.paint(0.12, 0.15, 0.2);
   for (const y of [-0.6, 0.4]) b.box(seam, x, y, face + out * 0.03, len, 0.05, 0.06, o);
   for (let px = x - len / 2 + 4; px < x + len / 2 - 2; px += SHIP.frame) b.box(seam, px, 2.0, face + out * 0.03, 0.05, 7.4, 0.06, o); // butt welds
+  // draught marks at bow and stern and a load line amidships, in the stripe's pale paint
+  for (const px of [x - len / 2 + 3, x + len / 2 - 7]) {
+    b.box(pale, px - 0.24, 0.9, face + out * 0.03, 0.05, 5.0, 0.07, o); // the scale the marks hang on
+    for (let i = 0; i < 9; i++) b.box(pale, px, -1.5 + i * 0.6, face + out * 0.03, 0.44, 0.2, 0.07, o);
+  }
+  b.box(pale, x + 6, 0.1, face + out * 0.03, 1.1, 0.07, 0.07, o);
+  b.box(pale, x + 6, 0.1, face + out * 0.03, 0.07, 1.0, 0.07, o);
   const rnd = sequence(11), streak = streakMaterial();
   for (let i = 0; i < SHIP.streaks; i++) {
     const px = x - len / 2 + (i + 0.2 + rnd() * 0.6) * (len / SHIP.streaks), w = 2.2 + rnd() * 2.4;

@@ -31,8 +31,8 @@ export const BRIDGE_RUST = Object.freeze({ share: 0.75, wear: 0.85 });
 // are what stands over the water, for its reflection: [min], [max], linear colour as lit, strength, lattice pitch.
 export const BRIDGE_WATER = Object.freeze({
   waves: [[0.25, 1, 11, 0.3, 1.5], [-0.5, 1, 6.2, 0.17, 1.2], [1, 0.3, 3.4, 0.09, 0.9], [0.6, -1, 1.9, 0.05, 0.7]],
-  drift: 16, lanes: [0.012, 0.1], scatter: 0.9, mirror: 3.2,
-  deep: [0.016, 0.03, 0.028], shallow: [0.075, 0.085, 0.055], shoal: '41.2-abs(p.x)', shoalFade: 9,
+  drift: 16, lanes: [0.012, 0.22], scatter: 1.2, mirror: 3.2,
+  deep: [0.014, 0.03, 0.03], shallow: [0.1, 0.105, 0.062], shoal: '41.2-abs(p.x)', shoalFade: 12,
   boxes: [
     { min: [-34, -1.6, -13.6], max: [34, 0.2, 13.6], col: [0.018, 0.016, 0.015] },                    // deck, seen from below
     { min: [-34, 0.2, 13.2], max: [34, 10.2, 14.2], col: [0.16, 0.055, 0.035], lattice: 4.86 },     // south truss
@@ -41,5 +41,9 @@ export const BRIDGE_WATER = Object.freeze({
     { min: [20.3, -14, -14.6], max: [23.7, -1.6, 14.6], col: [0.12, 0.115, 0.1] },                  // east pier
     { min: [36, -14, -3.4], max: [38, 27, 3.4], col: [0.13, 0.13, 0.125], k: 0.8 },                 // east pylon
     { min: [-38, -14, -3.4], max: [-36, 27, 3.4], col: [0.13, 0.13, 0.125], k: 0.8 },               // west pylon
+    { min: [41.2, -14, -260], max: [50, -11.6, 260], col: [0.1, 0.097, 0.088] },                    // east quay wall
+    { min: [35.2, -14, 45], max: [40.9, -11.2, 71], col: [0.02, 0.022, 0.025] },                    // the barge
+    { min: [50, -7.2, -300], max: [64, 5, 300], col: [0.03, 0.04, 0.02], k: 0.9 },                  // east slope and its trees
+    { min: [-64, -12.4, -300], max: [-49.7, 5, 300], col: [0.04, 0.048, 0.03], k: 0.9 },            // west wall, slope and trees
   ],
 });

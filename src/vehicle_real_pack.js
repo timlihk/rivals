@@ -13,6 +13,8 @@ const nextFrame = () => new Promise(r => (globalThis.requestAnimationFrame ? req
 const drop = (ms) => { for (const m of ms || []) { m.parent?.remove(m); m.geometry?.dispose(); } };
 export const mapNeedsVehicleSwap = (w) => !!vehiclePlanOf(w)?.entries.some(e => !e.isReal && canUseRealVehicle(e.type));
 export const mapVehicleTypes = (w) => [...new Set((vehiclePlanOf(w)?.entries || []).map(e => e.type))];
+// A placement the pack can draw once its model is decoded (mapNeedsVehicleSwap asks for it decoded already).
+export const mapWantsRealVehicles = (w) => !!vehiclePlanOf(w)?.entries.some(e => !e.isReal && isEnabledRealType(e.type));
 
 function put(b, M, e) {
   if (e.kind === 'truck') return canUseRealVehicle('boxtruck') ? (boxTruckVisual(b, M, e.x, e.z, e.o), true) : (procTruck(b, M, e.x, e.z, e.o), false);
@@ -54,7 +56,10 @@ let preloadJob = null, swapJob = null, activeReader = null, activeGame = null;
 const trigger = (g) => (!g || !mapNeedsVehicleSwap(g.world) ? Promise.resolve({ swapped: false }) : swapJob || (g.__vehSwapPromise = swapJob = swapMapVehicles(g).catch(() => ({ swapped: false })).finally(() => { swapJob = null; })));
 
 export async function ensureMapVehiclesReady(game, capMs = 4000) {
-  if (!activeReader || !game?.world || !mapNeedsVehicleSwap(game.world)) return { swapped: false };
+  // The pack is usually in hand while the menu is still up, when nothing has been decoded: the map's own types are
+  // decoded here, behind the loading screen, so the match opens on the modelled vehicles every time (it used to
+  // do so only when the pack happened to arrive after the match had started).
+  if (!activeReader || !game?.world || !mapWantsRealVehicles(game.world)) return { swapped: false };
   activeGame = game;
   let timer;
   const run = (async () => {

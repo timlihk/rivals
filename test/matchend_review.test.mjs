@@ -175,7 +175,7 @@ test('personal bests: accuracy needs enough shots (one lucky shot is not a 100% 
   assert.equal(res.nextPb.byMode.tdm.best.acc, 0);
 });
 
-test('awards: no text counts a player\'s deaths (nothing that shames a struggling child)', () => {
+test('awards: no text counts a player\'s deaths (nothing that shames a struggling player)', () => {
   for (const lang of ['en', 'zh']) {
     const { awards } = pickAwards([{ id: 1, name: 'BEN', team: 0, k: 0, d: 12 }, { id: 100, name: 'ACE', team: 1, bot: true, k: 12, d: 0, dmg: 1200 }], { mode: 'tdm', lang });
     const row = awards.find((a) => a.playerId === 1);

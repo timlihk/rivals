@@ -1,12 +1,15 @@
 // Duel mode: rounds (spawns, mirrored for the guest online), round end, match end and the round timer.
 // Mixed into Game (main.js), so game.nextRound() / endRound() / matchEnd() keep working.
 import { roundHold } from './round_hold.js';
-import { DIFFICULTY, RULES, WEAPONS } from './config.js';
+import { DIFFICULTY, PLAYER, RULES, WEAPONS } from './config.js';
+import { rulesOf } from './rules.js';
+import { roundFacts } from './duel_facts.js';
 import { spawnCentre, spawnYaw } from './spawn_facing.js';
 import { t, hasText } from './menu_text.js';
 import { underdogOf, underdogLine } from './duel_underdog.js';
 import { duelPickShow, duelPickEnd } from './duel_pick.js';
 import { pickDuelSpawns, duelSpawnLists } from './duel_spawn_pick.js';
+import { duelAdaptShow } from './duel_adapt.js';
 
 // a weapon's name in the page's language (src/text_data.js keys; that module is not imported here, since it
 // reads the map data, whose spawn modules import this one)
@@ -128,11 +131,24 @@ export class DuelPart {
       const w = info.weapon === 'grenade' ? t('duel.wFrag') : info.weapon === 'dronebomb' ? t('feed.droneBomb') : info.weapon === 'knife' ? t(info.lethal ? 'duel.wBackstab' : 'duel.wKnife') : wd ? weaponName(wd) : t('duel.wLethal');
       sub = t(info.head ? 'duel.subWithHead' : 'duel.subWith', { w });
     } else sub = t(BLAST_IDS.includes(info.weapon) ? 'duel.subBlast' : info.weapon === 'flamer' ? 'duel.subFlamer' : info.weapon === 'tesla' ? 'duel.subTesla' : this.mp ? 'duel.subByPlayer' : 'duel.subBySoldier');
-    this.hud.banner(t(winner === 'draw' ? 'duel.draw' : win ? 'duel.roundWon' : 'duel.roundLost'), sub, winner === 'draw' ? 'result' : win ? 'result win' : 'result lose', RULES.roundEnd); // 'result': beside the fight, not over it (index.html)
+    const facts = winner !== 'draw' && rulesOf(this).hud.foeHealth ? this._roundFacts(win) : ''; // a second line: how close it was
+    this.hud.banner(t(winner === 'draw' ? 'duel.draw' : win ? 'duel.roundWon' : 'duel.roundLost'), facts ? sub + '\n' + facts : sub, winner === 'draw' ? 'result' : win ? 'result win' : 'result lose', RULES.roundEnd); // 'result': beside the fight, not over it (index.html)
+    this.roundNote = facts ? t(win ? 'duel.roundWon' : 'duel.roundLost') + ' · ' + facts : ''; // the between-rounds card shows it (src/duel_pick.js)
+    const line = facts && typeof document !== 'undefined' && document.getElementById?.('banner')?.querySelector('p');
+    if (line) line.style.whiteSpace = 'pre-line'; // the facts on their own line
     if (winner !== 'draw') { this.audio.roundEnd(win); this.audio.say(t(win ? 'say.roundWon' : 'say.roundLost')); }
     this._meOnDuelRoundEnd?.(winner, info);
     const wins = this.winsNeeded || RULES.winsNeeded;
     if (this.score[0] < wins && this.score[1] < wins) duelPickShow(this, this.player?.alive === false); // src/duel_pick.js
+  }
+
+  // this round in numbers (src/duel_facts.js): the arsenal's counters are per round (reset in _beginRound)
+  _roundFacts(win) {
+    const a = this.arsenal;
+    if (!a || !this.bot || !this.player) return '';
+    const lost = PLAYER.hp - Math.max(0, this.bot.hp);
+    const f = roundFacts({ win, dealt: Math.min(a.dealt, lost), hits: a.hits, shots: a.shots, myHp: this.player.hp, foeHp: this.bot.hp });
+    return f ? t(f.key, f.vars) : '';
   }
 
   matchEnd() {
@@ -149,6 +165,7 @@ export class DuelPart {
     this.hud.setScope(false);
     this.hud.showEnd(win, this.score[0], this.score[1], { shots: this.arsenal.shots, hits: this.arsenal.hits, heads: this.arsenal.heads, dealt: this.arsenal.dealt, taken: this.taken });
     this._meShowDuelEnd?.(win);
+    duelAdaptShow(this); // one-sided against the bot: offer the next level down or up (src/duel_adapt.js)
     this.audio.matchEnd(win);
     this.audio.say(t(win ? 'say.victory' : 'say.defeat'));
     this.arsenal.root.visible = false;

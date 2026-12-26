@@ -27,7 +27,7 @@ const {
 const {
   setRealVehicleBackend, placeVehicleSmart, boxTruckSmart, vehiclePlanOf,
 } = await import('../src/vehicle_real_hook.js');
-const { swapMapVehicles, mapNeedsVehicleSwap, mapVehicleTypes } = await import('../src/vehicle_real_pack.js');
+const { swapMapVehicles, mapNeedsVehicleSwap, mapVehicleTypes, mapWantsRealVehicles } = await import('../src/vehicle_real_pack.js');
 
 const quick = { budgetMs: 20, schedule: async () => {} };
 const rgb = [0.5, 0.035, 0.035];
@@ -42,9 +42,17 @@ const makeBuilder = () => {
 
 test('maps placing replaceable road vehicles request their pack', () => {
   assert.ok(!ASSET_PACK_CONFIG.vehicleMaps.includes('town'), 'procedural town cars do not request the vehicle pack');
-  for (const map of ['bridge', 'port', 'hkcentral', 'namwai']) {
+  for (const map of ['bridge', 'port', 'hkcentral', 'namwai', 'peak']) {
     assert.ok(ASSET_PACK_CONFIG.vehicleMaps.includes(map), 'missing vehicleMap: ' + map);
   }
+});
+
+test('a map wants the modelled vehicles before any is decoded (match prep decodes them behind the loading screen)', () => {
+  const world = (entries) => ({ userData: { vehiclePlan: { entries } } });
+  assert.equal(mapWantsRealVehicles(world([{ type: 'sedan', isReal: false }])), true, 'a procedural saloon the pack can draw');
+  assert.equal(mapWantsRealVehicles(world([{ type: 'van', isReal: false }])), false, 'the van model is switched off');
+  assert.equal(mapWantsRealVehicles(world([{ type: 'sedan', isReal: true }])), false, 'already the model');
+  assert.equal(mapWantsRealVehicles({ userData: {} }), false, 'a map without road vehicles');
 });
 
 test('van is disabled by default due to 0.80 scale height gate; other five types are enabled', () => {

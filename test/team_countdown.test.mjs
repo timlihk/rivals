@@ -1,4 +1,4 @@
-// Team match start (owner's report of 2026-12-18: the bar at 96 % while "Fight" was already said, a pause after
+// Team match start (reported 2026-12-18: the bar at 96 % while "Fight" was already said, a pause after
 // the start, no 5-4-3-2-1). The countdown rule (src/team_countdown.js), the hold on bots, fire and damage while it
 // runs, and the order of a start through the real handlers: the overlay goes before anything of the match is
 // heard or shown, and the countdown comes from the shared t0 (late join, recovery and practice have none).

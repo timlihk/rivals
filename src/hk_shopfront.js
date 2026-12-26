@@ -31,35 +31,67 @@ vec3 shopGoods(vec2 p,float id,float rowH,float cellW,vec3 tone,float vary,float
   float kind=k<5.5?k:r<.3?0.:r<.55?4.:r<.8?5.:3.;
   float w=cellW*(kind==1.?1.:mix(.7,1.4,r)),col=floor(p.x/w),fx=p.x/w-col;
   float h=noiseCell(vec2(col+row*31.,id)),h2=fract(h*17.3),h3=fract(h*41.7);
-  vec3 back=tone*.06;
-  float shade=mix(.36,1.,smoothstep(rowH,rowH*.32,fy));
-  if(fy<.03)return tone*(fy<.008?.20:.40);
+  float ax=max(fw/w,1e-4),near=1.-smoothstep(.08,.4,ax); // near: one thing covers several pixels
+  // the board above shades the back of the shelf and the tops of what stands on it
+  float shade=mix(.26,1.,smoothstep(rowH,rowH*.3,fy));
+  vec3 back=tone*.07*shade*(.8+.4*vnoise(vec2(p.x*3.,p.y*70.)));
+  if(fy<.03){ // the board's edge, lit from above, and a ticket under each thing
+    float tk=(kind==1.||kind==3.)?0.:step(abs(fx-.5),.17)*step(.009,fy)*step(fy,.026)*step(.3,h3)*near;
+    return mix(tone*(fy<.008?.16:.30+.5*(fy-.008)/.022),vec3(.70,.68,.60),tk);
+  }
   float y=fy-.03,room=rowH-.05;
   float tall=room*(kind==1.?mix(.7,.98,h2):kind==2.?.5:kind==3.?mix(.35,.9,h2):mix(.5,.95,h2));
-  float hw=kind==1.?.46:.5*mix(.66,.92,h3),dx=abs(fx-.5),body,rnd=0.;
-  if(h<.09)return back*shade;
-  if(kind==2.){vec2 e=vec2(dx/hw,(y-tall*.5)/(tall*.5));body=step(dot(e,e),1.);rnd=1.;}
-  else if(kind==4.){float neck=smoothstep(tall*.6,tall*.74,y);body=step(dx,hw*mix(.8,.26,neck))*step(y,tall);rnd=1.;}
-  else if(kind==5.){body=step(dx,hw*(y>tall*.84?.92:.86))*step(y,tall);rnd=1.;}
-  else body=step(dx,hw)*step(y,tall);
-  if(body<.5)return back*shade;
+  float hw=kind==1.?.46:.5*mix(.66,.92,h3),dx=abs(fx-.5),pw=hw,cov,rnd=0.;
+  if(h<.09)return back;
+  if(kind==2.){vec2 e=vec2(dx/hw,(y-tall*.5)/(tall*.5));cov=1.-smoothstep(1.-clamp(3.*ax/hw,.02,.6),1.,dot(e,e));rnd=1.;}
+  else{
+    if(kind==4.){pw=hw*mix(.8,.26,smoothstep(tall*.6,tall*.74,y));rnd=1.;}
+    else if(kind==5.){pw=hw*(y>tall*.84?.92:.86);rnd=1.;}
+    cov=smoothstep(0.,ax,pw-dx)*smoothstep(0.,max(fw,1e-4),tall-y);
+  }
+  if(cov<.01)return back;
+  float sr=clamp((fx-.5)/pw,-1.,1.);
   vec3 c=tone*mix(.55,1.15,h2);
   c=mix(c,c*(.52+fract(vec3(h*7.1,h*13.3,h*5.7))),vary*.65);
-  if(rnd>.5)c*=.58+.42*sqrt(max(1.-dx*dx/(hw*hw),0.));else c*=.76+.24*smoothstep(0.,.14,hw-dx);
-  if(kind==3.)c*=.76+.24*step(.4,fract(y/.035+h));
+  // now and then a pack in a colour of its own
+  c=mix(c,(.5+.5*cos(6.2832*(h3+vec3(0.,.33,.67))))*(dot(c,vec3(.45))+.03),vary*step(.6,h2)*.6);
+  if(kind==3.){float ly=floor(y/.035);c*=.6+.7*noiseCell(vec2(ly+col*9.,id+h));c*=.72+.28*smoothstep(0.,.3,fract(y/.035))*smoothstep(1.,.8,abs(sr));}
   if(kind==1.)c=mix(c,vec3(.70,.67,.58)*dot(c,vec3(.55)),step(abs(y/tall-.72),.06)+step(abs(y/tall-.2),.02));
-  else if(kind!=2.&&kind!=3.&&h3>.3)c=mix(c,mix(vec3(.72,.69,.60),c*1.4,.22),step(dx,hw*.68)*step(abs(y/tall-.42),.15));
+  else if(kind!=2.&&kind!=3.&&h3>.3){ // a paper label: a band of the pack's colour over lines of small print
+    float ly=(y/tall-.27)/.30,in2=step(abs(sr),.7)*step(0.,ly)*step(ly,1.);
+    vec3 lab=mix(vec3(.74,.71,.62),c*1.5,step(.72,ly)*.8);
+    lab=mix(lab,lab*.45,near*step(ly,.62)*step(.5,fract(ly*9.))*step(abs(sr),.5)*step(.25,noiseCell(vec2(floor(ly*9.),h*77.))));
+    c=mix(c,lab,in2);
+  }
   if(kind==5.&&y>tall*.84)c=tone*.30+.08;
-  if(kind==4.)c+=.18*step(abs(fx-.5+hw*.4),.03)*step(y,tall*.6);
-  return mix(c*shade,tone*.34,smoothstep(.25,.8,fw/w));
+  // light from the ceiling in front: round things turn away from it at their sides and catch it in a streak,
+  // cartons show a side, everything stands in its own shadow at the foot
+  if(rnd>.5){
+    c*=.30+.70*sqrt(max(1.-sr*sr,0.));
+    if(kind!=2.)c+=(.16+.5*c)*smoothstep(.13,.02,abs(sr+.44))*smoothstep(0.,.1,y/tall)*.55*near;
+  }else if(kind==0.)c*=sr>.74?.5:.86+.14*smoothstep(.74,-.9,sr);
+  else c*=.66+.34*sqrt(max(1.-sr*sr*.92,0.));
+  c*=(.66+.34*smoothstep(0.,.03,y))*(1.+.16*(vnoise(p*140.)-.5)*near);
+  return mix(mix(back,c*shade,cov),tone*.30,smoothstep(.25,.8,ax));
 }
 // What lines a shop's walls, by trade.
 vec3 shopWallOf(vec2 p,float id,float trade){
-  if(p.y>2.5)return(trade<.5||trade>8.5?vec3(.62,.60,.55):trade<1.5?vec3(.2,.12,.07):trade<3.5?vec3(.72,.73,.71):vec3(.5,.47,.42))*(.9+.1*step(p.y,2.56));
+  if(p.y>2.5){ // the wall over the fittings: boards in the timber shops, paint elsewhere, a shadow under the cornice
+    vec3 wc=trade<.5||trade>8.5?vec3(.62,.60,.55):trade<1.5?vec3(.15,.09,.055):trade<3.5?vec3(.72,.73,.71):vec3(.5,.47,.42);
+    float timber=step(.5,trade)*step(trade,1.5);
+    wc*=mix(.94+.12*vnoise(p*26.),(.72+.5*vnoise(vec2(p.x*2.3+id,p.y*95.)))*(1.-.35*step(.47,abs(fract(p.x/.62)-.5))),timber);
+    return wc*(.78+.22*step(p.y,2.56))*(.8+.2*smoothstep(3.42,3.1,p.y));
+  }
   if(trade<.5)return shopGoods(p,id,.34,.045,vec3(.42,.36,.30),.55,1.);
   if(trade<1.5){
-    if(p.y<.84){vec2 d=abs(fract(p/vec2(.42,.28))-.5);return vec3(.17,.10,.055)*(1.-.5*step(.44,max(d.x,d.y)))+vec3(.3,.25,.12)*step(length(d),.05);}
-    return shopGoods(p-vec2(0.,.84),id+3.,.415,.2,vec3(.34,.17,.10),.28,5.);
+    if(p.y<.84){ // drawers: each front its own board, a lit top edge, a shadowed gap, a brass pull
+      vec2 g=p/vec2(.42,.28),f2=fract(g)-.5,d=abs(f2);float hh=noiseCell(floor(g)+id);
+      vec3 c=vec3(.16,.095,.052)*(.72+.56*hh)*(.68+.64*vnoise(vec2(p.x*6.+hh*9.,p.y*120.)))*(.82+.36*smoothstep(-.5,.5,f2.y));
+      c=mix(c,c*1.8,step(.39,f2.y)*step(f2.y,.44));c*=1.-.72*step(.44,max(d.x,d.y));
+      vec2 pl=f2*vec2(.42,.28)/.019;float pr=length(pl);
+      return mix(c,vec3(.40,.31,.13)*(.35+1.5*smoothstep(1.,0.,length(pl+vec2(.35,-.45)))),step(pr,1.))*(1.-.4*step(1.,pr)*smoothstep(1.9,1.,length(pl+vec2(0.,.5))));
+    }
+    return shopGoods(p-vec2(0.,.84),id+3.,.415,.2,vec3(.31,.19,.12),.5,5.);
   }
   if(abs(trade-3.)<.5)return shopGoods(p,id+1.,.3,.09,vec3(.72,.74,.72),.42,6.);
   if(abs(trade-4.)<.5){
@@ -145,6 +177,8 @@ vec3 shopRoom(vec3 o,vec3 rd,float id,float trade,float lit,float dayIn,vec3 lam
   }
   float cr=(.55+.45*smoothstep(0.,.45,q.x))*(.55+.45*smoothstep(0.,.45,RW-q.x))*(.55+.45*smoothstep(0.,.45,q.y))*(.55+.45*smoothstep(0.,.45,CH-q.y))*(.55+.45*smoothstep(0.,.45,D-q.z));
   if(tf>=t)cr/=.55;
+  // each fitting throws a scallop of light down the wall beside it; between them and low down it is dimmer
+  if(tf>=t&&t!=ty){float sa=t==tx?q.z:q.x;cr*=.5+.9*pow(.5+.5*cos(6.2832*sa/1.8),2.)*smoothstep(.3,CH-.3,q.y)+.2*smoothstep(1.6,.2,q.y);}
   float L=lit*(1.-.52*q.z/D)*ao*cr+.18*exp(-q.z*.55)*dayIn*ao;
   return c*L*mix(vec3(1.),lamp,lit/(lit+.2))+em*lit*.85*lamp;
 }
@@ -297,6 +331,7 @@ export const shopInside = `
     }
     inside=mix(inside,(on*.3+.04)*lampC,hkFar);
   }
+  inside*=1.+.12*(vnoise(hit*260.)-.5)*(1.-smoothstep(.002,.008,aa))*(1.-hkFar); // nothing in a room is one flat colour
   float film=(.25+.75*vnoise(vec2(us*3.,hit.y*2.)))*smoothstep(sill+.9,sill,hit.y)*.5+.12*vnoise(vec2(us*1.3,hit.y*9.));
   inside*=1.-film;hkDirt=vec3(.15,.14,.12)*film;
 `;

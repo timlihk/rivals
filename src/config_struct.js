@@ -20,7 +20,7 @@ export const STRUCT = {
   gather: 1.0,             // m: damage within this of an earlier wound adds to it
   // Hole sizes [width, height]. large: walked through standing; small: crouched through, or a firing port.
   hole: { large: [1.5, 2.05], small: [1.05, 1.3], loop: [0.44, 0.4] }, // loop: a loophole shot through a thin wall (seen and fired through, not passed)
-  loopJag: [0.02, 0.13],   // ... its drawn outline's reach outside the opening (`jag` below for the others)
+  loopJag: [0.015, 0.24],   // ... its drawn outline's reach outside the opening (`jag` below for the others)
   // Sustained fire. The shooter's client gathers its rounds on one cell of a wall or block and hands them to the
   // host in quanta (a burst request, weapon 'fire1'..'fire8'); the host adds them to the wound there.
   //   cell      m, the grid on the wall the shooter's rounds are gathered in
@@ -43,7 +43,9 @@ export const STRUCT = {
   // Scars round what broke (src/struct_scars.js): rim, m the spalled coat and the cracks reach past an opening; dust, m the settled
   // dust lies out from the foot of an opening; heapDust, m it lies round a collapsed block's heap
   ruinLight: { out: 0.45, up: 0.4 }, // m: a ruin's light is read this far outside the block's nearest side, this far up
-  scar: { rim: 1.0, dust: 1.5, heapDust: 1.7 },
+  // soot: an opening at least `sootMin` m wide was blown, not shot: the scorch round it, this much wider than the
+  // opening and centred this share of its height above its middle (smoke climbs)
+  scar: { rim: 1.0, dust: 1.5, heapDust: 1.7, sootMin: 1.4, soot: 0.55, sootUp: 0.25 },
   doorReach: 1.5,          // m: a burst this far above the floor or less opens the hole down to the floor
   minGap: 0.32,            // m: a strip of wall narrower than this beside a hole goes with it
   jag: [0.04, 0.46],       // m: the drawn outline runs this far outside the collision opening (ragged)
@@ -141,6 +143,8 @@ export const STRUCT = {
   chunks: { low: 2, tablet: 3, medium: 5, high: 8, ultra: 12 },    // falling pieces of a collapsing block
   // chunks thrown per hole (x2.4 for a collapse stage): they fall, bounce and stay as rubble (src/struct_chunks.js)
   thrown: { low: 8, tablet: 12, medium: 22, high: 36, ultra: 50 },
+  slabs: { low: 0, tablet: 1, medium: 2, high: 3, ultra: 4 }, // ... and larger slabs among them (x scale)
+  slab2: { size: [0.14, 0.3], thick: [0.03, 0.06], speed: [0.8, 3] }, // half length, half thickness (m), m/s
   chunkPool: { low: 24, tablet: 40, medium: 80, high: 130, ultra: 180 }, // chunks kept per kind (stones, bricks, plates); the oldest go first
   chunkShadow: { low: 0, tablet: 0, medium: 1, high: 1, ultra: 1 },      // do they cast sun shadows
   chunk: { size: [0.03, 0.13], speed: [1.6, 7.5], up: [0.4, 3.6], side: 1.6, spin: 9, gravity: 9.8, range: 9, probeEvery: 4,
@@ -155,12 +159,12 @@ export const STRUCT = {
   lumps: { perM2: 9, max: 150, size: [0.05, 0.34], outside: 0.3, spill: 1.1, crown: 3 }, // crown: stones along the top of each wall stub
   // pieces of wall and roof lying on a heap: how many (min + perM2 of the footprint, at most max), half length,
   // half thickness, tilt (rad); bars: bent reinforcing bars standing out of a concrete heap
-  plates: { min: 2, perM2: 0.45, max: 8, size: [0.28, 0.62], thick: [0.035, 0.07], tilt: [0.1, 0.55], bars: 4 },
+  plates: { min: 3, perM2: 0.45, max: 9, size: [0.28, 0.8], thick: [0.035, 0.07], tilt: [0.1, 0.55], bars: 4 },
   // the drawn heap (src/struct_heap.js): edge, m over which it rises from the ground at the footprint's edge;
   // ramp, m either side of the core's edge over which it climbs to the core; crown, m the middle stands higher
   heap: { edge: 0.34, ramp: 0.3, crown: 0.07, round: 0.7, wander: 0.35 }, // round: m, its corners' radius; wander: m, how far its outline strays from the footprint's
   // broken lumps drawn on the ground at the foot of a hole, both sides (no collision)
-  holeLumps: { perM: 16, max: 40, size: [0.04, 0.2], spill: 1.1 },
+  holeLumps: { perM: 16, max: 40, size: [0.04, 0.2], spill: 1.1, bars: 3 },
   // the broken section round a hole (src/struct_geo.js lining): coat thickness, a wall thinner than `thin` has no
   // separate coat rows, how far the core bulges into the opening, how far the coat is knocked off round the
   // outline (and the share of the outline where it is not), reinforcing bars per hole, splinters per hole
@@ -173,6 +177,7 @@ export const STRUCT = {
     render: [[0.34, 0.195, 0.14], [0.27, 0.165, 0.12]],
     brick: [[0.34, 0.195, 0.14], [0.27, 0.165, 0.12]],
     dust: [0.44, 0.42, 0.385],
+    brightest: 0.5,          // no channel of a broken piece is lighter (a white wall's pieces are not white)
     concrete: [[0.36, 0.35, 0.33], [0.27, 0.265, 0.25]],
     tile: [[0.36, 0.35, 0.33], [0.27, 0.265, 0.25]],
     wood: [[0.5, 0.34, 0.19], [0.4, 0.26, 0.14]],

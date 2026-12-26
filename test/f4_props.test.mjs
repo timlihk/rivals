@@ -43,6 +43,19 @@ test('the tree queue takes trees up to its triangle budget, only on the full tie
   assert.equal(only.count, 2);
 });
 
+test('a model tree stands with its trunk foot in the ground, not with its box on it', () => {
+  const a = TREE_MODELS.upright[0], q = treeQueue(60000, (k) => k === a.key, true);
+  assert.ok(a.foot > 1, 'leaf cards of this model hang below its roots');
+  q.want('upright', 2, 12, 3, a.h);          // scale 1
+  q.want('upright', 8, 12, 3, a.h / 2);      // scale 0.5
+  const [one, half] = q.placed;
+  assert.ok(Math.abs(one.y - (12 - a.foot - a.sink)) < 1e-9);
+  assert.ok(Math.abs(half.y - (12 - (a.foot + a.sink) * 0.5)) < 1e-9, 'the offset scales with the tree');
+  const palm = treeQueue(60000, () => true, true);
+  palm.want('palm', 0, 5, 0, 8);
+  assert.equal(palm.placed[0].y, 5, 'a model whose box starts at its foot is placed as before');
+});
+
 test('model trees and vehicles travel as packs; the single-file page embeds only the small tree strip', () => {
   for (const g of ['f4near', 'f4peak', 'f4taxi', 'f4bus', 'f4school', 'f4trees']) assert.ok(PACK_ONLY_PROPS.includes(g), g);
   assert.deepEqual([...SINGLE_ONLY_PROPS], ['f4lite']);
@@ -57,7 +70,7 @@ test('model trees and vehicles travel as packs; the single-file page embeds only
   }
   assert.ok(size('f4_canopy_lite') < 120_000, 'the embedded strip stays light');
   for (const map of ['school', 'oceanpark']) assert.ok(propGroups(map).some((g) => g.name === 'props-f4near'), map);
-  assert.equal(propGroups('peak').some((g) => g.name === 'props-f4near'), false, 'the Peak keeps its own trees');
+  assert.ok(propGroups('peak').some((g) => g.name === 'props-f4near'), 'the Peak plaza planters take the model tree');
   for (const m of TREE_MODELS.broad.concat(TREE_MODELS.palm)) assert.ok(PROP_GROUPS.f4near.includes(m.key));
   for (const key of Object.keys(VEHICLE_MODEL)) assert.ok([...PROP_GROUPS.f4peak, ...PROP_GROUPS.f4taxi, ...PROP_GROUPS.f4bus, ...PROP_GROUPS.f4school, ...PROP_GROUPS.f4town].includes(key), key);
 });

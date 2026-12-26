@@ -1,5 +1,6 @@
 // Destructibles (src/destruct_*.js): the pure state and its 'dx' message, the car part model, and the
 // destroyed state of real maps (colliders gone, nav patched, LOS opened) plus the exact restore.
+import { GLASS } from '../src/config_glass.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -125,8 +126,9 @@ const digest = (solids) => {
 };
 // (town: 1199 -> 1270 when every house casement was glazed, src/town_panes.js)
 // glass: every piece of every glass batch within DESTRUCT.glassReach of the play area (BREAKALL; hkcentral -1 pane after REALGEO removed bus shelter inside footbridge stair)
-const EXPECT = { pier: [10, 0, 86], bridge: [2, 0, 0], port: [14, 6, 26], town: [28, 2, 1270], hkcentral: [0, 0, 14], namwai: [0, 0, 919], oceanpark: [7, 0, 50], school: [0, 0, 120], peak: [16, 0, 278] };
+const EXPECT = { pier: [10, 0, 86], bridge: [2, 0, 0], port: [14, 6, 26], town: [28, 2, 1270], hkcentral: [0, 0, 18], namwai: [0, 0, 919], oceanpark: [7, 0, 50], school: [0, 0, 120], peak: [16, 0, 278] };
 // (peak: 235 for one release, when the vehicles' panes were not breakable; 278 again in round 6)
+// (hkcentral: 14 -> 18 when the lobby's four cover blocks got flat glass screens in place of glass cases, which were never registered)
 
 for (const key of MAP_ORDER) {
   test(`${key}: breaking every breakable prop removes its collider and patches nav; restore is exact`, () => {
@@ -323,15 +325,16 @@ test('glass crack, shards and shatter audio originate at impact point and respec
       `level ${ev.level} audio at ${ev.pos.join(',')} instead of impact 1,2.8,3.8`);
   }
 
-  // Shard clustering and bounds
-  assert.ok(debris.length >= 6);
-  let nearContact = 0;
-  for (const s of debris) {
-    assert.ok(s.p.y >= 1 - 1e-6 && s.p.y <= 3 + 1e-6, `shard y=${s.p.y} within [1, 3]`);
-    assert.ok(s.p.z >= 2 - 1e-6 && s.p.z <= 4 + 1e-6, `shard z=${s.p.z} within [2, 4]`);
-    if (Math.hypot(s.p.x - 1, s.p.y - 2.8, s.p.z - 3.8) <= 0.3001) nearContact++;
+  // A pane's pieces come from its own pool (src/destruct_shards.js), laid over the pane, never the shared debris pool
+  assert.equal(debris.length, 0, 'a pane does not spend the shared debris pool');
+  const pool = dx.glass.shards.blades, S = pool.d.length / pool.cap;
+  assert.ok(pool.live >= 6 && pool.live <= GLASS.burst.high, `${pool.live} pieces`);
+  for (let i = 0; i < pool.live; i++) {
+    const y = pool.d[i * S + 1], z = pool.d[i * S + 2];
+    assert.ok(y >= 1 - 1e-5 && y <= 3 + 1e-5, `piece y=${y} within [1, 3]`);
+    assert.ok(z >= 2 - 1e-5 && z <= 4 + 1e-5, `piece z=${z} within [2, 4]`);
   }
-  assert.equal(nearContact, Math.max(1, Math.round(debris.length / 3)), 'one-third of shards cluster within 0.30 m of impact');
+  dx.update(1 / 60);
 
   // Vertical direction carries into shard vertical velocity
   debris.length = 0;
@@ -348,8 +351,14 @@ test('glass crack, shards and shatter audio originate at impact point and respec
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   dx.cracks.getMatrixAt(0, m);
   m.decompose(p, q, sc);
-  assert.ok(p.y + sc.y * 0.5 <= 3 + 1e-5 && p.y - sc.y * 0.5 >= 1 - 1e-5, `crack decal Y [${p.y - sc.y * 0.5}, ${p.y + sc.y * 0.5}] within [1, 3]`);
-  assert.ok(p.z + sc.x * 0.5 <= 4 + 1e-5 && p.z - sc.x * 0.5 >= 2 - 1e-5, `crack decal Z [${p.z - sc.x * 0.5}, ${p.z + sc.x * 0.5}] within [2, 4]`);
+  // the card is cut to the pane in the vertex shader: its corners are clamped to aClip (in card units)
+  const clip = dx.glass.clip, lo = [clip.getX(0), clip.getY(0)], hi = [clip.getZ(0), clip.getW(0)];
+  assert.ok(hi[0] > lo[0] && hi[1] > lo[1], 'part of the star is on the pane');
+  assert.ok(p.y + sc.y * hi[1] <= 3 + 1e-5 && p.y + sc.y * lo[1] >= 1 - 1e-5, `crack Y [${p.y + sc.y * lo[1]}, ${p.y + sc.y * hi[1]}] within [1, 3]`);
+  const zs = [lo[0], hi[0]].map((x) => new THREE.Vector3(x, 0, 0).applyMatrix4(m).z);
+  assert.ok(Math.max(...zs) <= 4 + 1e-5 && Math.min(...zs) >= 2 - 1e-5, `crack Z [${zs}] within [2, 4]`);
+  assert.equal(dx.crack(0, new THREE.Vector3(1.02, 2.93, 3.95), new THREE.Vector3(1, 0, 0), 0.5, 0.4, pane), false, 'the same hit reported twice lays one star');
+  assert.equal(dx.crack(0, new THREE.Vector3(1.02, 2.2, 3.2), new THREE.Vector3(1, 0, 0), 0.5, 0.4, pane), true, 'a second round lays a second star');
 
   // Determinism: replicated dx uses no Math.random
   const rnd = Math.random;

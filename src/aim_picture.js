@@ -24,9 +24,8 @@ export class AimPicture {
   }
 
   attach(post) {
-    const u = this.scope.u;
     this.gradeAlpha = { value: 0 };
-    const mask = { uAspect: u.uAspect, uRadius: u.uRadius, uShadow: u.uShadow, uPupil: u.uPupil, uAlpha: this.gradeAlpha };
+    const mask = this.scope.gradeUniforms(this.gradeAlpha);
     installScopeGrade(post.final.material, mask);
     installScopeGrade(post.ultra.displayMaterial, mask);
   }

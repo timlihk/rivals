@@ -22,6 +22,7 @@ import { isRealistic } from './rules.js';
 import { groundAt, posOf, unlockOnGesture } from './audio_util.js';
 import { hookAudio } from './audio_hooks.js';
 import { wantSteps, cutReady } from './audio_step_rec.js';
+import { mapStepSurfaces } from './audio_surfaces.js';
 import { AudioPack } from './audio_pack.js';
 import { Ambience } from './audio_ambience.js';
 import { SpaceProbe } from './audio_space_probe.js';
@@ -241,7 +242,12 @@ export class AudioSys {
       wantSteps(this, this._surfaces);
     }
     this.voices.sweep(this.ctx.currentTime);
-    if (this.bank.queue.length) this.bank.warm(WARM_MS);
+    // the surfaces this map really has, once its colliders exist (a new Physics per arena build)
+    if (W.physics && W.physics !== this._laterFor && this._surfaces && this.bank.planLater && W.physics.solids && W.physics.solids.length) {
+      this._laterFor = W.physics;
+      this.bank.planLater(this._surfaces, mapStepSurfaces(W.physics.solids, W.map));
+    }
+    if (this.bank.queue.length || (this.bank.later && this.bank.later.length)) this.bank.warm(WARM_MS);
     const pl = game && game.player;
     if (pl && pl.body && (!game.state || game.state === 'live')) {
       if (tickLocalSteps(this.localSteps, pl, dt, game.time || 0) && this.live()) {

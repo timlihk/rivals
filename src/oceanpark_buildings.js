@@ -12,7 +12,9 @@ import { oceanparkGround, OP_BF } from './oceanpark_ground.js';
 import { opPaint } from './oceanpark_look.js';
 import { backdropLook, backdropFloor, addBalconies, addRooftopCrown } from './oceanpark_backdrop.js';
 import { signFace } from './oceanpark_signs.js';
-import { OP_APPEAR as A, OP_PAINT, OP_FAR, OP_BACKDROP_BLD as BK } from './oceanpark_config.js';
+import { OP_APPEAR as A, OP_PAINT, OP_FAR, OP_BACKDROP_BLD as BK, OP_SHELTER } from './oceanpark_config.js';
+import { buildShelter } from './oceanpark_shelter.js';
+import { srgbToLinear, wallRing, dressWindows } from './oceanpark_wallgeo.js';
 import { OP_PLAY } from '../assets/maps/hk_oceanpark/oceanpark_data.js';
 import { extent, overlaps, rectCover } from './hk_data.js';
 import { parkDetail } from './oceanpark_detail.js';
@@ -21,6 +23,7 @@ import { OP_GEO_NEAR } from './oceanpark_geo_config.js';
 
 const PLINTH_COL = [0.50, 0.49, 0.46];
 const PARAPET_COL = [0.56, 0.55, 0.52];
+const SOFFIT_COL = OP_SHELTER.soffit.map(srgbToLinear);
 
 // Signed area in (+x east, +z south): positive when vertices run clockwise on screen.
 // With CW points, FacadeBatch.wall(a, b) faces OUTWARD along ((bz - az)/L, 0, -(bx - ax)/L).
@@ -157,7 +160,7 @@ function dressClosedHall(b, P, ptsCW, floorY, wallTop, ground) {
 
 // Desktop detail of one building near the play area: roof plant when the roof is flat (roofY), services on
 // every wall that stands over open ground rather than against a higher terrace (kind: see wallServices).
-function dressServices(D, P, bld, ptsCW, floorY, wallTop, roofY, ground, kind, floorH) {
+function dressServices(D, P, bld, ptsCW, floorY, wallTop, roofY, ground, kind, floorH, hk, plinthTop) {
   if (roofY !== null) roofPlant(D, P, ptsCW, roofY, bld.id);
   for (let i = 0; i < ptsCW.length; i++) {
     const a = ptsCW[i], b = ptsCW[(i + 1) % ptsCW.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -166,6 +169,7 @@ function dressServices(D, P, bld, ptsCW, floorY, wallTop, roofY, ground, kind, f
     const gy = ground((a[0] + b[0]) / 2 + nx * 1.5, (a[1] + b[1]) / 2 + nz * 1.5);
     if (gy > floorY + 1.2) continue;
     wallServices(D, P, a, b, floorY, wallTop, kind, bld.id * 7 + i, gy, floorH);
+    if (kind === 'windows') dressWindows(D, P.kerb, a, b, hk, plinthTop, wallTop);
   }
 }
 
@@ -197,23 +201,29 @@ export function buildBuildings(b, M, P, hgt, far = b) {
     const top = floorY + minH, wallTop = Math.max(floorY + 2.4, top - look.roof.h);
     const plinthS = [STYLE.roof, look.s[1], look.s[2], floorY];
     if (bld.flags & OP_BF.roof) {
-      // Open canopy: solid slab (with soffit!) on grounded steel posts reaching below the slope.
-      const cBot = top - A.canopyT;
-      addSolidPrism(batch, ptsCW, cBot, top, look.roof.colour, plinthS, look.roof.colour, true);
-      for (const [x, z] of edgePosts(ptsCW, A.postStep)) {
-        const gy = ground(x, z) - 0.4, ph = cBot - gy;
-        if (ph > 0.3) o.box(P.galv, x, gy + ph / 2, z, A.post, ph, A.post, { surface: 'metal', collide: inPlay && casts });
+      // Open shelter: portal frames, a thin deck with a pale lining, a painted fascia (src/oceanpark_shelter.js)
+      const near0 = inPlay && casts;
+      const yDeck = buildShelter(o, off <= OP_GEO_NEAR ? parkDetail(b) : null, P, opPaint(M, OP_PAINT.canopy, bld.id), ptsCW, top, ground, near0);
+      for (let i = 0; i < ptsCW.length; i++) { const p = ptsCW[i], q = ptsCW[(i + 1) % ptsCW.length]; batch.wall(p[0], p[1], q[0], q[1], yDeck, top, look.roof.colour, plinthS); }
+      batch.cap(ptsCW, top, true, look.roof.colour, plinthS);
+      batch.cap(ptsCW, yDeck, false, SOFFIT_COL, plinthS);
+      if (overlaps(e, near)) {
+        for (const r of rectCover(ptsCW, A.colliderCell, near)) { b.collider(r[0], yDeck - OP_SHELTER.rafter[1], r[1], r[2], top + 0.03, r[3], { surface: 'metal' }); colliders++; }
       }
+      drawn++;
+      continue;
     } else {
       // 1. Solid grounded concrete plinth extending deep into the slope (eliminates any hovering corners)
       const plinthTop = Math.min(wallTop - 0.5, floorY + A.plinthBand);
-      addSolidPrism(batch, ptsCW, baseSink, plinthTop, PLINTH_COL, plinthS, null, false);
+      // (near the play area it is the terrace walls' own coursed masonry: the building grows out of its terrace)
+      if (casts) o.add(P.retain, wallRing(ptsCW, baseSink, plinthTop));
+      else addSolidPrism(batch, ptsCW, baseSink, plinthTop, PLINTH_COL, plinthS, null, false);
       // 2. Level architectural volume above the plinth, with horizontal window rows anchored to floorY
       const wallS = [look.s[0], look.s[1], look.s[2], floorY];
       addSolidPrism(batch, ptsCW, plinthTop, wallTop, look.wall, wallS, null, false);
       // 3. Roof form (flat roofs get a subtle parapet edge band so they read solid from above)
       const flat = look.roof.shape === 'flat' && look.roof.h <= 0.05;
-      if (off <= OP_GEO_NEAR) dressServices(parkDetail(b), P, bld, ptsCW, floorY, wallTop, flat ? wallTop + A.parapetH : null, ground, look.shutter ? 'kiosk' : wallTop - floorY >= A.minWindowH ? 'windows' : 'blank', Math.max(2.5, look.s[2]));
+      if (off <= OP_GEO_NEAR) dressServices(parkDetail(b), P, bld, ptsCW, floorY, wallTop, flat ? wallTop + A.parapetH : null, ground, look.shutter ? 'kiosk' : wallTop - floorY >= A.minWindowH ? 'windows' : 'blank', Math.max(2.5, look.s[2]), wallS, plinthTop);
       if (flat) {
         addSolidPrism(batch, ptsCW, wallTop, wallTop + A.parapetH, PARAPET_COL, plinthS, look.roof.colour, false);
         if (far0 && (bd?.role === 'hotel' || minH >= 10)) addRooftopCrown(o, P, ptsCW, wallTop + A.parapetH, bld.id);

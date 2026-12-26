@@ -8,6 +8,7 @@ import { centralEffects } from './hk_tiers.js';
 import { centralUniforms as U } from './hk_materials.js';
 import { airU } from './pier_air.js';
 import { soldierMirrors } from './soldier_mirror.js';
+import { createRedrawPhase } from './redraw_phase.js';
 
 const PLANE_Y = 0.03; // m: just above the road, so the undersides of kerbs and boxes standing on it are clipped
 const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
@@ -18,12 +19,14 @@ const MIN_FOOTPRINT = 4; // px² in the mirror target: below this the reflecting
 export function centralMirror(game) {
   const camera = new THREE.PerspectiveCamera(), up = new THREE.Vector3(0, 1, 0), target = new THREE.Vector3();
   const plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4(), at = new THREE.Vector3(0, PLANE_Y, 0);
-  let rt = null, rtMips = false, frame = 0, redraws = 0; // redraws: road mirror renders so far
+  let rt = null, rtMips = false, redraws = 0; // redraws: road mirror renders so far
   // Footprint of the reflecting ground on the main screen, mapped into the mirror target, and the frustum of
   // the sampled mirror rays used to cull scenery that cannot appear inside it.
   const groundVp = new THREE.Matrix4(), groundFrustum = new THREE.Frustum(), cullVp = new THREE.Matrix4(), cullCrop = new THREE.Matrix4(), cullFrustum = new THREE.Frustum();
   const mirrorM = new THREE.Matrix4(), v4 = new THREE.Vector4(), box = new THREE.Box3(), boxes = new WeakMap();
   const poly = [], clipped = [];
+  // its turn among the frames: never in a frame that also redraws the sun's shadow map (src/redraw_phase.js)
+  const phase = createRedrawPhase();
   let footprint = { x: 0, y: 0, w: 0, h: 0, ok: false };
   const hidden = [];
   function clipPoly(y, bounds, planes) {
@@ -99,13 +102,13 @@ export function centralMirror(game) {
     enabled: true,
     get reflectsActors() { return api.enabled && centralEffects(game.qualityLevel).mirrorWidth > 0; },
     get redraws() { return redraws; },
-    update(nearby = []) {
+    update(nearby = [], force = false) {
       const g = game, c = g.camera, r = g.renderer, fx = centralEffects(g.qualityLevel);
       const on = api.enabled && fx.mirrorWidth > 0;
       if (!on) { api.release(); return; }
       const wantMips = !!fx.mirrorMips;
       if (rt && rtMips !== wantMips) { rt.dispose(); rt = null; }
-      if (rt && frame++ % fx.mirrorEvery) return;
+      if (!force && !phase.due(rt ? fx.mirrorEvery : 1, !!g.post?.shadowDue)) return;
       const width = Math.min(fx.mirrorWidth, Math.max(192, Math.round(r.domElement.width * .45)));
       const height = Math.max(1, Math.round(width / c.aspect));
       camera.position.copy(c.position); camera.position.y = -c.position.y;
@@ -187,9 +190,8 @@ export function centralMirror(game) {
     warm(nearby = []) {
       const fx = centralEffects(game.qualityLevel);
       if (!api.enabled || !(fx.mirrorWidth > 0) || !game.renderer) return;
-      const keepFrame = frame, keepRedraws = redraws;
-      frame = 0;
-      try { api.update(nearby); } finally { frame = keepFrame; redraws = keepRedraws; }
+      const keepRedraws = redraws;
+      try { api.update(nearby, true); } finally { redraws = keepRedraws; } // forced: the cadence is not touched
     },
     release() { if (rt) rt.dispose(); if (actors) actors.dispose(); rt = actors = null; U.hkActors.value = null; U.hkMirror.value = null; U.hkMirrorOn.value = 0; },
     dispose() { api.release(); soldiers?.dispose(); none.dispose(); },

@@ -69,7 +69,7 @@ test('bridge map: same collision boxes as before the detail pass, and the detail
 test('bridge skyline: a crown sits inside its block on the bay grid, a podium is one bay wider each side', async () => {
   const { officeFrame } = await import('../src/props_bridge.js');
   const K = BRIDGE_GEO.skyline;
-  for (const [x, z, w, h, d, t] of [[-98, 22, 24, 30, 20, 1], [-62, 44, 14, 16, 14, 0.5], [130, -70, 26, 46, 26, 1]]) {
+  for (const [x, z, w, h, d, t] of [[-98, 22, 24, 30, 20, 2], [-62, 44, 14, 16, 14, 3], [130, -70, 26, 46, 26, 8]]) {
     const f = officeFrame(x, z, w, h, d, t), cw = f.cells(f.bw * K.crownK), cd = f.cells(f.bd * K.crownK);
     assert.ok(cw < f.bw && cd < f.bd, 'crown inside the body');
     const bays = cw / f.bay;

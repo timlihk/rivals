@@ -4,6 +4,7 @@ import { scatterSurface } from './pier_air.js';
 import { field } from './pier_surface.js';
 import { BRICK, joineryHistory, pavingHistory, pavingTop, pavingNormal, limewashHistory, limewashDecl, stoneHistory, stoneNormal, timberHistory, brickHistory, plasterHistory, lampDecl, lampGlow, sunPatch, pavingDecl, townU, syncTownU, TOWN_LAMP_U } from './town_history.js';
 import { pavingPlate } from './town_paving.js';
+import { renderDecl } from './town_render.js';
 import { settleU } from './town_settle.js';
 import { tintOf } from './town_tint.js';
 import { glassHook } from './town_glass.js';
@@ -232,7 +233,7 @@ const finish = (key) => (shader) => {
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+field);
   if (!paving) {
     Object.assign(shader.uniforms, townU);
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', glintDecl + (!wall ? '\nuniform float townDetail;' : '') + '\nvoid main() {').replace('#include <lights_fragment_end>', sunGlint);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', glintDecl + (!wall ? '\nuniform float townDetail;' : '') + (key === 'ashlar' ? renderDecl : '') + '\nvoid main() {').replace('#include <lights_fragment_end>', sunGlint);
   }
   if (key !== 'tiles') {
     Object.assign(shader.uniforms, TOWN_LAMP_U);

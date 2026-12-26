@@ -34,7 +34,7 @@ test('steel door: drawn only', () => {
 });
 
 test('lamp shader list has one entry per fitting of the east half', () => {
-  const n = SC_LAMPS.parapet.length + SC_LAMPS.bulkhead.length + SC_LAMPS.porch.length + SC_LAMPS.entrance.length + SC_LAMPS.ends.length;
+  const n = SC_LAMPS.parapet.length + SC_LAMPS.bulkhead.length + SC_LAMPS.porch.length + SC_LAMPS.entrance.length + SC_LAMPS.ends.length + SC_LAMPS.store.length;
   assert.ok(SC_LIGHT_GLSL.includes(`SL[${n}]=vec4[${n}](`), 'array of ' + n);
   assert.equal((SC_LIGHT_GLSL.match(/vec4\(/g) || []).length >= n, true);
 });

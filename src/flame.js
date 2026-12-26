@@ -71,7 +71,7 @@ export function emitFlame(game, muzzle, dir, def) {
       _v.copy(_w).multiplyScalar(speed); _v.y += jet ? S.rise - FLAME_JET.gravity * 0.45 : S.rise;
       balls.spawn({ kind: book++ & 1, pos: _o, vel: _v, life, drag: S.drag, flame: life * S.burn,
         size0: (jet ? S.size0Jet : S.size0) * wide, size1: end * (jet ? S.endJet : 1), rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 2.4, flip: Math.random() < 0.5 ? -1 : 1,
-        start: jet ? FLAME_JET.gob.start : S.start, cut: jet ? FLAME_JET.gob.cut : S.cut, end: jet ? FLAME_JET.gob.end : S.end, heat: jet ? FLAME_JET.gob.heat : S.heat, alpha: 1, open, color: TONE });
+        start: jet ? FLAME_JET.gob.start : S.start, cut: jet ? FLAME_JET.gob.cut : S.cut, end: jet ? FLAME_JET.gob.end : S.end, heat: jet ? FLAME_JET.gob.heat : S.heat, alpha: jet ? FLAME_JET.gob.alpha : 1, open, color: TONE });
     }
   } else {
     // loose licks travelling the length of the stream

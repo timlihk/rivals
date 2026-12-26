@@ -1,4 +1,5 @@
 import { EXPOSURE } from './config_camera.js';
+import { withOverrides, overrideParam } from './quality_override.js';
 
 // Rendering tunables: quality presets for the post chain, the baked indirect-light volume (GI), eye
 // adaptation and atmosphere. Lighting / post-processing only; gameplay numbers stay in config.js.
@@ -20,13 +21,15 @@ import { EXPOSURE } from './config_camera.js';
 // A16-class GPU, no MSAA resolve, no screen-space AO (the baked indirect-light volume carries it), a
 // 1024 shadow map redrawn every third frame, half-size photo textures, up to 2.0 MP shaded. Dynamic resolution
 // (src/render_scale.js) moves the scale inside [RENDER.scale.min, 1]; older iPads fall to 'low'.
-export const QUALITY = {
+const QUALITY_BASE = {
   low: { label: 'LOW', samples: 0, ao: false, aoScale: 0.5, aoSamples: 8, bloom: false, shadow: 1024, shadowEvery: 3, pr: 2, aa: 'fxaa', sky: 4096, gi: 1, lens: false, chainPx: 1.0e6, canvasPx: 1.6e6, aniso: 2, tex: 0.5, sharpen: 0.25 },
   tablet: { label: 'TABLET', bloomScale: 0.35, samples: 0, ao: false, aoScale: 0.5, aoSamples: 8, bloom: true, shadow: 1024, shadowEvery: 3, pr: 2, aa: 'fxaa', sky: 4096, gi: 2, lens: false, chainPx: 2.0e6, canvasPx: 3.0e6, aniso: 4, tex: 0.5, sharpen: 0.35 },
   medium: { label: 'MEDIUM', samples: 0, ao: false, aoScale: 0.5, aoSamples: 8, bloom: true, shadow: 2048, shadowEvery: 1, pr: 1, aa: 'fxaa', sky: 4096, gi: 2, lens: true, chainPx: 2.6e6, canvasPx: 0, aniso: 8, tex: 1, sharpen: 0 },
   high: { label: 'HIGH', samples: 4, ao: true, aoScale: 0.5, aoSamples: 12, bloom: true, shadow: 4096, shadowEvery: 2, pr: 1.5, aa: null, sky: 8192, gi: 2, lens: true, chainPx: 3.7e6, canvasPx: 0, aniso: 8, tex: 1, sharpen: 0, softSun: true },
   ultra: { label: 'ULTRA', samples: 0, ao: false, aoScale: 0.5, aoSamples: 12, bloom: false, shadow: 4096, shadowEvery: 1, pr: 1.5, aa: null, sky: 8192, gi: 2, lens: false, chainPx: 3.7e6, canvasPx: 0, aniso: 8, tex: 1, sharpen: 0, ultra: true },
 };
+// ?qx= changes single fields for a measurement (src/quality_override.js); without it this is the table above
+export const QUALITY = withOverrides(QUALITY_BASE, overrideParam('qx'));
 
 // Distant-figure reconstruction. Ranges use the match lens, and padding is in metres. The tablet (FXAA) keeps the
 // tagged soldier pixels out of FXAA. A preset with MSAA cannot keep them out of the resolve, which averages a
@@ -67,7 +70,7 @@ export function photoAnisotropy(level, maxAniso) {
   return Math.max(1, Math.min(q.aniso || QUALITY.high.aniso, maxAniso));
 }
 
-export const RENDER = {
+const RENDER_BASE = {
   // Automatic quality (main.js _perf -> src/quality_step.js): a window of frames averaging below
   // stepFps drops one preset of QUALITY_ORDER. Only the cheap switches drop mid-match; the texture
   // tier waits for the next arena load or a round break.
@@ -95,6 +98,14 @@ export const RENDER = {
     coolDown: 4, maxBackoff: 8, // s before the next step up; doubles when a step up is undone
     hitchMs: 250,             // longer frames (tab switch, hitch) are ignored
     probeEvery: 1.5,          // s between synced cost measurements while playing
+    // with the CPU slowed four times the scale fell to 0.55 (30% of the
+    // pixels) while the GPU read about 10 ms, and a step taken for a handful of late frames was never given back.
+    cpuBound: 0.75,           // a fresh cost under budget * cpuBound: slow intervals are not the GPU's, no step down
+    cpuBusy: 0.75,            // a late frame whose main-thread work took budget * cpuBusy or more is the CPU's own
+    okSecs: 10,               // s of windows without one late frame that prove a scale holds the frame rate
+    okReturn: 8,              // s of good windows before a step back up to a proven scale (no cost reading needed);
+                              // doubles when the return has to be undone within okFail s, halves when it holds
+    okFail: 20,
   },
   // frame caps: normal play and the battery saver (settings); slack: share of the cap's interval a tick may be
   // short of and still be drawn (src/render_scale.js createFrameGate)
@@ -202,6 +213,10 @@ export const RENDER = {
     grain: 0.035, vignette: 0.28, ca: 0.0011,
     curve: 0.18,          // S-curve of the final pass (a map's daylight table may set its own)
     dither: 1.0,          // display-space dither amplitude in 1/255 steps (all tiers; removes banding in sky and fog)
+    // AO normals rebuilt from the world pass's depth instead of drawing the scene a second time with a normal
+    // material. Off: the picture did not hold (Nam Wai lost the weapon's own shadow, Central's far
+    // towers their window relief). ?rx=post.aoDepthNormals:true switches it on for more work.
+    aoDepthNormals: false,
     aoNoiseSeed: 1,       // fixed seed for ScaledGTAOPass Poisson-denoise texture (independent of Math.random)
     // presets whose post-tone-mapping target is 8-bit on a touch device (src/post.js; checked against banding
     // in sky gradients and dark interiors with crop pairs)
@@ -318,6 +333,8 @@ export const RENDER = {
     scaleStep: 0.85, scaleMin: 0.75,
   },
 };
+
+export const RENDER = withOverrides(RENDER_BASE, overrideParam('rx')); // ?rx=: as ?qx=, for a measurement
 
 // Size of a daylight map's fitted sun shadow map for a preset. The high/ultra presets keep the map's own
 // fit ([3072] or [3072,1536]); the tablet scales it by RENDER.shadow.tabletFitScale (2048 / 2048x1024).

@@ -1,6 +1,6 @@
 // Co-op Survival calls: what changed between two states (pure: events), and how each one sounds,
 // reads and is spoken. The host and every guest compare the states they hold, so all pages announce the same things.
-//   events(prev, st)  -> [{ ev: 'wave' | 'clear' | 'backup' | 'charged' | 'won' | 'down' | 'up', n?, kind?, beacon?, id?, by? }]
+//   events(prev, st)  -> [{ ev: 'wave' | 'clear' | 'backup' | 'charged' | 'won' | 'again' | 'down' | 'up', n?, kind?, beacon?, id?, by? }]
 //   sound(audio, name), speak(audio, text)
 import { getLang } from './menu_text.js';
 import { PHASE, manOf } from './coop_rules.js';
@@ -15,6 +15,7 @@ export function events(prev, st) {
   // a beacon became full (the wave may already be over in the same snapshot, so the count is what tells)
   if ((st.beacons || 0) > (prev.beacons || 0)) out.push({ ev: 'charged', n: st.wave, at: prev.beacon || st.beacon || null });
   if (st.won && !prev.won) out.push({ ev: 'won', n: st.wave });
+  if ((st.chance || 0) > (prev.chance || 0)) out.push({ ev: 'again' }); // everybody down: the second chance has begun
   for (const key of Object.keys(st.men)) {
     const id = Number(key), a = manOf(prev, id), b = st.men[key];
     if (b.down && !a.down) out.push({ ev: 'down', id });

@@ -1,6 +1,6 @@
 // The flames of fuel burning on the ground (src/fx_burn.js): low, wide tongues that lick upward, drawn as a few
-// upright quads per patch turned to the camera about the vertical, with a procedural flame in the shader (no
-// texture, one draw for every patch). Brightest and yellow at the fuel, orange above, red and broken at the tips.
+// upright quads per patch turned to the camera about the vertical (on a wall: lying in the wall's plane and climbing
+// it, with no pool), with a soft procedural flame in the shader (no texture, one draw for every patch). Brightest and yellow at the fuel, orange above, red and broken at the tips.
 // Each patch also has a flat quad on the ground: the burning pool the tongues stand in, with a glow around it.
 import * as THREE from 'three';
 import { GROUND_FIRE as G } from './fx_look.js';
@@ -42,11 +42,12 @@ void main() {
   // height the fire reaches at this place across the patch: tall tongues between low gaps
   float reach = (1.0 - x * x) * k * (0.25 + 1.15 * noise(vec2(x * ${F.tongues.toFixed(2)} + vFlame.z * 3.0, uTime * ${F.flicker.toFixed(2)})));
   float d = y / max(0.02, reach);
-  float body = 1.0 - smoothstep(0.55, 1.0, d + (n - 0.5) * 0.9);
-  float a = body * smoothstep(0.0, 0.10, y + (n - 0.5) * 0.12) * (1.0 - smoothstep(0.85, 1.0, abs(x)));
-  if (a < 0.01) discard;
-  vec3 col = mix(vec3(1.0, 0.66, 0.16), vec3(1.0, 0.34, 0.03), smoothstep(0.05, 0.55, d + (n - 0.5) * 0.5));
-  col = mix(col, vec3(0.62, 0.09, 0.0), smoothstep(0.5, 1.0, d)) * ${F.heat.toFixed(2)} * (0.55 + 0.9 * n);
+  // soft all round: the tip thins to nothing over the upper half, the sides over the outer third
+  float body = 1.0 - smoothstep(0.3, 1.0, d + (n - 0.5) * 0.9);
+  float a = body * body * smoothstep(0.0, 0.24, y + (n - 0.5) * 0.2) * (1.0 - smoothstep(0.55, 1.0, abs(x)));
+  if (a < 0.006) discard;
+  vec3 col = mix(vec3(1.0, 0.78, 0.30), vec3(1.0, 0.38, 0.04), smoothstep(0.02, 0.5, d + (n - 0.5) * 0.5));
+  col = mix(col, vec3(0.70, 0.12, 0.0), smoothstep(0.5, 1.0, d)) * ${F.heat.toFixed(2)} * (0.55 + 0.9 * n);
   gl_FragColor = vec4(col * a, a * ${F.cover.toFixed(2)});
   }
   #ifdef USE_FOG
@@ -63,7 +64,8 @@ void main() {
 
 export class BurnFlames {
   constructor(patches) {
-    const quads = patches * (F.per + 1), g = new THREE.BufferGeometry();
+    const PER = Math.max(F.per + 1, F.wall.per), quads = patches * PER, g = new THREE.BufferGeometry();
+    this.per = PER;
     const dyn = (a) => { a.setUsage(THREE.DynamicDrawUsage); return a; };
     this.pos = dyn(new THREE.BufferAttribute(new Float32Array(quads * 12), 3));
     this.att = dyn(new THREE.BufferAttribute(new Float32Array(quads * 16), 4));
@@ -84,23 +86,31 @@ export class BurnFlames {
     const P = this.pos.array, A = this.att.array;
     let q = 0;
     if (camera) for (const b of list) {
-      if (!b.on || q + F.per + 1 > this.max) continue;
+      if (!b.on || q + this.per > this.max) continue;
       const k = strength(b);
       if (!(k > 0.02)) continue;
-      for (let c = 0, s = F.base.size * 0.5; c < 4; c++) { // the pool, flat on the ground
-        const sx = c & 1 ? 1 : -1, sz = c >> 1 ? 1 : -1, v = q * 4 + c;
-        P[v * 3] = b.x + s * sx; P[v * 3 + 1] = b.y + F.base.lift; P[v * 3 + 2] = b.z + s * sz;
-        A[v * 4] = sx; A[v * 4 + 1] = -2 + (sz + 1) * 0.5; A[v * 4 + 2] = b.seed || 0; A[v * 4 + 3] = k;
+      const wall = b.ny < 0.6 && Math.hypot(b.nx || 0, b.nz || 0) > 0.3;
+      if (!wall) {
+        for (let c = 0, s = F.base.size * 0.5; c < 4; c++) { // the pool, flat on the ground
+          const sx = c & 1 ? 1 : -1, sz = c >> 1 ? 1 : -1, v = q * 4 + c;
+          P[v * 3] = b.x + s * sx; P[v * 3 + 1] = b.y + F.base.lift; P[v * 3 + 2] = b.z + s * sz;
+          A[v * 4] = sx; A[v * 4 + 1] = -2 + (sz + 1) * 0.5; A[v * 4 + 2] = b.seed || 0; A[v * 4 + 3] = k;
+        }
+        q++;
       }
-      q++;
-      // right vector: across the view, level
-      let rx = camera.position.z - b.z, rz = -(camera.position.x - b.x); const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
-      for (let i = 0; i < F.per; i++) {
-        const seed = (b.seed || 0) + i * 2.7, off = (i - (F.per - 1) / 2) * F.spread, depth = ((i * 0.618 + (b.seed || 0)) % 1 - 0.5) * F.spread;
-        const cx = b.x + rx * off - rz * depth, cz = b.z + rz * off + rx * depth, w = F.width * (0.8 + 0.4 * ((seed * 0.37) % 1)), h = F.height * (0.7 + 0.6 * ((seed * 0.53) % 1));
+      // right vector: across the view and level on the ground; along the wall on a wall (the licks lie in its plane)
+      let rx = camera.position.z - b.z, rz = -(camera.position.x - b.x), ox = 0, oz = 0;
+      if (wall) { rx = -b.nz; rz = b.nx; ox = b.nx * F.wall.off; oz = b.nz * F.wall.off; }
+      const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+      const n = wall ? F.wall.per : F.per, spread = wall ? F.wall.spread : F.spread, tall = wall ? F.wall.height : F.height;
+      for (let i = 0; i < n; i++) {
+        const seed = (b.seed || 0) + i * 2.7, off = (i - (n - 1) / 2) * spread * (wall ? 2 / n : 1), depth = wall ? i * 0.004 : ((i * 0.618 + (b.seed || 0)) % 1 - 0.5) * spread;
+        const lift = wall ? (((seed * 0.71) % 1) - 0.5) * 0.5 : 0; // on a wall the licks start at different heights about where the fuel struck
+        const cx = b.x + ox + rx * off - rz * depth * (wall ? 0 : 1) + (wall ? b.nx * depth : 0), cz = b.z + oz + rz * off + rx * depth * (wall ? 0 : 1) + (wall ? b.nz * depth : 0);
+        const w = F.width * (0.8 + 0.4 * ((seed * 0.37) % 1)), h = tall * (0.7 + 0.6 * ((seed * 0.53) % 1));
         for (let c = 0; c < 4; c++) {
           const sx = c & 1 ? 1 : -1, sy = c >> 1, v = q * 4 + c;
-          P[v * 3] = cx + rx * w * 0.5 * sx; P[v * 3 + 1] = b.y + h * sy; P[v * 3 + 2] = cz + rz * w * 0.5 * sx;
+          P[v * 3] = cx + rx * w * 0.5 * sx; P[v * 3 + 1] = b.y + lift + h * sy; P[v * 3 + 2] = cz + rz * w * 0.5 * sx;
           A[v * 4] = sx; A[v * 4 + 1] = sy; A[v * 4 + 2] = seed; A[v * 4 + 3] = k;
         }
         q++;

@@ -61,6 +61,35 @@ export const OP_APPEAR = {
   shutterH: 2.55, counterH: 1.0, canopyT: 0.32, postStep: 5.5, post: 0.28,
 };
 
+// Open shelters on the OSM building=roof footprints (src/oceanpark_shelter.js): portal frames every `bay` m,
+// starting `end` m in from the footprint's ends; a span across the footprint shorter than `minSpan` gets no
+// frame, one shorter than `twoPosts` a single post; posts stand `inset` m in from the roof edge. Sections:
+// post side, rafter and purlin [width, depth], deck thickness, fascia [height, thickness], gutter, base plate
+// [side, thickness], knee brace reach. `soffit`: sRGB of the deck's painted lining.
+export const OP_SHELTER = {
+  bay: 3.6, end: 0.5, minSpan: 0.9, twoPosts: 2.2, inset: 0.3,
+  post: 0.14, rafter: [0.1, 0.2], purlin: [0.08, 0.14], deck: 0.07, fascia: [0.3, 0.05], gutter: 0.11, plate: [0.3, 0.02], brace: 0.55,
+  soffit: [0.82, 0.81, 0.76],
+};
+
+// The lawns as turf (src/turf.js, bound by src/oceanpark_runtime.js). paths: trodden lines [x0, z0, x1, z1, width]
+// (from the promenade hut's service door to the paving; a corner cut on the carousel lawn). tint: linear colour
+// of the blade tufts (the lawn scan's mean, src/oceanpark_real_config.js). blades: quality tiers that draw them.
+export const OP_TURF = {
+  paths: [[6.6, 23.2, 0.2, 20.6, 0.8], [-25.0, 18.2, -30.4, 13.2, 0.9]],
+  tint: [0.118, 0.182, 0.047],
+  blades: ['high', 'ultra'],
+};
+
+// Inside the station hall (src/oceanpark_station_hall.js): purlins under the roof, cable tray height, length of
+// the lane dividers behind the gates, x of the keep-clear lines beside the machinery pens, dado height, bench
+// [length, seat height, depth] every `benchStep` m along the east wall, the hanging sign [w, h] at `signY`, and
+// the two out-of-service cabins [x, z, turn] hanging `clear` m off the floor, and the notice boards' sign keys.
+export const OP_HALL = {
+  purlins: 5, trayY: 6.2, lane: 3.6, clearX: [81.7, 91.6], dado: 1.2, bench: [2.2, 0.45, 0.42], benchStep: 5,
+  sign: [3.4, 1.05], signY: 4.6, parked: [[86.6, -29.6, 0], [86.6, -35.4, 0]], clear: 0.22, boards: ['cable', 'aquarium', 'toilets'],
+};
+
 // Where each team starts. Both rows stand on the level-4 promenade (y = 15), facing each other, still
 // hidden by the terraces between them. The old Blue pavilion sat on the west boundary and the old Red
 // rows stood inside the station hall, so the fight was a 200 m walk around the lagoon.
@@ -70,6 +99,7 @@ export const OP_SPAWN = {
   A: { x0: -91.0, x1: -80.2, z0: 2.4, z1: 11.2 },
   B: { x0: 91, x1: 105.6, z0: -7.8, z1: 8, doorZ0: -7.8, doorZ1: -5.2, doorZ2: 5.2, doorZ3: 8 },
   shelterB: { x0: 55.6, x1: 60.0, z0: 1.2, z1: 12.4 },
+  shelterPiersB: [3.7, 6.3, 8.9], // z of the Red shelter's front piers after the corner one: midway between the spawn rows
   rowsA: { x: [-89.5, -85.8], z: [3.8, 6.0, 8.2, 10.0] },
   rowsB: { x: [56.4, 58.0], z: [2.4, 5.0, 7.6, 10.2] },
   // one spawn per end stands outside the shelter, still on y = 15, with a clear look toward the enemy
@@ -79,6 +109,13 @@ export const OP_SPAWN = {
   dress: { dado: 1.1, bench: [1.8, 0.45, 0.4], benchAt: [2.5, 6.5], sign: [1.8, 2.5] },
   post: 0.34,      // m, pavilion colonnade piers
 };
+
+// Rooflights of the Blue pavilion (src/oceanpark_areas.js). The pavilion stands in a sunk bay (retaining wall to
+// the north, its own walls west and south, the stair court rising to the east), so under a closed slab the
+// baked sky light inside was nil and the spawn opened on a black screen. Two louvred openings in the canopy let
+// the sky and striped sun in: `x` insets of the openings from the west / east wall line, `z` their bands from
+// the north wall line, the louvre fin [thickness, depth] at `step` m centres, and the upstand round each opening.
+export const OP_ROOFLIGHT = { x: [1.4, 0.9], z: [[0.7, 3.7], [5.1, 8.1]], fin: [0.05, 0.2], step: 0.42, curb: [0.1, 0.14] };
 
 // Galvanised steelwork of the shelters and the station (src/oceanpark_areas.js, src/oceanpark_station.js):
 // chamfer of the square columns, their stone plinths and the turnstile tops (built on desktop-class devices

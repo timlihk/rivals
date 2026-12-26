@@ -1,17 +1,16 @@
 // Road-bridge detail: W-beam guard rail, kerbs, expansion joints, painted lines, the footbridge's steelwork
-// seen from below, sloped river banks with a stone revetment, approach roads and an office-block skyline.
+// seen from below, approach roads and the plain office blocks (banks: src/bridge_shore.js).
 // All visual only.
 import * as THREE from 'three';
 import { boxGeo, cylGeo, beamGeo, place } from './geo.js';
-import { Noise2D } from './textures.js';
 import { paintMaterial, stain, tyreMarks, grate } from './props_decals.js';
 import { lampPost } from './props_industrial.js';
 import { tint } from './material_tint.js';
-import { withAO } from './materials.js';
-import { bankWoods } from './bridge_banks.js';
-import { BRIDGE_SUN_DIR } from './config_bridge_geo.js';
+import { riverBanks } from './bridge_shore.js';
+import { FACADE, facadeMaterial, officeFrame } from './bridge_facade.js';
+import { bridgeLite } from './bridge_tier.js';
 
-export { tint };
+export { tint, FACADE, facadeMaterial, officeFrame, riverBanks };
 
 // ------------------------------------------------------------------ W-beam guard rail on C posts
 let wProfile = null;
@@ -179,195 +178,14 @@ export function stairDressing(b, M, x, z, y0, y1, dir, width) {
   b.add(galv, beamGeo(x, under(a0), z + dz * a0, x, under(a1), z + dz * a1, F.stringerW, F.stringerDepth));
 }
 
-// ------------------------------------------------------------------ banks
-const noise = new Noise2D(77);
-function bankHeight(ax, z) {
-  // ax: distance from the river centre line. Stone revetment from the water up to the land, low
-  // rolling ground further out, and a flat embankment carrying the approach road.
-  const slope = THREE.MathUtils.smoothstep(ax, 41, 60);
-  const roll = Math.max(0, noise.fbm(ax / 70, z / 70, 32, 4) - 0.42) * 14 * THREE.MathUtils.smoothstep(ax, 70, 110);
-  const rough = (noise.get(ax / 3.1, z / 3.1, 255) - 0.5) * 0.5 * slope * (1 - THREE.MathUtils.smoothstep(ax, 54, 59));
-  const bank = -15 + 15.2 * slope + roll + rough;
-  const road = (1 - THREE.MathUtils.smoothstep(Math.abs(z), 14, 24)) * THREE.MathUtils.smoothstep(ax, 40, 41.5);
-  return THREE.MathUtils.lerp(bank, -0.4, road);
-}
-function terrain(x0, x1, z0, z1, sx, sz, side, hFn) {
-  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.round((x1 - x0) / sx), Math.round((z1 - z0) / sz));
-  g.rotateX(-Math.PI / 2);
-  g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  const p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    p.setY(i, hFn(x, z));
-    uv.setXY(i, x, -z);
-  }
-  if (side < 0) g.rotateY(Math.PI);
-  g.computeVertexNormals();
-  return g;
-}
-export function riverBanks(b, M) {
-  const rock = tint(M.wall, 0.5, 0.49, 0.46), grass = tint(M.sand, 0.36, 0.41, 0.24);
-  for (const s of [-1, 1]) {
-    const g1 = terrain(39, 60, -260, 260, 1.5, 2.5, s, bankHeight);
-    const g2 = terrain(60, 240, -260, 260, 5, 5, s, bankHeight);
-    const g3 = terrain(240, 700, -700, 700, 25, 25, s, bankHeight); // coarse far ground to the horizon
-    const g4 = terrain(60, 240, 260, 700, 15, 22, s, bankHeight);
-    const g5 = terrain(60, 240, -700, -260, 15, 22, s, bankHeight);
-    b.add(rock, g1);
-    for (const g of [g2, g3, g4, g5]) b.add(grass, g);
-    // approach road and abutment
-    b.add(tint(M.asphalt, 1.16, 1.15, 1.13), place(boxGeo(200, 0.3, 26), s * 132, -0.15, 0)); // the deck's own weathered asphalt, flush with the deck at x = 32
-    b.add(M.wall, place(boxGeo(5, 15, 30, 0.1), s * 38.5, -7.6, 0));
-    for (const zz of [-1, 1]) b.add(M.wall, place(boxGeo(27.5, 1.14, 0.5, 0.05), s * 46.25, 0.5, zz * 13.2)); // parapets, from the guard rail to x = 60
-  }
-  bankWoods(b, M, rock, bankHeight, (ax, z) => noise.fbm(ax / 90 + 7.3, z / 90 + 2.1, 32, 3) * 1.9); // woods on the far ground
-}
-
-// ------------------------------------------------------------------ office blocks with a procedural facade
-// One material for the whole skyline. The window grid, mullions, spandrel panels, blinds, the few panes with
-// the lights on and the rain streaks under the sills are computed per pixel from the box's metre UVs (boxGeo
-// gives planar UVs in metres), so a block is a handful of boxes instead of two per floor. The per-block seed
-// rides in the UV offset (u = local metres + seed * FACADE.seedSpan), which keeps the skyline in one draw call;
-// the bay width comes from the same seed, so the builder can snap the block to its own bay grid.
-// boxGeo takes the u of the +-x faces from the z offset and mirrors u on the -x and -z faces, so the offset is
-// passed for both axes and the shader reads |u|: every side face then yields the same seed and its own signed
-// local metres. |u| is the offset plus those metres, which may be negative, so the seed is the nearest whole
-// span (blocks stay under half a span wide). The bay index is (seed - 1) % bays here and mod(fSeed - 1.0, n)
-// in the shader.
-export const FACADE = Object.freeze({
-  base: 4.4, floor: 3.4, seedSpan: 512, bays: Object.freeze([1.6, 2.0, 2.4, 3.0]),
-  sill: 0.95, head: 2.6, mullion: 0.07, groundSill: 0.6, groundHead: 0.9, litAbove: 0.965, blindAbove: 0.7,
-  soot: 0.38, paneTilt: 0.07, // soot runs, pane tilt (rad)
-  // Three kinds of front, by seed: 0 punched windows in a rendered wall, 1 ribbon windows between tiled spandrels
-  // with a pier every fourth bay, 2 a curtain wall with dark spandrel glass. Per kind: sill, head (m above the
-  // floor), mullion (share of the bay), how far the glass sits behind the face (m).
-  kinds: Object.freeze([[0.95, 2.6, 0.07, 0.32], [1.05, 2.45, 0.022, 0.22], [0.5, 3.12, 0.03, 0.1]]),
-  // wall colours (linear), picked by seed: render grey, warm stone, pale tile, brown brick, dark panel
-  shells: Object.freeze([[0.30, 0.29, 0.275], [0.36, 0.31, 0.245], [0.44, 0.44, 0.42], [0.22, 0.15, 0.115], [0.16, 0.17, 0.18]]),
-  shade: 0.34, // what is left of a sunlit face's colour inside the shadow its own reveals cast
-});
-const FACADE_VS = (vs) => vs
-  .replace('#include <common>', '#include <common>\nvarying vec2 vFacUv;\nvarying vec3 vFacN;')
-  .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacUv = uv;\nvFacN = normal;');
-const FACADE_FS_DECL = [
-  'varying vec2 vFacUv;',
-  'varying vec3 vFacN;',
-  'float facHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-  'float facStreak(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(facHash(vec2(i, 7.0)), facHash(vec2(i + 1.0, 7.0)), f); }',
-].join('\n');
-const v3 = (c) => 'vec3(' + c.map((v) => v.toFixed(3)).join(', ') + ')';
-const pick = (name, type, list, index) => `${type} ${name} = ` + list.slice(0, -1).reduceRight((rest, v, i) => `${index} < ${i + 0.5} ? ${v} : (${rest})`, list.at(-1)) + ';';
-// sun: the map's sun direction (world), for the shadow each window's reveal casts on its own glass
-function facadeCompile(shader, sun) {
-  const F = FACADE, bays = 'float[' + F.bays.length + '](' + F.bays.map((v) => v.toFixed(2)).join(', ') + ')', n = F.kinds.length;
-  const kind = (i) => F.kinds.map((k) => k[i].toFixed(3));
-  shader.vertexShader = FACADE_VS(shader.vertexShader);
-  shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\n' + FACADE_FS_DECL)
-    .replace('#include <map_fragment>', [
-      '#include <map_fragment>',
-      'float fSeed = floor(abs(vFacUv.x) / ' + F.seedSpan.toFixed(1) + ' + 0.5);',
-      'vec2 fu = vec2(abs(vFacUv.x) - fSeed * ' + F.seedSpan.toFixed(1) + ', vFacUv.y);',
-      'const float fBays[' + F.bays.length + '] = ' + bays + ';',
-      'float fBay = fBays[int(mod(fSeed - 1.0, ' + F.bays.length.toFixed(1) + '))];',
-      'float fTone = facHash(vec2(fSeed, 5.3)), fRhythm = facHash(vec2(fSeed, 1.7));',
-      'float fKind = floor(facHash(vec2(fSeed, 9.1)) * ' + n.toFixed(1) + ');',
-      pick('fSill', 'float', kind(0), 'fKind'), pick('fHead0', 'float', kind(1), 'fKind'), pick('fMk', 'float', kind(2), 'fKind'), pick('fDeep', 'float', kind(3), 'fKind'),
-      'float fRoof = step(0.5, abs(vFacN.y));',
-      'float fUp = fu.y - ' + F.base.toFixed(2) + ';',
-      'float fFi = floor(fUp / ' + F.floor.toFixed(2) + '), fFy = fUp - fFi * ' + F.floor.toFixed(2) + ';',
-      'float fBi = floor(fu.x / fBay), fBu = fu.x - fBi * fBay;',
-      'float fAA = max(fwidth(fu.x), fwidth(fu.y)) * 1.2 + 1e-4;',
-      'float fWall = (1.0 - fRoof);',
-      'float fWin = step(0.0, fUp) * fWall;',
-      'float fHead = fKind < 0.5 ? mix(fHead0, fHead0 - 0.5, step(0.5, fRhythm)) : fHead0;',
-      'float fMx = fMk * fBay;',
-      // a ribbon front has a solid pier every fourth bay
-      'float fPier = step(0.5, fKind) * step(fKind, 1.5) * step(mod(fBi, 4.0), 0.5);',
-      'float fWx = smoothstep(fMx, fMx + fAA, fBu) * (1.0 - smoothstep(fBay - fMx - fAA, fBay - fMx, fBu)) * (1.0 - fPier);',
-      'float fWy = smoothstep(fSill, fSill + fAA, fFy) * (1.0 - smoothstep(fHead - fAA, fHead, fFy));',
-      'float fPane = fWx * fWy * fWin;',
-      'float fMull = fWy * fWin * (1.0 - fWx) * (1.0 - fPier);',
-      'float fGx = smoothstep(2.3 * fMx, 2.3 * fMx + fAA, fBu) * (1.0 - smoothstep(fBay - 2.3 * fMx - fAA, fBay - 2.3 * fMx, fBu));',
-      'float fGy = smoothstep(' + F.groundSill.toFixed(2) + ', ' + F.groundSill.toFixed(2) + ' + fAA, fu.y) * (1.0 - smoothstep(' + (F.base - F.groundHead).toFixed(2) + ' - fAA, ' + (F.base - F.groundHead).toFixed(2) + ', fu.y));',
-      'float fShop = fGx * fGy * (1.0 - fWin) * fWall;',
-      'float fGlass = max(fPane, fShop);',
-      'float fH = facHash(vec2(fBi + fSeed * 17.0, fFi + fSeed * 3.0));',
-      'float fH2 = facHash(vec2(fBi * 1.31 + fSeed, fFi * 2.17 + 5.0));',
-      'float fBlindY = mix(fSill + 0.5, fHead - 0.15, fH2 * fH2);',
-      'float fBlind = fPane * step(' + F.blindAbove.toFixed(2) + ', fH2) * smoothstep(fBlindY, fBlindY + 0.05, fFy);',
-      'float fLit = fGlass * step(' + F.litAbove.toFixed(3) + ', fH) * (1.0 - fBlind);',
-      'float fPal = floor(facHash(vec2(fSeed, 3.7)) * ' + F.shells.length.toFixed(1) + ');',
-      pick('fShell', 'vec3', F.shells.map(v3), 'fPal'),
-      // a curtain wall's spandrels are back-painted glass: darker and bluer than any wall
-      'fShell = mix(fShell, vec3(0.05, 0.065, 0.08) + 0.03 * fTone, step(1.5, fKind) * fWin);',
-      // tiled spandrels (ribbon fronts) and cast panels (punched fronts): a joint grid, each unit its own shade
-      'vec2 fUnit = fKind < 0.5 ? vec2(fBay, ' + F.floor.toFixed(2) + ') : vec2(0.6, 0.3);',
-      'vec2 fJ = abs(fract(fu / fUnit) - 0.5) * fUnit;',
-      'float fJoint = (1.0 - smoothstep(0.012, 0.012 + fAA, min(fJ.x, fJ.y))) * (1.0 - smoothstep(0.02, 0.1, fAA)) * step(fKind, 1.5);',
-      'fShell *= mix(0.9, 1.07, facHash(floor(fu / fUnit) + fSeed * 11.0));',
-      'fShell *= 1.0 - 0.3 * fJoint;',
-      'fShell *= 1.0 - 0.18 * facStreak(fu.x * 2.3 + fSeed) * (1.0 - fWy) * fWin;',
-      'fShell *= 1.0 - 0.3 * smoothstep(fHead - 0.3, fHead, fFy) * (1.0 - fWy) * fWin;',
-      // the ground floor: a darker plinth, and over each shopfront a fascia in the tenant's own faded colour
-      'fShell *= mix(0.7, 1.0, fWin);',
-      'float fFascia = (1.0 - fWin) * fWall * step(' + (F.base - F.groundHead + 0.08).toFixed(2) + ', fu.y) * step(fu.y, ' + (F.base - 0.2).toFixed(2) + ');',
-      'float fTen = facHash(vec2(floor(fBi / 3.0) + fSeed * 5.0, 2.0));',
-      'fShell = mix(fShell, mix(vec3(0.05, 0.055, 0.06), 0.18 + 0.16 * cos(6.2832 * (fTen + vec3(0.0, 0.33, 0.67))), step(0.45, fTen) * 0.6), fFascia);',
-      'vec3 fCol = mix(fShell, mix(vec3(0.40, 0.41, 0.42), vec3(0.10, 0.10, 0.105), step(0.5, fKind)), fMull);',
-      'fCol = mix(fCol, vec3(0.09, 0.09, 0.09), fRoof);',
-      // glass: dark rooms, darker toward the ceiling; a shopfront shows a little of its floor
-      'vec3 fGlassCol = mix(vec3(0.03, 0.04, 0.05), vec3(0.07, 0.085, 0.10), fH) * mix(1.25, 0.6, clamp((fFy - fSill) / max(fHead - fSill, 0.1), 0.0, 1.0));',
-      'fGlassCol = mix(fGlassCol, vec3(0.05, 0.048, 0.044) * (0.6 + 0.8 * fTen), fShop * 0.7);',
-      // depth: the glass sits back in its reveal. On a sunlit face the head and the jamb on the sun's side throw
-      // a true shadow over it (the sun is low, so the jamb's is the long one); on the others the reveal is only shaded.
-      'vec3 fSun = normalize(' + v3(sun) + '), fNw = normalize(vec3(vFacN.x, 0.0, vFacN.z) + 1e-5);',
-      'float fSn = dot(fSun, fNw), fSt = abs(fNw.x) > 0.5 ? fSun.z : fSun.x, fFace = smoothstep(0.03, 0.12, fSn);',
-      'float fJamb = fSt > 0.0 ? fBay - fMx - fBu : fBu - fMx;',
-      'float fReach = fDeep / max(fSn, 0.06);',
-      'float fCast = max(1.0 - smoothstep(fReach * abs(fSt) - fAA, fReach * abs(fSt) + fAA, fJamb), 1.0 - smoothstep(fReach * fSun.y - fAA, fReach * fSun.y + fAA, fHead - fFy));',
-      'float fSoft = max(1.0 - smoothstep(0.0, fDeep, fHead - fFy), 1.0 - smoothstep(0.0, fDeep * 0.7, min(fBu - fMx, fBay - fMx - fBu)));',
-      'float fRev = fPane * mix(fSoft * 0.7, fCast, fFace);',
-      // wear: soot under the parapet and each sill, washed pale where rain runs, darker toward the street
-      'float fRun = facStreak(fu.x * 0.9 + fSeed * 3.1) * facStreak(fu.x * 4.7 + fSeed);',
-      'float fSoot = (1.0 - fWy) * fWin * smoothstep(0.25, 0.8, fRun) * (0.35 + 0.65 * smoothstep(fSill, 0.0, fFy));',
-      'fCol *= 1.0 - ' + F.soot.toFixed(2) + ' * fSoot;',
-      'fCol *= mix(0.8, 1.04, smoothstep(0.0, 14.0, fu.y)) * mix(0.93, 1.05, facStreak(fu.x * 0.13 + fu.y * 0.07 + fSeed * 5.0));',
-      'diffuseColor.rgb = mix(fCol, fGlassCol, fGlass);',
-      'diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.16, 0.155), vec3(0.27, 0.26, 0.24), fH), fBlind * 0.85);',
-      'diffuseColor.rgb *= 1.0 - ' + (1 - F.shade).toFixed(2) + ' * fRev;',
-    ].join('\n'))
-    .replace('#include <roughnessmap_fragment>', [
-      '#include <roughnessmap_fragment>',
-      'roughnessFactor = mix(mix(mix(0.86, 0.3, step(1.5, fKind) * fWin), 0.45, fMull), 0.06, fGlass);',
-      'roughnessFactor = mix(roughnessFactor, 0.75, fBlind);',
-      'roughnessFactor = mix(roughnessFactor, 0.9, fRev);',
-    ].join('\n'))
-    .replace('#include <metalnessmap_fragment>', [
-      '#include <metalnessmap_fragment>',
-      'metalnessFactor = mix(mix(0.0, 0.55, fMull), 0.92, fGlass) * (1.0 - fBlind) * (1.0 - fRev);',
-    ].join('\n'))
-    // no two panes of a real curtain wall lie in one plane: each tilts a little, so the sky breaks up across them
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + vec3(fH - 0.5, fH2 - 0.5, 0.0) * (' + F.paneTilt.toFixed(3) + ' * fGlass * (1.0 - fBlind)));')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.70, 0.40) * (fLit * 0.4);');
-}
-let facade = null;
-export function facadeMaterial() {
-  if (!facade) facade = withAO(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0 }), 'bridge-facade', (shader) => facadeCompile(shader, BRIDGE_SUN_DIR));
-  return facade;
-}
-// tone (0, 0.5, 1) still picks the block's character; the seed is derived from its place so each block differs.
-// The block's seed, bay, footprint snapped to its bay grid and body height (src/bridge_skyline.js reuses it).
-export function officeFrame(x, z, w, h, d, tone = 0) {
-  const F = FACADE, seed = 1 + (Math.round(Math.abs(x * 3 + z * 7) + tone * 4) % 8);
-  const bay = F.bays[(seed - 1) % F.bays.length], cells = (v) => Math.max(2, Math.round(v / (2 * bay))) * 2 * bay;
-  const n = Math.max(2, Math.round((h - F.base) / F.floor));
-  return { seed, bay, cells, bw: cells(w), bd: cells(d), bodyH: F.base + n * F.floor }; // centred, so the grid meets the edges
-}
-export function officeBlock(b, M, x, z, w, h, d, tone = 0) {
-  const F = FACADE, { seed, bw, bd, bodyH } = officeFrame(x, z, w, h, d, tone), cx = x, cz = z;
+// ------------------------------------------------------------------ office blocks (their fronts: src/bridge_facade.js)
+// The plain block every tier but the desktop ones draws: one box with the procedural front, a string course, a
+// parapet and roof plant. The desktop tiers hide the box and draw the block's modelled front in its place
+// (src/bridge_skyline.js, src/bridge_fronts.js); the trim and the plant are drawn on every tier.
+export function officeBlock(b, M, x, z, w, h, d, seed = 1) {
+  const F = FACADE, { bw, bd, bodyH } = officeFrame(x, z, w, h, d, seed), cx = x, cz = z;
   const shell = tint(M.wall, 0.6, 0.58, 0.56);
-  b.add(facadeMaterial(), place(boxGeo(bw, bodyH, bd, 0, seed * F.seedSpan, bodyH / 2, seed * F.seedSpan), cx, bodyH / 2, cz));
+  b.add(bridgeLite(facadeMaterial()), place(boxGeo(bw, bodyH, bd, 0, seed * F.seedSpan, bodyH / 2, seed * F.seedSpan), cx, bodyH / 2, cz));
   b.add(shell, place(boxGeo(bw + 0.16, 0.35, bd + 0.16, 0.03), cx, F.base + 0.17, cz));      // string course over the ground floor
   b.add(shell, place(boxGeo(bw + 0.24, 0.9, bd + 0.24, 0.04), cx, bodyH + 0.45, cz));        // parapet
   b.add(M.steel, place(boxGeo(bw * 0.3, 2.2, bd * 0.3, 0.05), cx - bw * 0.15, bodyH + 1.1, cz + bd * 0.1)); // plant room

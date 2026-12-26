@@ -48,6 +48,7 @@ export const DAMAGE = {
     crowdR: 1.8,       // m
     bump: 0.6,         // how hard a mark's height bends its normal (src/damage_shader.js)
     pull: 0.06,        // m a mark's quad is drawn nearer the camera along the view ray, over reliefs up to this proud
+    recutMs: 2,        // ms a frame spent on marks' coverage masks (new marks, marks an opening cuts into)
     flush: 0.05,       // s: marks made locally are sent at most this often, batched
   },
   // Marks lie on the drawn surface, not the collider face (src/damage_skin.js, src/damage_skin_three.js).

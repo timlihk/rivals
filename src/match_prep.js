@@ -11,6 +11,7 @@ import { prioritizeFits, finishFits, fitSlice, ensureFit } from './viewmodel_fit
 import { SPECIALS_IDS } from './config_specials.js';
 import { finishHD, stepHD, drainHDSync, wantHD, isProceduralWeapon } from './viewmodel_hd.js';
 import { warmSlotsNow, precompileViewmodelAsync, createOpticWarmer, createWeaponWarmer } from './viewmodel_warm.js';
+import { createPickableWarm, chainPrep, warmRealViews, PICKABLE_VEIL_MS } from './warm_pickables.js';
 import { MAPS } from './maps.js';
 import { FAST_DEPLOY } from './config_prep.js';
 import { shouldDeferWeaponPrep, planWeaponPrep, createCountdownPrep, flushDeferredPrep } from './countdown_prep.js';
@@ -211,6 +212,8 @@ export async function prepareMatch(game, opts = {}) {
       skipped,
     };
     game._lastPrepReport = report;
+    // a rematch: weapons not drawn yet in their present form (a new pick, a model swapped since) get their turn
+    if (!game._countdownPrep || game._countdownPrep.done) game._countdownPrep = createPickableWarm(game);
     return { warmed: true, cached: true, key, skipped, report };
   }
 
@@ -349,7 +352,7 @@ export async function prepareMatch(game, opts = {}) {
     const solRes = await runWithCap(new Promise(resolve => withSoldierAsset(() => resolve())), budget(stopAt, FAST_DEPLOY.soldierCapMs));
     if (solRes.timedOut) skipped.push('soldierAsset');
     const cdPrep = createCountdownPrep(game, plan.deferred, buildCountdownDeps(game, plan.deferred, () => audioJob));
-    game._countdownPrep = cdPrep;
+    game._countdownPrep = chainPrep(cdPrep, createPickableWarm(game));
     globalThis.__vmCountdownPrep = cdPrep.stats;
   } else {
     const hdIds = wantHD() ? slots.filter(isProceduralWeapon) : [];
@@ -378,7 +381,9 @@ export async function prepareMatch(game, opts = {}) {
       await finishFits(models, nonHdImmediate, f => prog.setStage('weapons', 0.85 + f * 0.15, 'Preparing hands'));
     }
     lap('fits');
-    globalThis.__vmCountdownPrep = null;
+    // every other weapon that can be picked in the match is drawn once during the countdown (src/warm_pickables.js)
+    game._countdownPrep = createPickableWarm(game);
+    globalThis.__vmCountdownPrep = game._countdownPrep.stats;
   }
   weaponsMs = now() - tWep0;
   prog.setStage('weapons', 1, 'Weapons ready');
@@ -448,6 +453,17 @@ export async function prepareMatch(game, opts = {}) {
     restoreSoldiers(soldierState.savedList);
     if (rt) rt.dispose();
   }
+  // Every other weapon that can be picked in the match gets its first draw here, where it cannot be seen: three
+  // of them (sniper, crossbow, homing) hold a frame for 70 to 175 ms the first time their own programs are
+  // used, however long ago those were compiled. Capped; what is left goes to the countdown's slices.
+  const tPick0 = now();
+  if (!defer && game.arsenal?.models) {
+    const rest = Object.keys(game.arsenal.models).filter((id) => !immediate.includes(id));
+    const cap = budget(stopAt, PICKABLE_VEIL_MS);
+    await runWithCap(warmSlotsNow(game.arsenal, rest, cap), cap); // not in `skipped`: nothing a rematch must redo
+    await runWithCap(warmRealViews(game, budget(stopAt, PICKABLE_VEIL_MS)), budget(stopAt, PICKABLE_VEIL_MS)); // the pack models
+  }
+  const pickablesMs = now() - tPick0;
   prog.setStage('warm', 1, 'Graphics ready');
 
   // Stage 4: Pre-render SoundBank & decode priority audio clips.
@@ -478,7 +494,7 @@ export async function prepareMatch(game, opts = {}) {
     downloadBytes, downloadMs: +downloadMs.toFixed(1), decodeMs: +decodeMs.toFixed(1), uploadMs: +uploadMs.toFixed(1),
     buildMs: +buildMs.toFixed(1), poolMs: +poolMs.toFixed(1), vehiclesMs: +vehiclesMs.toFixed(1),
     weaponsMs: +weaponsMs.toFixed(1), shaderLinkMs: +shaderLinkMs.toFixed(1), warmDrawsMs: +warmDrawsMs.toFixed(1),
-    audioMs: +audioMs.toFixed(1), deferredWeapons: !!defer, weaponSteps, skipped,
+    audioMs: +audioMs.toFixed(1), pickablesMs: +pickablesMs.toFixed(1), deferredWeapons: !!defer, weaponSteps, skipped,
   };
   game._lastPrepReport = report;
   return { warmed: true, cached: false, key, skipped, report };

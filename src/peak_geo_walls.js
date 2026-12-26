@@ -40,7 +40,7 @@ export function weepPoints(x0, x1, seed = 0) {
 }
 
 function weepPipes(b, P, face) {
-  const pipe = noCast(P.dark), geo = cylGeo(G.weepR, G.weepR, G.weepOut + 0.04, 7, true);
+  const pipe = noCast(P.dark), geo = cylGeo(G.weepR, G.weepR, G.weepOut + 0.04, 7); // capped: an open tube drawn from one side showed as a black half-moon
   for (const [x0, x1] of face.runs) {
     for (const x of weepPoints(x0, x1, face.z)) {
       // two rows, the lower one about 0.5 m above the foot (where the water stands behind the wall)

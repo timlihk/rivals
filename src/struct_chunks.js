@@ -67,6 +67,11 @@ export class StructChunks {
   get flying() { return this.pools.reduce((n, p) => n + p.flying, 0); }
   get resting() { return this.pools.reduce((n, p) => n + p.state.reduce((k, s) => k + (s === REST ? 1 : 0), 0), 0); }
   reset() { for (const p of this.pools) p.clear(); }
+  // how many slots each pool uses at this graphics tier, and whether the chunks throw shadows
+  tier(of) {
+    const cap = of(S.chunkPool), shadow = of(S.chunkShadow) > 0;
+    for (const p of this.pools) { p.limit = Math.min(p.cap, cap); p.mesh.castShadow = shadow; }
+  }
   // the ground in `box` ({minX..maxZ}) changed (a ruin sank lower): what lay there falls again
   loosen(box, floor) {
     for (const P of this.pools) for (let i = 0; i < P.cap; i++) {

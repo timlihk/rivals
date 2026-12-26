@@ -4,10 +4,10 @@
 // match need not agree on it. Pooled; a patch that is fed again burns on instead of stacking a second one.
 import * as THREE from 'three';
 import { GROUND_FIRE as G } from './fx_look.js';
-import { TILE } from './fx_atlas.js';
+import { TILE, sootTexture } from './fx_atlas.js';
 import { BurnFlames } from './fx_burn_flames.js';
 
-const _p = new THREE.Vector3(), _v = new THREE.Vector3();
+const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _soot = new THREE.Vector3();
 const TONE = new THREE.Color(...G.tone), DARK = new THREE.Color(...G.dark), PALE = new THREE.Color(...G.pale);
 const tier = (table, q) => (table[q] === undefined ? table.tablet : table[q]);
 let book = 0;
@@ -39,6 +39,8 @@ export class BurnPatches {
     b.fuel = G.perHit * 2; b.after = G.smoulder; b.acc = 1; b.sacc = 0; b.age = 0; b.seed = Math.random() * 40;
     b.open = this.fx.sourceOpen ? this.fx.sourceOpen(p) : 1; b.wind = this.fx.sourceWind ? this.fx.sourceWind(p) : 1;
     if (fresh && b.ny > 0.6 && this.fx.scorchFloor) this.fx.scorchFloor(p, this.fx.blastFloor(p), G.scorch * (0.8 + Math.random() * 0.4));
+    // on a wall the fire leaves its soot too: a smear where the fuel struck, taller than wide once the flames have climbed
+    else if (fresh && b.ny <= 0.6 && this.fx.decal && Math.hypot(b.nx, b.nz) > 0.3) this.fx.decal(_soot.set(p.x, p.y + G.flames.wall.soot[1], p.z), b.nx, b.ny, b.nz, G.flames.wall.soot[0] * (0.8 + Math.random() * 0.4), this.smear || (this.smear = sootTexture(true)));
     return b;
   }
 

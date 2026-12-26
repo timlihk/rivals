@@ -6,6 +6,7 @@ import { WXC_EN, WXC_ZH } from './weather_change_text.js';
 import { registerText } from './i18n.js';
 import { MENU_ZH } from './menu_text_zh.js';
 import { registerAllText } from './text_all.js';
+import { WCARD_EN, WCARD_ZH } from './menu_weapon_text.js';
 
 const EN = {
   playBot: 'Play vs bot', playTeam: 'Play with bots', playStart: 'Start match',
@@ -43,7 +44,7 @@ const EN = {
   vol: 'Volume', quality: 'Graphics', invertY: 'Invert up and down look', autoLean: 'Lean at corners while aiming',
   autoVault: 'Climb low walls while running', leanButtons: 'Show lean buttons', voice: 'Announcer voice',
   lensFx: 'Rain drops and frost on screen', dof: 'Blur the gun when aiming (Ultra)', batterySaver: 'Battery saver (30 fps)',
-  showFps: 'Show frame rate', minimap: 'Show map in the corner',
+  showFps: 'Show frame rate', keepQuality: 'Keep my graphics preset (never lower it for frame rate)', minimap: 'Show map in the corner',
   fullscreen: 'Full screen', fsAuto: 'Auto', fsOff: 'Off',
   dynRes: 'Resolution', drOn: 'Dynamic (holds the frame rate)', drOff: 'Always full',
   qAuto: 'Auto', qLow: 'Low', qTablet: 'Tablet', qMedium: 'Medium', qHigh: 'High', qUltra: 'Ultra',
@@ -64,11 +65,12 @@ const EN = {
   deathBlast: 'Blast {n} m away', deathMelee: 'Up close', deathFall: 'You fell too far', deathSelf: 'Your own blast',
   deathSelfFrag: 'Your own grenade', deathWhy: 'How you died',
   ...WXC_EN,
+  ...WCARD_EN,
 };
 
 // Chinese: src/menu_text_zh.js (the rule names come from src/config_rules.js). A key it leaves out falls back to
 // English. The lookup itself is src/i18n.js; t / setLang / tIn are re-exported here so every caller keeps working.
-export const MENU_TEXT = { en: EN, zh: { ...Object.fromEntries(RULE_IDS.map((id) => [id, RULE_LABELS[id].zh])), ...MENU_ZH, ...WXC_ZH } };
+export const MENU_TEXT = { en: EN, zh: { ...Object.fromEntries(RULE_IDS.map((id) => [id, RULE_LABELS[id].zh])), ...MENU_ZH, ...WXC_ZH, ...WCARD_ZH } };
 registerText(MENU_TEXT);
 registerAllText();
 

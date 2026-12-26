@@ -34,7 +34,7 @@ export const MINIMAP = Object.freeze({
   firePulseSec: 0.45,     // s subtle pulse ring after a gunshot
 });
 
-export const MARKER = Object.freeze({ mate: 1, deadMate: 2, enemy: 3 });
+export const MARKER = Object.freeze({ mate: 1, deadMate: 2, enemy: 3, body: 4 }); // body: the drone pilot's own body (src/hud_minimap.js)
 
 const COLORS = Object.freeze({
   bg: 'rgba(6, 10, 15, 0.76)',
@@ -308,6 +308,18 @@ function drawEnemy(ctx, mx, my, m, clamped, palette) {
   ctx.beginPath(); ctx.arc(mx, my, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 }
 
+// the drone pilot's own body: a ring in the player's own colour with a dot, a little larger than a soldier's mark,
+// so "home" cannot be mistaken for anybody else
+function drawBody(ctx, mx, my, clamped) {
+  const r = clamped ? 4.2 : 5.2;
+  ctx.strokeStyle = COLORS.darkStroke; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = COLORS.self; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = COLORS.self;
+  ctx.beginPath(); ctx.arc(mx, my, 1.9, 0, Math.PI * 2); ctx.fill();
+}
+
 let holdPainter = null;
 
 /** Hold points (A/B/C) paint themselves. The painter is registered by src/hold_markers.js. */
@@ -384,6 +396,7 @@ export function drawMinimap(ctx, size, dpr, staticLayer, state, colorblind = fal
     if (m.kind === MARKER.deadMate) drawDeadMate(ctx, mx, my, m, _clamped.clamped, colorblind);
     else if (m.kind === MARKER.mate) drawMate(ctx, mx, my, m, state.yaw, _clamped.clamped, colorblind);
     else if (m.kind === MARKER.enemy) drawEnemy(ctx, mx, my, m, _clamped.clamped, colorblind);
+    else if (m.kind === MARKER.body) drawBody(ctx, mx, my, _clamped.clamped);
   }
   if (holdPainter) holdPainter(ctx, cx, cy, state, scale, colorblind);
   drawSelf(ctx, cx, cy);

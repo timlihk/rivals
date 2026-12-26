@@ -77,3 +77,9 @@ test('a sortie names the boost key, counts its cooldown and leaves it out on tou
   assert.match(radio.textContent, /9s.*HULL 50.*BODY 80/);
   assert.equal(radio.className, 'specPlate low1');
 });
+
+test('the key line names the recall key, last, and not on touch', () => {
+  assert.equal(altText({ ...flying(), diveKey: 'E', touch: false, recallKey: 'RIGHT-CLICK' }),
+    'ALT 3.2 m   /   FIRE GUN  ·  E DIVE  ·  SPACE UP  ·  C DOWN  ·  RIGHT-CLICK RECALL');
+  assert.doesNotMatch(altText({ ...flying(), diveKey: 'TAP', touch: true, recallKey: '' }), /RECALL/);
+});

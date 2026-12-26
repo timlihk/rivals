@@ -64,6 +64,12 @@ export const TONE = {
   minEv: -12.47393, maxEv: 4.026069, // AgX log2 range of scene values
   pivot: 0.18,           // mid-grey: its display value does not depend on contrast
   contrast: 1.3,         // stops round mid-grey are scaled by this before the sigmoid (1 = plain AgX)
+  // The foot of the contrast: from `from` stops under mid-grey down, a further stop counts as `slope` stops plus a
+  // share of the contrast that halves every `width` stops (src/tone_curve.js shadowStops). Without it a map contrast
+  // of 1.45-1.57 put open shade (3.5-4.5 stops under mid-grey on dark steel, wet boards, leaves) at 5-7 stops for the
+  // sigmoid, which is black: 30-75 % of a shaded view under 12/255. slope 1: the deep
+  // shadows run at the curve's own slope (at 0.8 they were lighter still but lost colour: a shaded red container went milky).
+  toe: { from: 1.0, width: 1.5, slope: 1.0 },
   curveK: 1.4,           // a map's film.curve above / below the default `film.curve` raises / lowers contrast by this
   curveRef: 0.22,        // the default film.curve the per-map values are relative to (RENDER.post.film.curve)
   saturation: 1.12,      // look saturation in the encoded domain (AgX alone reads a little grey)
@@ -120,5 +126,8 @@ export const LENS_LOOK = {
 // it may open up / stop down. edge: stops between a pixel and the blur round it over which the pixel's own level
 // takes over (edgeK of it). darkFrom / darkTo: log2 of the exposed frame average over which the shadow lift fades in,
 // so a night frame keeps its darkness (mid-grey 0.18 is -2.5).
-export const LOCAL = { shadows: 0.6, highlights: 0.25, dead: [1.0, 0.5], maxUp: 1.5, maxDown: 0.6, edge: [1.2, 3.2], edgeK: 0.75, darkFrom: -6.5, darkTo: -4.2,
+// ref: by day, the exposed luminance a dark frame's regions are measured against instead of the frame's own average
+// (a stop under mid-grey: a view wholly in open shade is opened toward it, a sunlit one is above it and unchanged);
+// day: share of the map's clear sun over which that comes into force (under cloud and at night it is off).
+export const LOCAL = { ref: 0.09, day: [0.35, 0.75], shadows: 0.6, highlights: 0.25, dead: [1.0, 0.5], maxUp: 1.5, maxDown: 0.6, edge: [1.2, 3.2], edgeK: 0.75, darkFrom: -6.5, darkTo: -4.2,
   moment: [0.4, 0.5] }; // the kill moment: share of colour taken out, corner darkening, at full slow motion

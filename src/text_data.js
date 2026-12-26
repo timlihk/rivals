@@ -74,7 +74,7 @@ const GUIDE_ZH = {
   peak: '金色台阶标出了上山的路线。走广场北端的双跑楼梯可以到观景台。',
 };
 
-const DIFF_ZH = { easy: '新兵', normal: '老兵', hard: '精英' };
+const DIFF_ZH = { trainee: '学员', easy: '新兵', normal: '老兵', hard: '精英' };
 
 const MEDAL_ZH = {
   FIRST_BLOOD: '第一滴血', COMEBACK: '绝地反击', MULTI: '多杀', TRIPLE: '三杀', DOUBLE: '双杀',

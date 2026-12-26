@@ -31,6 +31,9 @@ import { botDmgMul, botRealSway } from './bot_rules.js';
 const DEG = Math.PI / 180;
 const _e = new THREE.Vector3(), _c = new THREE.Vector3(), _h = new THREE.Vector3(), _t = new THREE.Vector3();
 const _a = new THREE.Vector3(), _m = new THREE.Vector3(), _d = new THREE.Vector3(), _u = new THREE.Vector3();
+// a standing bot does not keep facing a wall this close (m) for longer than `after` s (0: off, as before 2026-12-26)
+export const WALL_STARE = Object.freeze({ dist: 1.5, after: 1.2, speed: 0.3, every: 0.34, rays: 8, far: 14 });
+const HOOK_SNAP_MIN = 0.002; // rad: the hook fires once the view is this close, whatever the turn budget
 const _w = new THREE.Vector3(), _f = new THREE.Vector3(), _lp = { x: 0, y: 0, z: 0 }, _hit = {}, _pn = { dy: 0, dp: 0 };
 
 export class Gunner {
@@ -60,7 +63,7 @@ export class Gunner {
     this.missSide = 1; this.suppT = 0; this.suppLeft = 0;
     this.onTarget = false; this.scanT = 0; this.tracking = false;
     this.losT = 0; this.headOnly = false; // torso behind cover, head showing: shoot what can be seen
-    this.emptyWaitT = 0; this.lookProbeT = 0; this.openYaw = bot.yaw; this.hasOpenYaw = false;
+    this.emptyWaitT = 0; this.lookProbeT = 0; this.openYaw = bot.yaw; this.hasOpenYaw = false; this.wallT = 0; this.wallProbeT = 0; this.wallNear = false; this.wallYaw = undefined;
   }
 
   // a target was noticed: start the reaction clock and the settling of the aim
@@ -132,10 +135,13 @@ export class Gunner {
     const turn = D.turn * DEG * (bot.turnMul || 1); // chilled by the freeze ray: slower to turn
     springAxis(this.ys, angleDiff(bot.yaw, wantY), w, zeta, turn, dt);
     springAxis(this.ps, wantP - bot.pitch, w, zeta, turn, dt);
+    const y0 = bot.yaw, p0 = bot.pitch;
     bot.yaw = this.ys.a;
     bot.pitch = clamp(this.ps.a, -1.2, 1.2);
     this.wantY = wantY; this.wantP = wantP;
-    if (hook) hookReady(bot, wantY, wantP, Math.max(turn * dt, 0.009));
+    // The hook's last sliver comes out of what this frame's turn has left, so the view never turns faster than
+    // the level's limit (until 2026-12-26 it was a full frame's turn on top: 249 deg/s for a 200 deg/s bot, fault B9).
+    if (hook) hookReady(bot, wantY, wantP, Math.max(turn * dt - Math.max(Math.abs(angleDiff(y0, bot.yaw)), Math.abs(bot.pitch - p0)), HOOK_SNAP_MIN));
   }
 
   // Is the torso behind cover while the head shows over it (a parapet, a wall, the lip of a terrace)?
@@ -229,6 +235,29 @@ export class Gunner {
     }
     out.y = Math.atan2(-(tx - b.x), -(tz - b.z));
     out.p = clamp(Math.atan2(ty - (b.y + 1.5), length2(tx - b.x, tz - b.z)), -0.4, 0.4);
+    return this._offWall(dt, out);
+  }
+
+  // Standing with a wall in the face (the remembered place or a noise lies behind it): after WALL_STARE.after s
+  // the bot looks along the longest view around it instead (fault B12: 5 to 6 s facing a wall 1.5 m away).
+  _offWall(dt, out) {
+    const bot = this.bot, b = bot.body, phys = bot.game.physics, W = WALL_STARE;
+    if (!W.after || !phys || !phys.raycast || length2(b.vx || 0, b.vz || 0) > W.speed) { this.wallT = 0; return out; }
+    if ((this.wallProbeT = (this.wallProbeT || 0) - dt) <= 0) {
+      this.wallProbeT = W.every;
+      const ey = b.y + 1.5;
+      this.wallNear = !!phys.raycast(b.x, ey, b.z, -Math.sin(out.y), 0, -Math.cos(out.y), W.dist, _hit);
+      if (this.wallNear && (this.wallT || 0) >= W.after) {
+        let best = -1;
+        for (let i = 0; i < W.rays; i++) {
+          const y = out.y + (i / W.rays) * Math.PI * 2;
+          const d = phys.raycast(b.x, ey, b.z, -Math.sin(y), 0, -Math.cos(y), W.far, _hit) ? _hit.t : W.far;
+          if (d > best) { best = d; this.wallYaw = y; }
+        }
+      }
+    }
+    this.wallT = this.wallNear ? (this.wallT || 0) + dt : 0;
+    if (this.wallT > W.after && this.wallYaw !== undefined) { out.y = this.wallYaw; out.p = 0; }
     return out;
   }
 
@@ -386,7 +415,7 @@ export class Gunner {
       bot.yaw += this.kick.yaw * DEG;
     }
     if (d.auto && !d.arc && --this.burstLeft <= 0) {
-      this.pauseT = burstPause(dist, D, Math.random);
+      this.pauseT = burstPause(dist, D, Math.random) * (D.calmPause && bot.senses.hurtT < bot.spawnT ? D.calmPause : 1); // unhurt in this life: no hurry (DIFFICULTY.*.calmPause)
       if (bot.brain) bot.brain.burstsDone = (bot.brain.burstsDone || 0) + 1;
     }
     if (!special) { st.bloom = Math.min(d.bloomMax, st.bloom + d.bloom); this._effects(d, muzzle); }

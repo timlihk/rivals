@@ -174,7 +174,7 @@ export class Streaks {
 
   _draw(now) {
     const g = this.g, row = rowOf(this.S, g.myId);
-    this.hud.draw(hudModel({ on: true, row, mode: this.mode, warn: this._warn(now), bad: this.mode ? this.bad : '', touch: !!g.touchMode, key: shortKey(g.keybinds?.streakUse || 'KeyT') }), g.time);
+    this.hud.draw(hudModel({ on: true, row, mode: this.mode, warn: this._warn(now), bad: this.mode ? this.bad : '', touch: !!g.touchMode, key: shortKey(g.keybinds?.streakUse || 'KeyT'), wave: g.coop?.st?.wave }), g.time);
     this._touch(!!(row.t3 || row.t5 || this.mode));
   }
 

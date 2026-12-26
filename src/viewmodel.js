@@ -19,7 +19,7 @@ import { swingSling } from './viewmodel_sling.js';
 import { holderStepY } from './viewmodel_step.js';
 import { stepLookSway, createShoulderFollow, stepShoulderFollow } from './viewmodel_feel.js';
 import { createReloadVis, stepReloadVisual } from './viewmodel_reload.js';
-import { FP_LOAD, FP_RELOAD, FP_RELOAD_POSE, FP_SLIDE, FP_SPRINT, FP_SIGHT_AXIS, FP_BREATH, FP_SEAT } from './viewmodel_config.js';
+import { FP_AIM, FP_LOAD, FP_RELOAD, FP_RELOAD_POSE, FP_SLIDE, FP_SPRINT, FP_SWITCH, FP_SIGHT_AXIS, FP_BREATH, FP_SEAT } from './viewmodel_config.js';
 import { keepLoader, magPath, mountLoader, mountWorker, stepLoader, stepWorker } from './viewmodel_load.js';
 import { carried, carryHands, carryHip, carryRot, seatRest, seatTweak, viewFov } from './viewmodel_seat.js';
 import { stepFragHand } from './viewmodel_frag.js';
@@ -56,6 +56,13 @@ function restPose(p, mirror) {
   };
 }
 
+// The rest pose of a hand in the frame of a part it never leaves (follow.ride: a thing held in the hand).
+function rideLocal(rest, part) {
+  part.updateMatrix();
+  const inv = new THREE.Matrix4().copy(part.matrix).invert();
+  return { pos: rest.pos.clone().applyMatrix4(inv), elbow: rest.elbow.clone().applyMatrix4(inv), q: part.quaternion.clone().invert().multiply(rest.q) };
+}
+
 function attachArm(w, M, sideKey) {
   const pose = w.hands[sideKey];
   if (!pose) return null;
@@ -66,7 +73,7 @@ function attachArm(w, M, sideKey) {
   placeArm(arm, rest.pos.x, rest.pos.y, rest.pos.z, rest.q, rest.elbow.x, rest.elbow.y, rest.elbow.z);
   w.group.add(arm);
   const f = w.follow && w.follow[sideKey];
-  return { arm, rest, style, fit0: null, fit1: null, fitW: emptyFit(), follow: f ? { part: w.parts[f.part], local: restPose(f.pose, mirror), grip: f.grip, tweak: f.tweak } : null };
+  return { arm, rest, style, fit0: null, fit1: null, fitW: emptyFit(), follow: f ? { part: w.parts[f.part], local: f.ride ? rideLocal(rest, w.parts[f.part]) : restPose(f.pose, mirror), grip: f.grip, tweak: f.tweak, ride: !!f.ride } : null };
 }
 
 // The glove-hand fit plan of view model w on a gun (group + parts; the arms' rest poses come from w): the right
@@ -134,6 +141,8 @@ function mountView(w, M, root, fits, prio) {
   w.hands = carryHands(w, w.magFront);
   w.hip = carryHip(w);
   w.hipRot = carryRot(w);
+  const aim = FP_AIM[w.serviceId || w.holdId];
+  if (aim !== undefined) w.adsZ = aim;
   mountLoader(w, M);
   mountWorker(w, M);
   w.arms = { r: attachArm(w, M, 'r'), l: attachArm(w, M, 'l') };
@@ -284,7 +293,7 @@ export function animateParts(ars, dt, st) {
   // a gun with neither magazine nor port: the support hand works the part that is loaded (FP_WORK)
   const workK = m.worker ? stepWorker(m, st.reloading && st.reloadDur > 0 ? st.reloadT / st.reloadDur : -1) : 0;
   if (A.l) { if (m.parts.pump && loadK <= 0.001) shiftArm(A.l, m.pumpTravel * pumpOff); else followArm(A.l, m.loader ? loadK : m.worker ? workK : magK); }
-  if (A.r) followArm(A.r, boltK);
+  if (A.r) followArm(A.r, A.r.follow && A.r.follow.ride ? 1 : boltK);
   // The actual accepted shot starts the index curl, including the energy weapons.
   const age = ars.game.time - Math.max(ars.lastShot?.[ars.current] ?? -Infinity, m.devicePressAt ?? -Infinity);
   const beamAge = ars.game.time - (m.beamPressAt ?? -Infinity);
@@ -405,11 +414,11 @@ export function poseHolder(ars, dt, input, player) {
     const own = m.loader ? FP_LOAD.gun : m.reloadPose ? null : FP_RELOAD_POSE;
     const rp = own ? own.pose : m.reloadPose;
     ry += (own ? own.yaw : m.reloadYaw || 0) * dip;
-    px += rp[0] * dip; py += rp[1] * dip; pz += rp[2] * dip; rz += rp[3] * dip * FP_RELOAD.tilt; rx += rp[4] * dip * FP_RELOAD.tilt; py += FP_RELOAD.lift * dip; pz += FP_RELOAD.pull * dip; rx += FP_RELOAD.pitch * dip;
+    px += rp[0] * dip; py += rp[1] * dip; pz += Math.max(rp[2] + FP_RELOAD.pull, FP_RELOAD.out) * dip; rz += rp[3] * dip * FP_RELOAD.tilt; rx += rp[4] * dip * FP_RELOAD.tilt; py += FP_RELOAD.lift * dip; rx += FP_RELOAD.pitch * dip;
     if (d.shellReload) py += Math.sin(f * Math.PI) * 0.01 * ars.loadHold;
   }
   // switch raise / lower
-  if (ars.switchT > 0) { const t = smooth(ars.switchT); py -= 0.26 * t; rx -= 0.8 * t; rz += 0.25 * t; }
+  if (ars.switchT > 0) { const t = smooth(ars.switchT), W = m.longGun ? FP_SWITCH.long : FP_SWITCH; py -= W.drop * t; rx += W.pitch * t; rz += W.roll * t; pz += W.back * t; }
   // grenade throw dip
   if (ars.throwT > 0) { const t = Math.sin(ars.throwT * Math.PI); py -= 0.15 * t; rx -= 0.5 * t; rz -= 0.3 * t; }
   const tl = ars.tl;

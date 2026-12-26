@@ -144,25 +144,83 @@ export function scopeFragment(tier) {
 export { VERT as SCOPE_VERT };
 
 
-// Apply the black scope body after the tier has produced its normal display colour.
-// All distances here are in lens radii, including the exit-pupil offset from shadowOffset().
-export function installScopeGrade(material, uniforms) {
-  Object.assign(material.uniforms, uniforms);
-  const grade = material.fragmentShader.replace('void main()', 'void gradeFrame()');
-  material.fragmentShader = grade + `
-uniform float uAspect, uRadius, uPupil, uAlpha;
+// The scope picture, applied inside the tier's own display pass after it has produced its normal colour (so the
+// image through the glass keeps the map's exposure, grade and tone curve, and no extra full-screen pass runs).
+// All distances are in lens radii, including the exit-pupil offset from shadowOffset().
+//
+//   r < 1          the image: a gentle tube vignette, the moving exit-pupil shadow, a soft inner edge with a
+//                  thin colour fringe (red, green and blue leave the glass at slightly different radii)
+//   1 .. housing   the ocular housing: near black with a faint bevel, its outer edge out of focus
+//   beyond         the rest of the view, dimmed; with uBlur > 0 (High, Ultra) also blurred. The blur calls the
+//                  tier's own grade at offset coordinates, on those pixels only; with uBlur = 0 (tablet, Low)
+//                  the surround is one multiply.
+//
+// Nothing here moves the image: the centre pixel is the display pass's own, so the aim point cannot shift.
+export const SCOPE_GRADE = { housing: 1.17, housingSoft: 0.085, edge: 0.075, fringe: 0.04, bevel: 3.3, taps: 8 };
+
+const SCOPE_GRADE_GLSL = `
+uniform float uAspect, uRadius, uPupil, uAlpha, uBlur, uPeripheryDark, uTubeDark, uRim;
 uniform vec2 uShadow;
+float scopeIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float scopeEdge(float r) { return 1.0 - smoothstep(1.0 - ${SCOPE_GRADE.edge.toFixed(3)}, 1.0, r); }
 void main() {
+  sUv = vUv;
   gradeFrame();
   if (uAlpha <= 0.0) return;
+  vec3 img = gl_FragColor.rgb;
   vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / uRadius;
   float radius = length(p);
-  float rim = 1.0 - smoothstep(0.97, 1.0, radius);
-  float pupil = smoothstep(uPupil - 0.075, uPupil + 0.025, length(p - uShadow));
-  // A moving or exhausted eye can shift the pupil substantially. Keep its shadow on the rim.
-  float edgeShadow = smoothstep(0.88, 0.99, radius) * pupil;
-  float transmission = rim * (1.0 - 0.32 * edgeShadow);
-  gl_FragColor.rgb *= mix(1.0, transmission, uAlpha);
+  vec3 col;
+  if (radius < 1.0) {
+    float pupil = smoothstep(uPupil - 0.075, uPupil + 0.025, length(p - uShadow));
+    // A moving or exhausted eye can shift the pupil substantially. Keep its shadow on the rim.
+    float edgeShadow = smoothstep(0.80, 0.99, radius) * pupil;
+    float tube = 1.0 - uTubeDark * smoothstep(0.50, 1.0, radius);
+    float f = ${SCOPE_GRADE.fringe.toFixed(3)} * uRim;
+    vec3 edge = vec3(scopeEdge(radius + f), scopeEdge(radius), scopeEdge(radius - f));
+    col = img * edge * tube * (1.0 - 0.34 * edgeShadow);
+  } else {
+    float housing = 1.0 - smoothstep(${SCOPE_GRADE.housing.toFixed(3)}, ${(SCOPE_GRADE.housing + SCOPE_GRADE.housingSoft).toFixed(3)}, radius);
+    vec3 sur = img;
+    if (uBlur > 0.0 && housing < 0.999) {
+      float turn = scopeIgn(gl_FragCoord.xy) * 6.2831853;
+      vec3 acc = vec3(0.0);
+      for (int i = 0; i < ${SCOPE_GRADE.taps}; i++) {
+        float a = turn + float(i) * 2.39996323, rr = sqrt((float(i) + 0.5) / ${SCOPE_GRADE.taps}.0) * uBlur;
+        sUv = vUv + vec2(cos(a) / uAspect, sin(a)) * rr;
+        gradeFrame();
+        acc += gl_FragColor.rgb;
+      }
+      sUv = vUv;
+      sur = acc / ${SCOPE_GRADE.taps}.0;
+    }
+    float l = dot(sur, vec3(0.2126, 0.7152, 0.0722));
+    sur = mix(vec3(l), sur, 0.8) * (1.0 - uPeripheryDark);
+    // the housing: a faint bevel just outside the glass, then black out to its defocused outer edge
+    float bevel = smoothstep(1.0, 1.012, radius) * (1.0 - smoothstep(1.022, 1.05, radius));
+    vec3 body = vec3(0.006) + vec3(0.030, 0.032, 0.036) * bevel * uRim * ${SCOPE_GRADE.bevel.toFixed(2)} * (0.6 + 0.4 * p.y / max(radius, 1e-4));
+    col = mix(sur, body, housing);
+  }
+  gl_FragColor.rgb = mix(img, col, uAlpha);
 }`;
+
+/**
+ * Wrap a display material's fragment shader with the scope picture. The shader's own main() becomes
+ * gradeFrame(), reading its coordinates from sUv so the surround can ask for the graded frame elsewhere.
+ * @param {{ fragmentShader: string, uniforms: object, needsUpdate?: boolean }} material
+ * @param {object} uniforms uAspect, uRadius, uShadow, uPupil, uAlpha, uBlur, uPeripheryDark, uTubeDark, uRim
+ */
+export function installScopeGrade(material, uniforms) {
+  Object.assign(material.uniforms, uniforms);
+  material.fragmentShader = scopeGradeSource(material.fragmentShader);
   material.needsUpdate = true;
+}
+
+/** The wrapped fragment source (pure: the tests run it over both display shaders). */
+export function scopeGradeSource(fragment) {
+  const decl = /varying\s+vec2\s+vUv\s*;/;
+  if (!decl.test(fragment) || !fragment.includes('void main()')) throw new Error('scope grade: unexpected display shader');
+  const body = fragment.replace(/\bvUv\b/g, 'sUv').replace(/varying\s+vec2\s+sUv\s*;/, 'varying vec2 vUv; vec2 sUv;')
+    .replace('void main()', 'void gradeFrame()');
+  return body + SCOPE_GRADE_GLSL;
 }

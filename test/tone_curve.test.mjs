@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filmic, hueDeg, lum, keepHue, sigmoid, mapContrast, FILMIC_GLSL } from '../src/tone_curve.js';
+import { filmic, hueDeg, lum, keepHue, sigmoid, mapContrast, shadowStops, FILMIC_GLSL } from '../src/tone_curve.js';
 import { TONE } from '../src/config_camera.js';
 
 const grey = (v, p) => lum(filmic([v, v, v], p));
@@ -55,4 +55,23 @@ test('tone: map contrast follows film.curve round the reference; GLSL carries th
   assert.ok(mapContrast(-5) >= 0.8);
   assert.match(FILMIC_GLSL, /vec3 filmicCurve\(vec3 src, float contrast, float sat, float hueK\)/);
   assert.ok(FILMIC_GLSL.includes(TONE.minEv.toFixed(7)));
+});
+
+test('tone: the contrast eases off in the shadows, so open shade is not pressed to black', () => {
+  const NONE = { from: 99, width: 1, slope: 1 }, to8 = (v) => Math.round(oetf(v) * 255);
+  for (const contrast of [1.45, 1.57]) { // the maps stand between these (mapContrast of their curves and photo trims)
+    // mid-tones and highlights are the map's contrast, untouched
+    for (const ev of [-1, -0.5, 0, 1, 2, 4]) assert.ok(Math.abs(grey(0.18 * 2 ** ev, { contrast }) - grey(0.18 * 2 ** ev, { contrast, toe: NONE })) < 1e-6, `${contrast} at ${ev}`);
+    // shade on a dark surface, 3.5 stops under mid-grey: black without the foot (6/255 at 1.45), readable with it
+    assert.ok(to8(grey(0.18 * 2 ** -3.5, { contrast, toe: NONE })) < 8);
+    assert.ok(to8(grey(0.18 * 2 ** -3.5, { contrast })) >= 12, `contrast ${contrast}`);
+    assert.ok(grey(0.18 * 2 ** -3.5, { contrast }) > 2 * grey(0.18 * 2 ** -3.5, { contrast, toe: NONE }), 'at least twice the light on screen');
+    // still deeper than the plain curve: the look keeps its punch
+    assert.ok(grey(0.18 * 2 ** -3.5, { contrast }) < grey(0.18 * 2 ** -3.5, { contrast: 1 }));
+    let last = -Infinity;
+    for (let d = -4; d <= 12; d += 0.05) { const g = shadowStops(d, contrast); assert.ok(g > last); last = g; }
+  }
+  assert.equal(shadowStops(5, 0.7), 5 * 0.7, 'a contrast under the foot slope is left alone');
+  assert.equal(shadowStops(TONE.toe.from, 1.5), TONE.toe.from * 1.5);
+  assert.ok(FILMIC_GLSL.includes(TONE.toe.slope.toFixed(7)) && FILMIC_GLSL.includes(TONE.toe.width.toFixed(7)));
 });

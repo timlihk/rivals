@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOCAL_GLSL, LOCAL_VERT, MOMENT_GLSL, localUniforms, setLocal, momentFor, MOMENT } from '../src/local_exposure.js';
+import { LOCAL_GLSL, LOCAL_VERT, MOMENT_GLSL, localUniforms, setLocal, momentFor, MOMENT, DAY, dayFor } from '../src/local_exposure.js';
 import { LOCAL } from '../src/config_camera.js';
 import { CameraShader } from '../src/render_passes.js';
 import { ULTRA_FINAL_FS } from '../src/render_ultra_shaders.js';
@@ -45,4 +45,13 @@ test('soft sun shadows are a High feature with a bounded filter', () => {
   const S = RENDER.shadow.soft;
   assert.ok(S.angle >= 0.0093 && S.angle < 0.05);
   assert.ok(S.search >= S.max * 0.8 && S.max <= 8);
+});
+
+test('by day a dark frame is measured against the shade reference; under cloud and at night nothing changes', () => {
+  assert.equal(dayFor(1), 1); assert.equal(dayFor(0), 0); assert.equal(dayFor(LOCAL.day[0]), 0); assert.equal(dayFor(LOCAL.day[1]), 1);
+  assert.ok(dayFor(0.55) > 0 && dayFor(0.55) < 1);
+  assert.equal(localUniforms().localDay, DAY);
+  assert.ok(LOCAL.ref < 0.18 && LOCAL.ref > 0.04, 'the reference sits under mid-grey: a sunlit frame is above it');
+  assert.match(LOCAL_GLSL, /max\(vAnchor, mix\(vAnchor, -?[\d.]+ - ev, localDay\)\)/);
+  assert.match(LOCAL_GLSL, /mix\(smoothstep\([^)]*\), 1\., localDay\)/);
 });

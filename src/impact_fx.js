@@ -125,6 +125,8 @@ function chips(fx, P, r, col, k, floor, recipe, look, material) {
 // surface: the collider's own tag (plaster must not ricochet just because it looks like concrete),
 // flight: { dx,dy,dz, speed, energy, kind, calibre, owner } when the hit came from a round. Omitted: no rule.
 export function impactEffect(fx, pos, nx, ny, nz, material, big, solid, decalOk, surface, flight, skin = pos, normal = null) {
+  // (a pane that collides is met at its collider, whose tag need not say glass)
+  if (material !== 'glass' && solid && fx.game?.destruct?.fx?.isPane?.(solid)) material = 'glass';
   const r = IMPACT[material] || IMPACT.concrete, c = COLS[material] || COLS.concrete;
   if (!pos || !(Math.abs(pos.x) < 1e6) || !(Math.abs(pos.y) < 1e6) || !(Math.abs(pos.z) < 1e6)) return; // NaN / bogus point
   const look = isLookHigh(fx.quality) ? (IMPACT_LOOK[material] || IMPACT_LOOK.concrete) : null;
@@ -138,12 +140,17 @@ export function impactEffect(fx, pos, nx, ny, nz, material, big, solid, decalOk,
   const floor = fx.physics ? fx.physics.groundY(pos.x + nx * 0.05, pos.y + 0.05, pos.z + nz * 0.05) : -1e9;
   if (normal) basis(normal.x, normal.y, normal.z);
   const wet = fx.game?.mapKey === 'pier';
-  if (r.dust) dust(fx, P, r.dust, look && c.toned ? c.toned : c.dust, wet && (material==='metal' || material==='water') ? k*.65 : k, floor, look);
-  if (look?.smoke) {
+  // glass: no dust. A pane's hole and cracks are drawn on it (src/destruct_glass_fx.js); what leaves is a fine spray.
+  const glass = material === 'glass';
+  if (glass) { fx.game?.destruct?.fx?.glassHit?.(solid, P, _n); streaks(fx, P, Math.max(2, Math.round(7 * k)), 2.6, 0.26, c.chips || GLINT, false, 7, 0.012, 0.004, 0.9, 0.6, floor, TILE.chip); }
+  // (nor does the wall close behind a pane puff its dust out through glass that still stands)
+  const veiled = !glass && !!fx.game?.destruct?.fx?.glassVeiled?.(pos);
+  if (!glass && !veiled && r.dust) dust(fx, P, r.dust, look && c.toned ? c.toned : c.dust, wet && (material==='metal' || material==='water') ? k*.65 : k, floor, look);
+  if (look?.smoke && !veiled) {
     _smokeC.setRGB(look.smoke[0], look.smoke[1], look.smoke[2], THREE.SRGBColorSpace);
     dust(fx, P, [look.extra || 1, r.dust?.[1] ?? 0.08, (r.dust?.[2] ?? 0.4) * 1.2, (r.dust?.[3] ?? 0.5) * 1.15, 0.5], _smokeC, k, floor, null);
   }
-  if (r.jet) streaks(fx, P, Math.max(1, Math.round(r.jet[0] * k * (look?.jet ?? 1))), r.jet[1] * (look?.jet ? 1.15 : 1), r.jet[2] * (look?.jet ? 1.2 : 1), c.dust, false, 3, 0.085, 0.075, 0.22, 0);
+  if (r.jet && !veiled) streaks(fx, P, Math.max(1, Math.round(r.jet[0] * k * (look?.jet ?? 1))), r.jet[1] * (look?.jet ? 1.15 : 1), r.jet[2] * (look?.jet ? 1.2 : 1), c.dust, false, 3, 0.085, 0.075, 0.22, 0);
   if (r.sparks && !(rico && rico.sparks)) streaks(fx, P, Math.round(r.sparks[0] * k * (look?.sparks ?? 1)), r.sparks[1] * (look?.sparkSpeed ?? 1), r.sparks[2] * (look?.sparks ? 1.45 : 1), wet ? WET_SPARK : SPARK, true, 12, wet ? .011 : .018, (wet ? .043 : .03) * (look?.sparkLen ?? 1), 0.8, 2, floor);
   if (r.glints) streaks(fx, P, Math.round(r.glints[0] * k * (look?.glints ?? 1)), r.glints[1], r.glints[2] * (look?.glints ? 1.35 : 1), GLINT, true, 9, 0.014, 0.012 * (look?.glintLen ?? 1), 1, 1.5);
   if (r.spray) {

@@ -66,6 +66,11 @@ export function holeScars(w, h, physics) {
       if (fl) { const a = hu + H.dust * 0.7, b = H.dust; out.push(scarOn(fl.solid, 2, { x, y: fl.y, z }, H.dust * 0.6, cls, MARK_KIND.dust, w.ax === 0 ? b : a, w.ax === 0 ? a : b, h.seed + side)); }
     }
     const p = woundPoint(w, { u: um, v: vm }, side);
+    // a blown opening is scorched: soot round it that climbs the wall (it lasts as long as the opening does)
+    if (R[1] - R[0] >= H.sootMin) {
+      const sr = Math.max(hu, hv) + H.soot, sp = woundPoint(w, { u: um, v: vm + hv * H.sootUp }, side);
+      out.push(scarOn(c, sp.f, sp, sr * 0.8, cls, MARK_KIND.soot, sr * 1.5, sr * 1.7, h.seed + 11 + side));
+    }
     // (not clipped to the face: the shader reads the opening's rectangle off the mark's own, H.rim in from its edge)
     out.push(scarOn(c, p.f, p, H.rim, cls, MARK_KIND.rim, hu + H.rim, hv + H.rim, h.seed + 7 + side, false));
   }
@@ -124,7 +129,8 @@ export class StructScars {
     this.fits = next;
     this.store.list = list; this.store.version++;
     // what was masked may have changed with the openings
-    this.view.cutout = this.cutout; this.view.masks = new Map(); this.view.slots = []; this.view.dirty = true;
+    // (only the cut, a few marks a frame: the coverage of a mark that stays is kept, src/damage_view.js recut)
+    this.view.recut(this.cutout); this.view.dirty = true;
     this.stats.marks = list.length; this.stats.fitMs = performance.now() - t0;
   }
   update(dt) { this.view.update(dt, this.store); }

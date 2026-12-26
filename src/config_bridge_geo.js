@@ -25,7 +25,7 @@ export const BRIDGE_GEO = Object.freeze({
       [5, 1, 1.2, 1.0], [12.5, -1, 1.5, 0.7], [21.6, -1, 1.0, 1.9], [22.8, 1, 1.2, 0.3], [28, -1, 1.1, 2.9], [16, 1, 0.9, 1.4]]),
     patches: Object.freeze([[10.5, -4.4, 1.1, 8.6], [-11, 6.2, 3.4, 1.6], [3, -8.2, 6, 0.9], [-24, -2.5, 2.2, 2.0], [26, 3.5, 1.4, 5.5], [-3, 2.2, 0.9, 4.2]]),
   }),
-  skyline: Object.freeze({ crownAbove: 24, crownK: 0.6, crownFloors: 2, tankR: 1.3, tankH: 2.2, tankLegs: 1.6 }),
+  skyline: Object.freeze({ modelled: 110, crownAbove: 24, crownK: 0.6, crownFloors: 2, tankR: 1.3, tankH: 2.2, tankLegs: 1.6 }),
   covers: Object.freeze({ xs: Object.freeze([-26, -14, -2, 10, 22]), size: [0.9, 0.6] }),
 });
 // The map's sun direction (world, towards the sun): src/bridge_sky.js lights the map from it, and the office

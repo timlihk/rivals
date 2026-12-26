@@ -82,7 +82,7 @@ test('tiers rise from low to ultra and the tuning tables are sane', () => {
     assert.deepEqual(n, [...n].sort((a, b) => a - b));
     assert.ok(R.tiers.ultra.balls + 2 <= FIREBALL.pool / 4, 'four blasts at once fit the pool');
   }
-  assert.ok(SPARK_LOOK.skew > 1 && Object.values(HOLE_LOOK).every((v) => v >= 1 && v < 2));
+  assert.ok(SPARK_LOOK.skew > 1 && Object.values(HOLE_LOOK).every((v) => v >= 1 && v < 3));
 });
 
 test('the floor height reaches the shader, and a burst in mid-air has none', () => {

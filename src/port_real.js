@@ -9,6 +9,7 @@ import { scanCopy, scanLayer, layerable } from './scan_layer.js';
 import { PORT_BOX, PHOTO_MEAN, PORT_PAINT, PORT_WATER } from './port_real_config.js';
 import { waterMaterial } from './water_layer.js';
 import { laneMaterial, liteTier } from './props_port.js';
+import { yardWear, hullWear, withWear } from './port_wear.js';
 
 const f = (v) => { const t = String(+(+v).toFixed(5)); return /[.e]/.test(t) ? t : t + '.0'; }; // always a GLSL float
 const v3 = (a) => `vec3(${a.map(f).join(',')})`;
@@ -66,14 +67,15 @@ export function boxLayer({ rust = 'ptrust', box = 'ptbox', share = 'vRust', tag 
   };
 }
 
-export function plateLayer({ rust = 'ptrust', plate = 'ptplate', share = 'vRust', tag = 'plate', wear = 0.55, lite = false } = {}) {
+// flat: how far the library photo gives way to the plain paint colour (a ship's side)
+export function plateLayer({ rust = 'ptrust', plate = 'ptplate', share = 'vRust', tag = 'plate', wear = 0.55, flat = 0, lite = false } = {}) {
   return {
     tag: tag + (lite ? '-lite' : ''), lite: lite ? [] : [plate], tone: lite ? [plate, rust] : [rust],
     swap: [[RUST_LINE, RUST_LINE.replace('rustK)', `rustK*(1.-pk${plate}_on))`)]],
     decl: 'float slBare=0.,slGloss=0.,slOn=0.;' + PAINT_GLSL + rustGlsl(rust, PLATE_GATE),
     colour: `{ float k=pk${plate}_on; if(k>0.){ float T=pk${plate}T; vec2 m=slM;
   vec3 sc=sl${plate}C(m*T,slMx*T,slMy*T);
-  diffuseColor.rgb=mix(diffuseColor.rgb,slPaint()*${v3(PHOTO_MEAN.paint)},k*slDark(sampledDiffuseColor.rgb));
+  diffuseColor.rgb=mix(diffuseColor.rgb,slPaint()*${v3(PHOTO_MEAN.paint)},k*max(slDark(sampledDiffuseColor.rgb),${f(flat)}));
   diffuseColor.rgb*=mix(vec3(1.),clamp(sc,.4,1.7),k*${f(wear)});
   slGloss=k*(dot(sc,vec3(.3333))-1.);
   slOn=k;
@@ -117,10 +119,18 @@ export function portMaterials(base) {
   const lite = liteTier(), key = lite ? 'lite' : 'full', made = libraries.get(base) || {};
   if (made[key]) return made[key];
   const steel = (m) => scanLayer(scanCopy(m), plateLayer({ share: '.6', tag: 'plate-solid', lite }));
+  // a ship's side: scanned plate in place of the library photo's repeating streaks, with the marks of src/port_wear.js
+  const hulls = new Map();
+  const hullPaint = (r, g, b) => {
+    const k = [r, g, b].join(',');
+    if (!hulls.has(k)) hulls.set(k, scanLayer(scanCopy(base.paint(r, g, b)), withWear(plateLayer({ share: '.5', tag: 'plate-hull', wear: 0.7, flat: 0.85 }), hullWear())));
+    return hulls.get(k);
+  };
   const M = Object.assign(Object.create(base), {
-    floor: scanLayer(scanCopy(base.floor), photoLayer('ptyard', { hex: true, lite })),
+    // the marks of use are desktop work: on tablet and low the yard and the ships keep the cost they had
+    floor: scanLayer(scanCopy(base.floor), lite ? photoLayer('ptyard', { hex: true, lite }) : withWear(photoLayer('ptyard', { hex: true }), yardWear())),
     wall: scanLayer(scanCopy(base.wall), photoLayer('ptwall', { lite })),
-    steel: steel(base.steel), rail: steel(base.rail),
+    steel: steel(base.steel), rail: steel(base.rail), ...(lite ? {} : { hullPaint }),
     water: waterMaterial(base, PORT_WATER, { lite, tag: 'ptwater' }),
     lane: scanLayer(lite ? scanCopy(base.asphalt) : laneMaterial(base), photoLayer('ptlane', { hex: true, relief: 0.45, lite })),
   });

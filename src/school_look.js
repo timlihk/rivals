@@ -32,8 +32,9 @@ const court = (...a) => scReal(scLit(nwMat(...a), 0, '#define SC_COURT_MARKS\n' 
 export function scMaterials(M) {
   if (cache.has(M)) return cache.get(M);
   const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+  // (the grain is a smooth noise: the hash it was, constant over 55 mm cells, read as pixels on every fascia and kick plate)
   const steel = (r, g, b, rough = 0.45, metal = 0.6) => scLit(withAO(new THREE.MeshStandardMaterial({ color: srgb(r, g, b), roughness: rough, metalness: metal }), 'simple', (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{float g=fract(sin(dot(floor(vWPosAO.xz*18.+vWPosAO.y*12.),vec2(12.9,78.2)))*43758.5);diffuseColor.rgb*=.92+.14*g;roughnessFactor=clamp(roughnessFactor+.12*(g-.5),.15,.9);}');
+    s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{vec2 scQ=vec2(vWPosAO.x+vWPosAO.z,vWPosAO.y)*vec2(9.,31.),scI=floor(scQ),scF=fract(scQ);scF=scF*scF*(3.-2.*scF);vec4 scH=fract(sin(vec4(dot(scI,vec2(12.9,78.2)),dot(scI+vec2(1.,0.),vec2(12.9,78.2)),dot(scI+vec2(0.,1.),vec2(12.9,78.2)),dot(scI+vec2(1.),vec2(12.9,78.2))))*43758.5);float g=mix(mix(scH.x,scH.y,scF.x),mix(scH.z,scH.w,scF.x),scF.y);diffuseColor.rgb*=.93+.12*g;roughnessFactor=clamp(roughnessFactor+.12*(g-.5),.15,.9);}');
   }), LAMP);
   const glow = (r, g, b, k) => withAO(new THREE.MeshStandardMaterial({ color: srgb(r, g, b), roughness: 0.4, emissive: srgb(r, g, b), emissiveIntensity: k }), 'simple');
   const P = {

@@ -34,6 +34,9 @@ if(opFine>.5){
   opRough-=.10*tuft*(1.-far);
 }
 ${OP_REAL_GRASS}
+// the lawn as turf (src/turf.js): patchy tone, a ragged bare band at its edges and round what stands on it, trodden paths
+{ float bare; col=turfShade(col,gp,ga,gb,gc,bare);
+  opRough=mix(opRough,.96,bare); opMN=mix(opMN,vec3(0.,0.,1.),bare*.7); opHgt=mix(opHgt,(gc.b-.5)*.012,bare); }
 diffuseColor.rgb=col;
 `;
 

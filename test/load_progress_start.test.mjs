@@ -1,4 +1,4 @@
-// The start bar is honest (owner's report of 2026-12-18: "my progress bar is still at 96 %" when the match began).
+// The start bar is honest (reported 2026-12-18: the bar still at 96 % when the match began).
 // prepareMatch had a 'wait' stage nothing ever completed, so it stopped at 0.98 x 0.98 = 96 %. Now the stages it
 // runs are the stages it counts, it reports 1 when it is done, and every start maps its parts (prepare, wait for
 // the other players, draw the first frames) into one monotonic bar that reaches 100 % only when the overlay goes.

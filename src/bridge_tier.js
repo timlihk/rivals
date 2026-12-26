@@ -22,6 +22,21 @@ export function bridgeFull(mat, shadow = true) {
   return m;
 }
 
+// The other way round: a copy for what only the tiers without the desktop detail draw (the plain office blocks
+// the modelled fronts replace). Hidden on high and ultra.
+const lites = new WeakMap();
+export function bridgeLite(mat) {
+  let m = lites.get(mat);
+  if (!m) {
+    m = mat.clone();
+    m.onBeforeCompile = mat.onBeforeCompile;
+    m.customProgramCacheKey = mat.customProgramCacheKey;
+    m.userData = { ...mat.userData, bridgeTier: 'lite' };
+    lites.set(mat, m);
+  }
+  return m;
+}
+
 // The few desktop materials all the bridge detail shares (each is one draw call, none casts a shadow: the square
 // cables and the members every tier draws already cast the shadows that read): the truss paint, galvanised
 // steel (also the unlit lamp lenses), the pylons' painted concrete and a dark asphalt grey (patches, cast covers,
@@ -39,7 +54,8 @@ export function applyBridgeTier(world, level) {
   if (!world || world.userData.bridgeTier === level) return;
   const full = bridgeFullDetail(level);
   for (const o of world.children) {
-    if (o.material?.userData?.bridgeTier === 'full') o.visible = full;
+    const tier = o.material?.userData?.bridgeTier;
+    if (tier === 'full') o.visible = full; else if (tier === 'lite') o.visible = !full;
   }
   world.userData.bridgeTier = level;
 }

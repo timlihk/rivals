@@ -5,6 +5,7 @@ import {droneTune} from './drone_rules.js';
 import {isReducedMotionSetting} from './access_motion.js';
 import {droneHudHints, grappleHudHint} from './keybind_hints.js';
 import {bombAid, bombHint, remoteCarries} from './dronebomb_play.js';
+import {pilotAids, markShown} from './pilot_view.js';
 
 export function animateDevice(ars, m, slot, dt, firing) {
   if (!m || !slot) return;
@@ -62,6 +63,7 @@ function markTargets(sp, marks, owner, camera) {
         !roster.hostile(sp.g.myId, mark.id, false))
       continue;
     const body = target.ent.body;
+    if (!markShown(sp, mark.id, camera, body)) continue; // nothing through cover, nothing under Realistic
     addIndicator(sp, camera, sp._v.set(body.x, body.y + body.h, body.z), '◇ MARK', -1);
   }
 }
@@ -90,6 +92,7 @@ function paintHud(sp, mine) {
   }
   const grapple = g.arsenal.current === 'grapple' && mine?.grapple;
   const info = sp._hudInfo;
+  pilotAids(sp, mine, cam, info); // the pilot's own body and the soldiers the camera sees (src/pilot_view.js)
   info.drone = mine?.drone.hud;
   info.droneNone = g.arsenal.current === 'drone' && mine?.drone.phase === 'idle' && !sp.stock.canLaunch(g.myId);
   info.shrink = mine?.shrink.hud;
@@ -101,12 +104,13 @@ function paintHud(sp, mine) {
   info.diveKey = info.touch ? t('drone.tap') : dh.diveKey;
   info.climbKey = dh.climbKey;
   info.descendKey = dh.descendKey;
+  info.recallKey = dh.recallKey;
   info.sortie = !!droneTune(g).warn;
   info.boostKey = dh.boostKey;
   info.boostS = mine?.drone.boost?.cd || 0;
   info.bodyHp = g.player?.hp;
   info.hurt = info.sortie && sp._pilotHurtAt > g.time - .3;
-  info.waitS = info.sortie && g.arsenal.current === 'drone' && mine?.drone.phase === 'idle' ? mine.drone.cooldown : 0;
+  info.waitS = info.sortie && (g.arsenal.current === 'drone' || sp._autoSide?.st === 'on') && mine?.drone.phase === 'idle' ? mine.drone.cooldown : 0; // also while the sidearm stands in for it (src/drone_autoside.js)
   info.calm = isReducedMotionSetting(g.settings);
   info.bombHint = bombHint(mine?.drone.hud, info.touch, dh.bombKey);
   info.grapple.hint = grapple && grapple.phase !== 'idle'

@@ -17,7 +17,7 @@ function arm(bot, id) {
 }
 
 export function rankOf(bot) {
-  return bot.diff.label || (bot.diff.simple ? 'ROOKIE' : bot.diff.suppressFire ? 'ELITE' : 'VETERAN');
+  return bot.diff.rank || bot.diff.label || (bot.diff.simple ? 'ROOKIE' : bot.diff.suppressFire ? 'ELITE' : 'VETERAN'); // rank: TRAINEE shares ROOKIE's rows
 }
 
 // Look along the route for an elevated landing and confirm its front face is

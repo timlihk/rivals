@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { shell, turned, sheet, drum, lying, ball, h01 } from './school_geo_kit.js';
 import { SC_Y } from './school_config.js';
 import { beamGeo } from './geo.js';
+import { geoLabs } from './school_geo_labs.js';
 
 const { low: Y0, court: Y1, mid: Y2 } = SC_Y;
 const both = (fn) => { fn(-1); fn(1); };
@@ -210,6 +211,7 @@ export function geoRooms(b, H) {
   library(b, H);
   music(b, H);
   art(b, H);
+  geoLabs(b, H);
   gym(b, H);
   poolHall(b, H);
 }

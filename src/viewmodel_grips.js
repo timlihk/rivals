@@ -17,17 +17,30 @@ export const FP_GRIPS = {
   },
   revolver: {
     grip: { l: 'support' },
-    hands: { r: { palm: [1, 0, 0.32], elbow: [0.16, -0.6, 0.25], shift: [0, -0.022, 0.004] }, l: { axis: [0, -0.78, 0.63], palm: [-1, -0.28, 0.3], elbow: [-0.36, -0.46, 0.16], shift: [-0.002, -0.022, -0.012] } }, // support hand canted forward, thumb along the frame
-    // carried up, out to the right and at arm's length, muzzle in and the gun canted: both hands, wrists and forearms are
-    // in the picture and read as a two-hand hold (low and square to the eye only the backs of the hands showed)
-    hip: [0.13, -0.032, -0.5], hipRot: [0, 0.25, 0.3], adsZ: -0.56,
+    // the support hand is cupped round the front of the strong hand from below and the left, its wrist lower than the
+    // strong hand's (beside it at the same height the view was two mitts side by side)
+    hands: { r: { palm: [1, 0, 0.32], elbow: [0.16, -0.6, 0.25], shift: [0, -0.022, 0.004] }, l: { axis: [0, -0.78, 0.63], palm: [-0.85, -0.5, 0.25], elbow: [-0.3, -0.5, 0.2], shift: [-0.002, -0.036, -0.01] } },
+    // carried upright a little right of the middle, low enough that the support hand is mostly under the picture;
+    // aimed 9 cm nearer than before (at full arm's length it was a tiny gun between two forearms; nearer still the
+    // gloves fill the bottom of the view)
+    hip: [0.1, -0.1, -0.44], hipRot: [0, 0.05, 0.04], adsZ: -0.47,
   },
   // the charge lies on the upturned right palm (the builder's palm vector points at the charge, not away)
   // the launcher rests on the upturned left hand, under its housing (0.069 m below the axis); carried nearer the eye
-  homing: { grip: { l: 'tube' }, hands: { l: { at: [-0.02, -0.069, -0.2], axis: [0, 0, 1], palm: [-0.25, -1, 0] } }, hip: [0.16, -0.15, -0.36] },
+  homing: { grip: { l: 'tube' }, hands: { l: { at: [-0.02, -0.069, -0.15], axis: [0, 0, 1], palm: [-0.25, -1, 0] } }, hip: [0.16, -0.15, -0.36] },
+  // the tank is lifted out and back in from below, the forearm coming up from the body: held from its left side the
+  // arm lay across the picture from the left edge as a straight sleeve
+  flamer: { follow: { l: { part: 'mag', pose: [0, -0.03, 0.012, -0.2, -0.3, 0.25, 1, 0, 0, 0, -1, 0.1] } } },
   knife: { hip: [0.135, -0.105, -0.37] }, // carried up and out, so the fist and wrist are in the picture, not half below it
   drone: { grip: { r: 'vgrip', l: 'vgrip' } }, // the controller is held by its two side grips, no trigger
-  sticky: { hands: { r: { at: [0.125, -0.05, 0.035], palm: [0, -0.878, -0.479] } } },
+  // the charge is held by its right-hand rim, thumb over the lid and fingers under the base, where the hand shows
+  // (flat under the base it was below the picture and the charge floated); the hand rides the charge (follow.ride),
+  // which goes down when it is thrown or spent (viewmodel_special.js)
+  sticky: {
+    hands: { r: { at: [0.178, -0.026, 0.012], axis: [0.3, 0, 1], palm: [0.5, -0.85, 0], elbow: [0.3, -0.4, 0.3] } },
+    follow: { r: { part: 'charge', ride: true, grip: 'palm' } },
+    hip: [0, -0.07, -0.44],
+  },
   shotgun: {
     hands: {
       r: { shift: [0.002, -0.015, 0.006], elbow: [0.24, -0.58, 0.32] },
@@ -38,9 +51,10 @@ export const FP_GRIPS = {
     },
     hip: [0.11, -0.098, -0.28], adsZ: -0.45,
   },
+  // the support hand under the receiver's nose, behind the disc deck: out on the deck's left rail the arm was at
+  // full stretch and, aimed, came across the picture from its left edge
   disc: {
-    hands: { l: { at: [-0.112, -0.004, -0.30], elbow: [-0.34, -0.50, -0.02], palm: [-0.75, -0.66, 0] } },
-    tweak: { l: { max: [0.85, 1.0, 0.7] } },
+    hands: { l: { at: [0, -0.028, -0.18], elbow: [-0.32, -0.34, 0.0], axis: [0, 0, 1], palm: [-0.25, -1, 0] } },
     adsZ: -0.30,
   },
   shrink: {

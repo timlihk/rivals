@@ -100,11 +100,14 @@ export function fitMark(sk, rec) {
   const [cu, cv, cw] = centre(rec), R = Math.max(0.03, rec.r * 0.8), N = 7;
   const hits = [];
   let total = 0, seen = 0;
+  // (the samples lie within R of the centre: only triangles that can hold one are walked, not, 37 times over,
+  // every large triangle of the map: on terrain that was up to 17 ms a blast)
+  const part = narrowed(sk, rec.f, cu - R, cu + R, cv - R, cv + R, cw - S.tolerance, cw + S.tolerance);
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const du = ((i + 0.5) / N * 2 - 1) * R, dv = ((j + 0.5) / N * 2 - 1) * R;
     if (du * du + dv * dv > R * R) continue;
     total++;
-    const s = sampleAt(sk, rec.f, cu + du, cv + dv, cw - S.tolerance, cw + S.tolerance);
+    const s = sampleAt(part, rec.f, cu + du, cv + dv, cw - S.tolerance, cw + S.tolerance);
     if (s) seen++;
     // a floor where the skin holds nothing (drawn instanced, displaced or off-axis): the collider is the surface
     if (!s && rec.f === 2) hits.push({ w: cw, code: OPAQUE });

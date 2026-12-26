@@ -122,6 +122,8 @@ export class TdmSpawnPart {
           // only the original bounded query is authoritative there.
           if (!this.destruct?.nav?.dirty && nav.routeExcluded?.(qn, frontNode)) return false;
         }
+        // canRoute: findPath's answer without building the route (src/nav.js)
+        if (nav.canRoute) return nav.canRoute(q[0], q[1], q[2], front.x, front.y, front.z);
         return !nav.findPath || !!nav.findPath(q[0], q[1], q[2], front.x, front.y, front.z);
       },
     });

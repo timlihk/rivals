@@ -50,6 +50,34 @@ function gate(b, M, x) {
   const gg = new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4).scale(7.49, 1.46, 2.44);
   F.add(M.roof, gg, 0, 10.4, -1.35);
 }
+// The roads out of town are tracks of pale dust: two wheel ruts packed hard, a crown between them where weeds hold
+// on, stones in the dust, grass coming in raggedly from both sides. Drawn in the plaster program from the world
+// position (the lanes run along z at x = +-LANE, the west road along x at z = 0); the track stays as pale as it was,
+// because a figure at a lane's end is seen against it.
+export const DUST_ROAD = Object.freeze({ lane: 25, rut: 0.95, verge: [2.2, 3.4], grass: [0.3, 0.33, 0.15] });
+const ROAD_GLSL = `
+    {
+      vec2 rp=vWPosAO.xz; bool rLane=abs(rp.y)>44.2;
+      float rAcross=rLane?abs(abs(rp.x)-${DUST_ROAD.lane.toFixed(1)}):abs(rp.y), rAlong=rLane?rp.y:rp.x;
+      float rPx=max(length(dFdx(rp)),length(dFdy(rp)));
+      float rW=wxNoise(vec2(rAlong*.3,3.))-.5;
+      float rRut=1.-smoothstep(.2,.5,abs(rAcross-${DUST_ROAD.rut.toFixed(2)}-rW*.3));
+      float rCrown=1.-smoothstep(.12,.5,rAcross+rW*.25);
+      float rStone=mix(.5,wxHash(floor(rp*34.)),1.-smoothstep(.01,.05,rPx))*.55+wxNoise(rp*7.)*.45;
+      float rVerge=smoothstep(${DUST_ROAD.verge[0].toFixed(1)},${DUST_ROAD.verge[1].toFixed(1)},rAcross+.9*pn(rp*.8)-.45+.5*(wxNoise(rp*3.7)-.5)+.35*(wxNoise(rp*17.)-.5));
+      vec3 rGrass=vec3(${DUST_ROAD.grass.map((v) => v.toFixed(3)).join(',')})*(.5+.55*wxNoise(rp*23.)+.45*wxNoise(rp*61.+3.))*mix(vec3(1.),vec3(1.35,1.2,.7),smoothstep(.5,.9,wxNoise(rp*1.9+7.)));
+      vec3 rDust=diffuseColor.rgb*(.84+.3*rStone)*(1.-.12*smoothstep(.5,.85,pn(rp*.45+2.)));
+      rDust=mix(rDust,rDust*vec3(1.1,1.08,1.02),rRut*.7);
+      rDust=mix(rDust,rGrass,rCrown*smoothstep(.35,.7,wxNoise(vec2(rAlong*.8,rAcross*3.)+5.))*.6);
+      diffuseColor.rgb=mix(rDust,rGrass*.92,rVerge*.9);
+    }`;
+const roads = new WeakMap();
+function dustRoad(M) {
+  if (!roads.has(M)) roads.set(M, M.custom('plaster', 0xf6ead2, 'dust road', (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb *= .76+.37*coat;', 'diffuseColor.rgb *= .76+.37*coat;' + ROAD_GLSL);
+  }));
+  return roads.get(M);
+}
 // The white road leaves by the west gate and climbs the first slope. Looking west is looking towards the sun, when
 // a figure is a dark shape: seen through the arch the road is the brightest thing at the end of the street.
 function whiteRoad(b, M, x) {
@@ -65,7 +93,7 @@ function whiteRoad(b, M, x) {
   g.computeVertexNormals();
   const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 3, pos[i + 2] / 3);
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  b.add(M.whiteRoad, g);
+  b.add(dustRoad(M), g);
 }
 // The same pale dust where each lane leaves town to the north and south (x: the lane's centre line).
 function laneRoad(b, M, x, sz) {
@@ -80,7 +108,7 @@ function laneRoad(b, M, x, sz) {
   g.setIndex(sz < 0 ? idx : idx.slice().reverse());
   g.computeVertexNormals();
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  b.add(M.whiteRoad, g);
+  b.add(dustRoad(M), g);
 }
 export function horizonTown(b, M) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) laneRoad(b, M, sx * 25, sz);
@@ -151,6 +179,13 @@ export function horizonTown(b, M) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec2 townWet; uniform vec3 townFog; uniform float wxWet;\nvarying vec2 vGroveXZ;')
       .replace('#include <color_fragment>', `#include <color_fragment>
+        { // boughs and the gaps between them: the crowns were smooth lumps on the ridge line
+          vec2 gq=vGroveXZ*1.6, gi=floor(gq), gf=fract(gq); gf=gf*gf*(3.-2.*gf);
+          float gA=fract(sin(dot(gi,vec2(127.1,311.7)))*43758.5453), gB=fract(sin(dot(gi+vec2(1.,0.),vec2(127.1,311.7)))*43758.5453);
+          float gC=fract(sin(dot(gi+vec2(0.,1.),vec2(127.1,311.7)))*43758.5453), gD=fract(sin(dot(gi+vec2(1.,1.),vec2(127.1,311.7)))*43758.5453);
+          float gFade=1.-smoothstep(.25,.7,length(fwidth(gq)));
+          diffuseColor.rgb*=1.+(mix(mix(gA,gB,gf.x),mix(gC,gD,gf.x),gf.y)-.5)*.5*gFade;
+        }
         if (townWet.y < .99) {
           float gDist = length(vGroveXZ);
           float gMist = (1. - townWet.y) * (.32 + .52 * smoothstep(125., 340., gDist));

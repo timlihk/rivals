@@ -16,6 +16,15 @@ export function wristAngles(d, F, B, T, out = [0, 0]) {
   return out;
 }
 
+// Keeps a part of the arm that the picture should not show (a shoulder, an elbow at rest) under the lower edge of the
+// view. p: camera space (the eye at the origin looking down -z, +y up); tan: tangent of half the vertical field of
+// view; margin: how far under the edge (m: the sleeve's radius and a little more). Lowers p.y in place; returns p.
+export function underView(p, tan, margin) {
+  const top = -(p.z < 0 ? -p.z : 0) * tan - margin;
+  if (p.y > top) p.y = top;
+  return p;
+}
+
 const _a = [0, 0];
 // Elbow for a wrist at W whose forearm (length L) would like to come from `want`: the direction is brought inside
 // lim = { flex, extend, ulnar, radial } (rad), so the wrist never bends further than a wrist can. Writes out.

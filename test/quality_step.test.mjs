@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { QUALITY, QUALITY_ORDER, RENDER } from '../src/config_render.js';
-import { applyCheapQuality, isShaderRecompileStep, nextQualityDown, perfStep, takeDeferredQuality, takeDeferredTier } from '../src/quality_step.js';
+import { applyCheapQuality, isShaderRecompileStep, nextQualityDown, perfStep, stuckStep, takeDeferredQuality, takeDeferredTier } from '../src/quality_step.js';
 
 // The parts of Game that the step-down touches, plus counters for the two things that matter.
 function fakeGame(level = 'medium') {
@@ -128,4 +128,48 @@ test('high -> medium and non-live / hitch frames never trigger synchronous shade
   assert.equal(g.syncs, 1);
   assert.equal(g._lastWarmedKey, null);
   assert.equal(takeDeferredQuality(g), null, 'idempotent second call');
+});
+
+// ---- the GPU is late with the resolution at its floor (src/dynres_controller.js takeStuck)
+
+test('stuck on Auto: one preset down, by the cheap switches or deferred like the frame-rate step', () => {
+  const g = fakeGame('medium');
+  g.state = 'live';
+  assert.deepEqual(stuckStep(g), { level: 'tablet', from: 'medium', deferred: false });
+  assert.equal(g.qualityLevel, 'tablet');
+  assert.equal(g.loweredFrom, undefined, 'Auto has no pick to remember');
+  const h = fakeGame('high');
+  const r = stuckStep(h);
+  assert.equal(r.level, 'medium');
+  if (isShaderRecompileStep('high', 'medium')) { assert.equal(r.deferred, true); assert.equal(h.deferredQuality, 'medium'); assert.equal(h.qualityLevel, 'high'); }
+  if (r.deferred) assert.equal(stuckStep(h), null, 'nothing more while a step is waiting');
+});
+
+test('stuck with a preset the player picked: one step at most, his pick remembered, never when he keeps it', () => {
+  const g = fakeGame('high');
+  g.autoQuality = false; g.settings = { quality: 'high', keepQuality: false };
+  const r = stuckStep(g);
+  assert.equal(r.level, 'medium');
+  assert.equal(g.loweredFrom, 'high');
+  if (r.deferred) assert.equal(takeDeferredQuality(g), 'medium');
+  assert.equal(g.qualityLevel, 'medium');
+  assert.equal(stuckStep(g), null, 'not a second step below his choice');
+  assert.equal(g.qualityLevel, 'medium');
+  const k = fakeGame('high');
+  k.autoQuality = false; k.settings = { quality: 'high', keepQuality: true };
+  assert.equal(stuckStep(k), null);
+  assert.equal(k.qualityLevel, 'high');
+  assert.equal(k.deferredQuality, undefined);
+});
+
+test('stuck outside live play, on Ultra or at the cheapest preset: nothing', () => {
+  const g = fakeGame('high');
+  g.paused = true;
+  assert.equal(stuckStep(g), null);
+  g.paused = false; g.state = 'countdown';
+  assert.equal(stuckStep(g), null);
+  g.state = 'live'; g.qualityLevel = 'ultra';
+  assert.equal(stuckStep(g), null);
+  g.qualityLevel = 'low';
+  assert.equal(stuckStep(g), null);
 });

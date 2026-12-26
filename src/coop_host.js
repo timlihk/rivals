@@ -88,20 +88,42 @@ export function enemySpot(game, blues, rnd = Math.random) {
   }
   if (!good) for (const team of [0, 1]) for (const p of teamSpawnSet(game.map, team).points) consider(p, 0);
   if (best) return best;
-  const p = teamSpawnSet(game.map, 1).points[0];
+  // nothing passed (the team stands near every candidate): the map's spawn point furthest from the nearest player
+  // (until 2026-12-26 the red team's first point, wherever the players were: 8 m from one on the Bridge)
+  let p = teamSpawnSet(game.map, 1).points[0], far = -1;
+  for (const team of [1, 0]) for (const q of teamSpawnSet(game.map, team).points) {
+    const near = nearest({ x: q[0], z: q[2] }, list), d = near ? near.d : 0;
+    if (d > far) { far = d; p = q; }
+  }
   return [p[0], p[1], p[2], list[0] ? facing(p, list[0]) : 0];
 }
 
-// near the team but not under its feet, on the main walkable ground, at the team's own height
+// length of the walk between two points over the nav grid (Infinity: no way)
+function walkLen(nav, a, b) {
+  const path = nav.findPath && nav.findPath(a.x, a.y, a.z, b.x, b.y, b.z);
+  if (!path || !path.length) return Infinity;
+  let len = 0, px = a.x, pz = a.z;
+  for (const q of path) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
+  return len + Math.hypot(b.x - px, b.z - pz);
+}
+
+// near the team but not under its feet, on the main walkable ground, at the team's own height, and near to walk to
+// as well: a point 9 m away behind a wall or across the water can be a minute's walk. Of the points
+// that pass, one the player can see from where they stand is taken first.
 export function beaconSpot(game, blues, rnd = Math.random) {
   const B = COOP.beacon, nav = game.nav, up = living(blues), humans = up.filter((m) => m.human), list = humans.length ? humans : up;
   if (!B || !nav || !nav.randomNear || !list.length) return null;
-  const m = list[Math.floor(rnd() * list.length)];
-  for (let i = 0; i < 6; i++) {
+  const m = list[Math.floor(rnd() * list.length)], ph = game.physics;
+  let fair = null;
+  for (let i = 0; i < 10; i++) {
     const n = nav.randomNear(m.x, m.y, m.z, B.near[0], B.near[1], 8);
-    if (n && (!nav.main || nav.main[n.id]) && Math.abs(n.h - m.y) <= B.dy) return { x: n.x, y: n.h, z: n.z };
+    if (!n || (nav.main && !nav.main[n.id]) || Math.abs(n.h - m.y) > B.dy) continue;
+    const spot = { x: n.x, y: n.h, z: n.z };
+    if (B.walk > 0 && walkLen(nav, m, spot) > B.walk * Math.max(B.near[0], Math.hypot(n.x - m.x, n.z - m.z))) continue;
+    if (!ph || !ph.los || ph.los(m.x, m.y + EYE, m.z, n.x, n.h + EYE, n.z)) return spot;
+    fair = fair || spot;
   }
-  return null;
+  return fair;
 }
 
 export function dressEnemy(game, c, item, wave) {

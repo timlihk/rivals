@@ -131,8 +131,8 @@
  },
  "full": {
   "tris": 18484,
-  "bytes": 321088,
-  "bytesNoMeshopt": 607732,
+  "bytes": 361440,
+  "bytesNoMeshopt": 648084,
   "textures": [
    "base 1024x1024 87KB",
    "normal 1024x1024 21KB",
@@ -147,7 +147,7 @@
   "colours": "vertex"
  },
  "handFits": {
-  "rev": 6,
+  "rev": 8,
   "full": {
    "r": {
     "fit0": {

@@ -14,11 +14,14 @@ import { openPage, parseArgs, sleep, waitFor, root } from './verify-lib.mjs';
 import { REAL_VIEWS } from './real/views.mjs';
 import { realExpect } from '../src/real_maps.js';
 
-export function serve(dir, port) {
+// page: the build to test (sent as /rivals.html whatever its file name, packs/ from beside it), or a directory (its
+// rivals.html). Hand over the page itself: a directory may hold several builds.
+export function serve(page, port) {
+  const isDir = fs.statSync(page).isDirectory(), dir = isDir ? page : path.dirname(page), html = isDir ? path.join(dir, 'rivals.html') : page;
   const server = http.createServer((req, res) => {
     const name = decodeURIComponent(new URL(req.url, 'http://local').pathname);
     if (name === '/info') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ port, build: '', addresses: [] })); return; }
-    const file = name === '/rivals.html' ? path.join(dir, 'rivals.html') : /^\/packs\/[a-z0-9.-]+\.(bin|json)$/.test(name) ? path.join(dir, name) : null;
+    const file = name === '/rivals.html' ? html : /^\/packs\/[a-z0-9.-]+\.(bin|json)$/.test(name) ? path.join(dir, name) : null;
     if (!file || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream',
       'cache-control': 'no-cache', 'content-length': fs.statSync(file).size });
@@ -56,7 +59,7 @@ export async function realShots(A) {
   if (!(port >= 9900 && port <= 9979)) throw new Error('port must be within 9900-9979');
   const want = A.opt('views', 'all');
   const names = want === 'all' ? Object.keys(views) : want.split(',');
-  const server = await serve(path.dirname(html), port);
+  const server = await serve(html, port);
   if (A.opt('serve-only', '0') === '1') { process.stdout.write(`serving http://127.0.0.1:${port}/rivals.html\n`); return; }
   fs.mkdirSync(out, { recursive: true });
   const page = await openPage({ html, url: `http://127.0.0.1:${port}/rivals.html`, q, w: W, h: H, query: real ? '' : '&real=0', label: 'real-' + map });

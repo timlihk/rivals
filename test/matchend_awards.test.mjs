@@ -32,7 +32,7 @@ test('no player ever gets more than two awards, and a runner-up is never falsely
 });
 
 test('a struggling beginner with 0 kills still receives a true, positive award', () => {
-  // Case A: child landed a few hits and dealt chip damage, 0 kills, 7 deaths
+  // Case A: player landed a few hits and dealt chip damage, 0 kills, 7 deaths
   const rowsA = [
     row({ id: 1, name: 'ADA', team: 0, k: 12, d: 2, a: 3, shots: 40, hits: 22, acc: 0.55, heads: 4, dmg: 1300, longest: 58, bestStreak: 5, aliveS: 210 }),
     row({ id: 2, name: 'BEN', team: 0, me: true, k: 0, d: 7, a: 0, shots: 24, hits: 4, acc: 4 / 24, heads: 0, dmg: 95, longest: 0, bestStreak: 0, aliveS: 80 }),
@@ -45,7 +45,7 @@ test('a struggling beginner with 0 kills still receives a true, positive award',
   assert.equal(kidAwardsA[0].encouraging, true);
   assert.match(kidAwardsA[0].proof, /4|95/, 'proof cites real hits or damage');
 
-  // Case B: child fired shots but missed everything (0 kills, 0 hits, 0 dmg, 5 deaths)
+  // Case B: player fired shots but missed everything (0 kills, 0 hits, 0 dmg, 5 deaths)
   const rowsB = [
     row({ id: 1, name: 'ADA', team: 0, k: 10, d: 1, shots: 30, hits: 15, acc: 0.5, dmg: 1000, longest: 40, bestStreak: 4, aliveS: 180 }),
     row({ id: 2, name: 'BEN', team: 0, me: true, k: 0, d: 5, shots: 12, hits: 0, acc: 0, dmg: 0, aliveS: 60 }),
@@ -57,7 +57,7 @@ test('a struggling beginner with 0 kills still receives a true, positive award',
   assert.equal(kidAwardsB[0].id, 'boldFighter');
   assert.match(kidAwardsB[0].proof, /12/, 'cites real shot count');
 
-  // Case C: child fired 0 shots, 0 kills, died 4 times -> Never Gave Up
+  // Case C: player fired 0 shots, 0 kills, died 4 times -> Never Gave Up
   const rowsC = [
     row({ id: 1, name: 'ADA', team: 0, k: 10, d: 0, shots: 20, hits: 12, acc: 0.6, dmg: 1000, longest: 50, bestStreak: 10, aliveS: 150 }),
     row({ id: 2, name: 'BEN', team: 0, me: true, k: 0, d: 4, shots: 0, hits: 0, acc: null, dmg: 0, aliveS: 8 }),

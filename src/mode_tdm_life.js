@@ -13,6 +13,7 @@
 import { TEAM } from './config_team.js';
 import { respawnDelay } from './rules.js';
 import { createRespawnHold, holdRespawn, requestDeploy, stepRespawnHold } from './respawn_hold.js';
+import { warmWhileDead } from './warm_pickables.js';
 
 export class TdmLifePart {
   onOwnedDeath(c, info = {}) {
@@ -74,6 +75,7 @@ export class TdmLifePart {
     const T = this.tdm, d = T.dead;
     if (!d || this.state !== 'live') return;
     this._tdmFreeMouse();
+    warmWhileDead(this); // the weapon picked on the card (and any other not yet drawn) is warmed before the next life
     this.spectate.update(sdt);
     const hold = this._tdmHold(d);
     if (hold.held && !hold.deploy && this.input && typeof this.input.hit === 'function' && this.input.hit('Enter')) {

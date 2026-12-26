@@ -6,6 +6,7 @@ import { prepareModel, emptyParts, CORNERS, PANE_KEYS } from './vehicle_real_geo
 import { bindAfterBuild, damageHandle } from './vehicle_real_damage.js';
 import { REAL_VEHICLE as CFG, REAL_VEHICLE_META as META, ENABLED_REAL_TYPES } from './vehicle_real_config.js';
 import { runSlice } from './slice_job.js';
+import { boxFaces, boxFilm, dressBox } from './vehicle_real_box.js';
 import { paintFn, pickVariant, hash01, WEAR } from './vehicle_look.js';
 import { vehicleMaterials } from './vehicle_paint.js';
 import { decalUv } from './vehicle_decals.js';
@@ -56,16 +57,18 @@ export function preloadRealVehicle(type, { budgetMs = CFG.sliceMs, schedule = ne
   return job;
 }
 
+const boxFront = (model) => CFG.boxFront * model.fit.scale + model.fit.matrix.elements[12];
 function painted(row, model, rgb, vr, roofRgb) {
   const g = row.g.clone(), { position: p, normal: n, color, aux } = g.attributes;
   const fn = paintFn(model.spec, rgb, vr), white = lin(CFG.freightColor), roof = roofRgb ? lin(roofRgb) : null;
-  const bx = CFG.boxFront * model.fit.scale + model.fit.matrix.elements[12], [ry, rny] = CFG.taxiRoof;
+  const bx = boxFront(model), [ry, rny] = CFG.taxiRoof, faces = row.role === 'paint_box' ? boxFaces(model, bx) : null;
   for (let i = 0; i < p.count; i++) {
-    const px = p.getX(i), py = p.getY(i), ny = n.getY(i);
-    const { c, a } = fn([px, py, p.getZ(i)], [n.getX(i), ny, n.getZ(i)]);
+    const px = p.getX(i), py = p.getY(i), ny = n.getY(i), at = [px, py, p.getZ(i)];
+    const { c, a } = fn(at, [n.getX(i), ny, n.getZ(i)]);
     const box = row.role === 'paint_box' && px < bx, rf = roof && py > ry && ny > rny;
     color.setXYZ(i, ...(box ? white : rf ? roof : c));
-    aux.setXYZ(i, a[0], box ? 0 : rf ? 0.65 : a[1], a[2]);
+    // the freight box carries its own road film (src/vehicle_real_box.js)
+    aux.setXYZ(i, box && faces ? Math.min(1, a[0] + boxFilm(faces, at, n.getX(i))) : a[0], box ? 0 : rf ? 0.65 : a[1], a[2]);
   }
   return g;
 }
@@ -104,6 +107,7 @@ export function realVehicleParts(spec, rgb, vr, lod, o = {}) {
     for (let i = 0; i < tp.count; i++) if (lv.trim.ids[i] === vr.flat + 1) tp.setY(i, Math.max(0, tp.getY(i) - drop));
   }
   P.trim.push(trim);
+  if (model.spec.kind === 'boxtruck') { const faces = boxFaces(model, boxFront(model)); if (faces) dressBox(P, faces, lod === 'near'); }
   if (vr.blocks >= 0) {
     const { x, z } = model.wheels[CORNERS[vr.blocks]].center;
     for (let i = 0; i < 2; i++) P.trim.push(vgeo(new THREE.BoxGeometry(...CFG.blockSize).rotateY(i * 1.4 + 0.2).translate(x, (i + 0.5) * CFG.blockSize[1], z), lin(CFG.blockColor), [0.95, 0, 0]));

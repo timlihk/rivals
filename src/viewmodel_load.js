@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { FP_LOAD, FP_RELOAD, FP_WORK } from './viewmodel_config.js';
 import { add, compact, cyl, lathe } from './weapon_geo.js';
+import { handQuat } from './viewmodel_arms.js';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -90,10 +91,25 @@ export function workPath(at, c, f, out = [0, 0, 0]) {
 
 const _box = new THREE.Box3(), _mid = new THREE.Vector3(), _inv = new THREE.Matrix4();
 let dark = null;
-const _v = new THREE.Vector3(), HELD_AT = [0.0, 0.012, -0.03]; // along the fingers of the hand on the carrier (FP_LOAD.pose)
+const _v = new THREE.Vector3(), HELD_AT = [0, 0, -0.012]; // a made thing: its middle a little ahead of the hand that is closed round it
+const _q = new THREE.Quaternion(), _x = new THREE.Vector3();
+
+// The thing in the working hand as the hand fit sees it (viewmodel_hand_pose.js itemOcc): r, half: its radius and half
+// length, flat: half its width when it is a plate; lying down the gun (-z), in the axes of a left hand in `pose`.
+export function heldShape(pose, r, half, flat = 0) {
+  handQuat(_q, pose[6], pose[7], pose[8], pose[9], pose[10], pose[11], -1);
+  const x = _x.set(1, 0, 0).applyQuaternion(_q).z, y = _v.set(0, 0, -1).applyQuaternion(_q).z; // gun -z on the hand's X and on its fingers
+  const l = Math.hypot(x, y) || 1;
+  return { r, half, flat, dir: [-x / l, -y / l] };
+}
+// ... of the loaded part itself: its size across and along the gun (bounding box half sizes hx, hy, hz).
+export function partShape(pose, hx, hy, hz) {
+  const W = FP_WORK, thin = Math.min(hx, hy), flat = Math.max(hx, hy) > thin * W.flat;
+  return heldShape(pose, Math.min(W.part[1], Math.max(W.part[0], thin)), hz, flat ? Math.max(hx, hy) : 0);
+}
 // What the working hand brings (FP_WORK held), drawn in the carrier's frame. 'part': the loaded part itself, placed so
 // that it meets the gun's own exactly when the hand arrives; else a small model lying where the fingers hold it.
-function heldItem(kind, part, home, M) {
+function heldItem(kind, part, home, M, lead = 0) {
   if (kind === 'part') {
     const g = part.clone(true);
     g.visible = true; // the gun's own part is hidden while the gun is empty
@@ -103,7 +119,7 @@ function heldItem(kind, part, home, M) {
     g.matrix.decompose(g.position, g.quaternion, g.scale);
     // in the gun at the end of the hand's way; until the last stretch it lies in the hand, by its middle
     g.userData.seat = g.position.clone();
-    g.userData.hand = g.position.clone().sub(_mid).add(_v.set(home[0] + HELD_AT[0], home[1] + HELD_AT[1], home[2] + HELD_AT[2]));
+    g.userData.hand = g.position.clone().sub(_mid).add(_v.set(home[0], home[1], home[2] - lead));
     g.traverse((o) => { o.frustumCulled = false; });
     return g;
   }
@@ -132,23 +148,35 @@ function heldItem(kind, part, home, M) {
   return g;
 }
 
+// A plate lies on the fingers, which stay nearly straight under it, with the thumb over its edge.
+const FLAT = { start: [0.08, 0.12, 0.08], thumb: { fixed: [0.72, 0.52, -0.46], toward: [-0.3, 0.3, -1], curls: [0.25, 0.3] } };
 // Gives w its working-hand carrier (before its arms are attached), if FP_WORK has the weapon and it has a support hand.
 export function mountWorker(w, M) {
   const c = FP_WORK.weapons[w.holdId];
-  let part = c && !w.serviceId && w.hands && w.hands.l ? w.parts[c.part] : null;
+  let part = c && w.hands && w.hands.l ? w.parts[c.part] : null;
   if (Array.isArray(part)) part = part[0];
   if (!part || w.loader || w.parts.mag) return;
   w.group.updateWorldMatrix(true, true);
   _box.setFromObject(part).getCenter(_mid).applyMatrix4(_inv.copy(w.group.matrixWorld).invert());
   const carrier = new THREE.Group(), off = c.off || FP_WORK.off;
   carrier.name = 'worker';
-  w.worker = { part: carrier, cfg: c, at: [_mid.x, _mid.y, Math.max(_mid.z, FP_WORK.near)], pos: [0, 0, 0], held: null, src: part, M: null };
+  // where the hand works: the middle of the part, no further along the gun than a hand reaches (FP_WORK.near, far)
+  const reach = Math.max(FP_WORK.near, w.hip ? FP_WORK.far - w.hip[2] - off[2] : -Infinity);
+  w.worker = { part: carrier, cfg: c, at: c.at ? c.at.slice() : [_mid.x, _mid.y, Math.max(_mid.z, reach)], pos: [0, 0, 0], held: null, src: part, M: null };
   w.worker.M = M;
   // at the belt from the start: the hand's hold on the carrier is fitted there, clear of the gun
   workPath(w.worker.at, c, -1, w.worker.pos);
   carrier.position.set(w.worker.pos[0], w.worker.pos[1], w.worker.pos[2]);
   carrier.updateMatrix();
-  w.follow = { ...w.follow, l: { part: 'worker', pose: FP_LOAD.pose, grip: c.grip || 'shell' } };
+  // the hand is closed round what it brings: a made thing, or the loaded part itself, held behind its middle
+  let shape = null;
+  if (c.held === 'part') {
+    const hx = (_box.max.x - _box.min.x) / 2, hy = (_box.max.y - _box.min.y) / 2, hz = (_box.max.z - _box.min.z) / 2;
+    shape = partShape(FP_WORK.pose, hx, hy, hz);
+    w.worker.lead = Math.min(FP_WORK.lead, hz / 2);
+  } else if (FP_WORK.items[c.held]) shape = heldShape(FP_WORK.pose, FP_WORK.items[c.held][0], FP_WORK.items[c.held][1]);
+  if (shape && w.worker.lead) shape.half += w.worker.lead;
+  w.follow = { ...w.follow, l: { part: 'worker', pose: FP_WORK.pose, grip: c.grip || (shape ? 'hold' : 'cup'), tweak: shape ? { item: shape, ...(shape.flat ? FLAT : null) } : undefined } };
   keepLoader(w);
 }
 
@@ -165,7 +193,7 @@ export function stepWorker(w, f) {
     const off = K.cfg.off || FP_WORK.off;
     w.group.updateWorldMatrix(true, true);
     _box.setFromObject(K.src).getCenter(_mid).applyMatrix4(_inv.copy(w.group.matrixWorld).invert());
-    K.held = heldItem(K.cfg.held, K.src, [K.at[0] + off[0], K.at[1] + off[1], K.at[2] + off[2]], K.M);
+    K.held = heldItem(K.cfg.held, K.src, [K.at[0] + off[0], K.at[1] + off[1], K.at[2] + off[2]], K.M, K.lead || 0);
   }
   if (K.held) {
     if (shown && K.held.parent !== K.part) K.part.add(K.held);

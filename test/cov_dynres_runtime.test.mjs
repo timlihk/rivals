@@ -1,7 +1,7 @@
 // Unit tests for src/dynres_runtime.js: probe selection, activation gates, sampling and desktop/touch stepping.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeGpuProbe, worldResOn, dynActive, probeBefore, afterDraw } from '../src/dynres_runtime.js';
+import { makeGpuProbe, worldResOn, dynActive, probeBefore, afterDraw, busyMs } from '../src/dynres_runtime.js';
 import { DYNRES } from '../src/config_dynres.js';
 import { RENDER } from '../src/config_render.js';
 
@@ -31,6 +31,8 @@ function makeGame(over = {}) {
     measure(ms) { calls.measure.push(ms); },
     expectProbe() { this.probing = true; calls.expectProbe++; },
     probeLost() { this.probing = false; calls.probeLost++; },
+    stuck: false,
+    takeStuck() { const v = this.stuck; this.stuck = false; return v; },
   };
   const scaleCtl = {
     feed() { return null; },
@@ -217,4 +219,47 @@ test('afterDraw touch path tells the controller when the frame belongs to a coun
   game.tdm = { counting: false };
   afterDraw(game, 0, 0.05, true);
   assert.deepEqual(seen, [['feed', true], ['measure', true], ['feed', true], ['measure', true], ['feed', false], ['measure', false]]);
+});
+
+// ---- late frames and what limits them
+
+test('busyMs is the main thread\'s time from the start of the tick, or from the start of the drawing without one', () => {
+  assert.equal(busyMs({ _tickT0: 100 }, 104, 112), 12);
+  assert.equal(busyMs({}, 104, 112), 8);
+  assert.equal(busyMs({ _tickT0: 500 }, 104, 112), 8, 'a tick start after the drawing began is not this frame\'s');
+});
+
+test('the controllers are fed the frame\'s busy time, and a stuck report reaches the game once', () => {
+  const { game } = makeGame();
+  const fed = [];
+  let stuck = 0;
+  game.worldCtl.feed = (ms, busy) => { fed.push([ms, busy]); return null; };
+  game._gpuStuck = () => { stuck++; };
+  game._tickT0 = performance.now() - 9;
+  afterDraw(game, performance.now(), 1 / 60, true);
+  assert.equal(fed.length, 1);
+  assert.ok(fed[0][1] >= 9 && fed[0][1] < 60, 'busy ms ' + fed[0][1]);
+  assert.equal(stuck, 0);
+  game.worldCtl.stuck = true;
+  afterDraw(game, performance.now(), 1 / 60, true);
+  afterDraw(game, performance.now(), 1 / 60, true);
+  assert.equal(stuck, 1);
+  const t = makeGame({ profile: { cls: 'tablet', gpu: 'unknown' } });
+  const tf = [];
+  t.game.scaleCtl.feed = (ms, strict, busy) => { tf.push(busy); return null; };
+  t.game._tickT0 = performance.now() - 5;
+  afterDraw(t.game, performance.now(), 1 / 60, true);
+  assert.ok(tf[0] >= 5);
+});
+
+test('desktop: the countdown\'s frames are not fed to the world-scale controller', () => {
+  const { game } = makeGame();
+  let fed = 0;
+  game.worldCtl.feed = () => { fed++; return null; };
+  game.state = 'countdown';
+  afterDraw(game, performance.now(), 1 / 30, true);
+  assert.equal(fed, 0);
+  game.state = 'live';
+  afterDraw(game, performance.now(), 1 / 30, true);
+  assert.equal(fed, 1);
 });

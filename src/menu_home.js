@@ -9,7 +9,7 @@ import { mapName, weaponName, weatherLabel } from './text_data.js';
 import { langButton } from './lang_ui.js';
 import { mapArt } from './menu_map_art.js';
 import { readBest } from './coop_best.js';
-import { modeTile, summaryLine, playLabel, titleCase, weaponFacts, modeKey } from './menu_facts.js';
+import { modeTile, summaryLine, playLabel, titleCase, weaponTileDetail, modeKey } from './menu_facts.js';
 
 const $ = (id) => document.getElementById(id);
 const PERSON = (x, c) => '<g fill="' + c + '"><circle cx="' + x + '" cy="9" r="5"/><path d="M' + (x - 8) + ' 30q0-14 8-14t8 14z"/></g>';
@@ -76,8 +76,8 @@ export function syncHome(g, { rules, host, wins }) {
   const mapDetail = m === 'team' ? t('firstLobbyMap') : guest ? t('hostChoice') + ' · ' + wx : wx;
   setTile('tileMap', mapArt(shownMap), titleCase(mapName(shownMap)), mapDetail);
   $('tileMap').disabled = guest;
-  const w = PRIMARIES.includes(s.primary) && Object.hasOwn(WEAPONS, s.primary) ? WEAPONS[s.primary] : WEAPONS.ar, f = weaponFacts(w);
-  setTile('tileWeapon', null, weaponName(w), t('weaponDetail', { range: f.range, rate: f.rate.toLowerCase() }));
+  const w = PRIMARIES.includes(s.primary) && Object.hasOwn(WEAPONS, s.primary) ? WEAPONS[s.primary] : WEAPONS.ar;
+  setTile('tileWeapon', null, weaponName(w), weaponTileDetail(w));
   $('menuSub').textContent = summaryLine(s, mapName(shownMap), wins, m === 'coop' ? readBest().wave : 0);
   $('coopBtn').hidden = m === 'coop';
   document.querySelector('.menu-frame')?.classList.toggle('m-coop', m === 'coop');

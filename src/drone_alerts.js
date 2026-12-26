@@ -7,6 +7,7 @@
 import { DRONE } from './config_specials.js';
 import { droneTune } from './drone_rules.js';
 import { rulesOf } from './rules.js';
+import { droneHudHints } from './keybind_hints.js';
 
 /** Loudness of a drone at dist metres (0 past the range). */
 export function sortieGain(dist, S) {
@@ -57,12 +58,13 @@ export function sortieHum(sp, player, tune) {
 /**
  * The line to show, or null. f: { note, dive, body, left, low, marked, near, piloting, markers }.
  * dive / near: { dist, x, z } of the most urgent hostile drone, or null; left: s of battery; low: 0..2.
+ * recallKey: the recall key's name ('' on touch); the two lines that say RECALL carry it as `hint`.
  */
 export function pickAlert(f) {
   const own = f.piloting ? 'Body' : '';
   if (f.markers && f.dive) return { key: 'dronesDive' + own, tone: 'red', at: f.piloting ? null : f.dive };
-  if (f.piloting && f.body) return { key: 'dronesBodyHit', tone: 'red', at: null };
-  if (f.piloting && f.low === 2) return { key: 'dronesLowNow', tone: 'red', n: Math.ceil(f.left), at: null };
+  if (f.piloting && f.body) return { key: 'dronesBodyHit', tone: 'red', at: null, hint: f.recallKey || '' };
+  if (f.piloting && f.low === 2) return { key: 'dronesLowNow', tone: 'red', n: Math.ceil(f.left), at: null, hint: f.recallKey || '' };
   if (f.note) return { key: f.note.key, tone: f.note.tone, at: null };
   if (f.piloting && f.low === 1) return { key: 'dronesLow', tone: 'amber', n: Math.ceil(f.left), at: null };
   if (f.markers && f.marked) return { key: 'dronesMarked', tone: 'amber', at: null };
@@ -133,6 +135,7 @@ export function stepAlerts(sp, player) {
   const a = pickAlert({
     note, dive, near, body, low: drone.hud.low, left: drone.battery, marked: markedMe(sp, W),
     piloting: drone.phase !== 'idle', markers: rulesOf(g).hud.markers,
+    recallKey: droneHudHints(g.keybinds || g.input?.bindings, !!(g.input && g.input.touch)).recallKey,
   });
   const key = a ? a.key : '';
   if (key !== sp._alertKey) {

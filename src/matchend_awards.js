@@ -81,7 +81,7 @@ function buildEncouragingAward(r, mode, lang) {
   if (r.aliveS >= MATCHEND.minAliveSteady) {
     return makeAward('steadyHand', r, mt('proof_steadyHand', { time: formatDuration(r.aliveS) }, lang), lang, true);
   }
-  // never a count of deaths: the award must not remind a struggling child how often they fell
+  // never a count of deaths: the award must not remind a struggling player how often they fell
   const proof = mt(r.d > 0 ? 'proof_neverGaveUpDeaths' : 'proof_neverGaveUpStay', null, lang);
   return makeAward('neverGaveUp', r, proof, lang, true);
 }

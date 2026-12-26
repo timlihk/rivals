@@ -256,9 +256,7 @@ export const EFFECTS = {
   vaporWidth: 0.045,     // m
   vaporSkip: 2.5,        // m of the first streak left out at the muzzle
   vaporPool: 48,         // trail segments
-  glintCone: 14,         // deg: the scope glint shows when the scope points this close to the viewer
-  glintSize: 0.55,       // m sprite size at full strength, close by
-  glintGrow: 0.025,      // extra size per metre of distance, so it reads far away
+  glintCone: 14,         // deg: the scope glint shows when the scope points this close to the viewer (its size: GLINT_SEEN, src/fx_look.js)
   stuckBolts: 12,        // crossbow bolts left stuck in the world at once
   boltSink: 0.14,        // m a bolt sinks into what it hits
   flameLight: 45,        // peak intensity of the flicker light at the nozzle
@@ -382,7 +380,23 @@ export const BOT_KITS_ARCADE = {
 // last known position; switchTime = s to change weapons; think = goal evaluation rate multiplier;
 // advance = 0..1 chance per positioning decision to close in / climb towards an opponent out of its range
 // (ROOKIE too since round 5: at 0 it watched a player 25 m away on a terrace for minutes without a shot).
+// TRAINEE (2026-12-26, below ROOKIE, for a new player): slower to notice and to turn, the first shots of every
+// engagement thrown wide (missFirst 2), long pauses between short bursts, a wide aim error so its misses land near
+// the player, and a soft hit. rank: the row it shares in tables keyed by level name (specials, streak answers).
+// Taking this entry out removes the level everywhere (menu, lobby, co-op): nothing else names it but
+// COOP.baseLevel / playerTaken, REAL_BOT_DMG and BOT_DRONEHUNT.levels, which then go unused.
 export const DIFFICULTY = {
+  trainee: {
+    label: 'TRAINEE', rank: 'ROOKIE', notice: 0.5, noticeDist: 12, periph: 4.5, fovCentral: 36, fovPeriph: 80, reacquire: 1.0,
+    reaction: 0.7, hearing: 0.75, aimSigma: 1.7, aimW: 9, aimZeta: 0.5, turn: 80, lead: 0, missFirst: 2,
+    headBias: 0, settle: 1.6, burstMul: 0.55, burstPause: [0.7, 1.2], recoilCtrl: 0.5, suppressK: 1.2,
+    grenades: 0, dmgMul: 0.26, cover: 0.6, flank: 0, crouch: 0, retreatHp: 35, huntTime: 6,
+    steadyBias: 0, lateralStep: 0.6, bracePace: 1, openingBrace: 0, fightPace: 0.55, sightTime: 0.6, flinchPause: 0.35,
+    suppressFire: false, switchTime: 1.2, speed: 3.2, strafe: 0.6, think: 0.7, pause: 3.0, simple: true, advance: 0.4,
+    loseSight: 1.6, holdAimTime: 1.0, hearTurnPause: 0.8, hearLookHold: 2.6,
+    unseenConeDeg: 34, unseenTurnDelay: 0.5, unseenReact: 0.9, unseenPenaltyTime: 2.4, unseenErrMul: 1.9,
+    punchDeg: 2.8, hurtCoverHp: 0.48, hurtCoverTime: 2.8, velTau: 0.45,
+  },
   easy: {
     label: 'ROOKIE', notice: 0.27, noticeDist: 16, periph: 3.5, fovCentral: 40, fovPeriph: 90, reacquire: 0.7,
     reaction: 0.48, hearing: 0.75, aimSigma: 1.3, aimW: 13, aimZeta: 0.5, turn: 110, lead: 0.15, missFirst: 1,
@@ -396,8 +410,9 @@ export const DIFFICULTY = {
   },
   normal: {
     label: 'VETERAN', stepInterval: 0.8, notice: 0.1, noticeDist: 24, periph: 3, fovCentral: 50, fovPeriph: 100, reacquire: 0.5,
-    reaction: 0.30, hearing: 1, aimSigma: 0.9, aimW: 20, aimZeta: 0.6, turn: 200, lead: 0.6, missFirst: 1,
+    reaction: 0.30, hearing: 1, aimSigma: 0.9, aimW: 20, aimZeta: 0.6, turn: 200, lead: 0.6, missFirst: 2,
     headBias: 0.33, settle: 1.22, burstMul: 1.5, burstPause: [0.26, 0.46], recoilCtrl: 0.8, suppressK: 0.56,
+    calmPause: 1.6, // its pauses between bursts are this much longer until it has been hurt in this life: a slow player gets a moment to answer, one who hits it does not (2026-12-26; 1 or no key: off). With it missFirst 1 -> 2: its first two rounds of an engagement go wide
     grenades: 1, dmgMul: 0.36, cover: 0.82, flank: 0.4, crouch: 0.78, retreatHp: 25, huntTime: 14,
     steadyBias: 0.4, lateralStep: 3.2, bracePace: 0.45, openingBrace: 1.28, fightPace: 0.9, sightTime: 0.24, flinchPause: 0.10,
     suppressFire: false, switchTime: 0.25, speed: 5.0, strafe: 0.93, think: 1.2, pause: 1.0, simple: false, advance: 0.75,
@@ -443,7 +458,7 @@ export function gauss() {
 // roughly where the opponent was at the last ping; the pip refreshes every `pingEvery` s. The AI gets
 // the same coarse hint as a memory of the player (error `hintErr` m). Small maps never use it.
 export const PACING = {
-  revealAfter: 25,       // s without contact before the first ping
+  revealAfter: 12,       // s without contact before the first ping (2026-12-26: 12, was 25; first contact took 22-93 s on the large maps)
   pingEvery: 6,          // s between pings while there is still no contact
   contactHz: 4,          // line-of-sight checks per second
   hintErr: 7,            // m, radius of the position error of a ping (pip and AI memory alike)

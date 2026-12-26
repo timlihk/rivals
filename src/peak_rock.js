@@ -72,6 +72,7 @@ export const SKIN = Object.freeze({
   jMin: 0.9, jMax: 2.2,   // m between joints along a bed
   cap: 1.5,     // m the shoulder reaches back over the core
   tilt: 0.22,   // slope of a block face across its width or its height
+  belly: 0.14,  // m the middle of a block stands proud of its top and bottom edge (0.06 until round 9: flat slabs with box ledges)
 });
 const liteTier = () => globalThis.__game?.qualityLevel === 'tablet' || globalThis.__game?.qualityLevel === 'low';
 
@@ -180,7 +181,7 @@ function faceSkin(x0, x1, z0, z1, baseY, crestY, seed) {
     const leanU = SKIN.tilt * (hash2(ia * 4.1 + k * 7.7, seed + 4.4) - 0.5) * (2 * fu - 1) * (uB - uA);
     const leanT = SKIN.tilt * (hash2(ia * 9.3 + k * 2.9, seed + 6.6) - 0.5) * (2 * ft - 1) * H / N;
     const inset = SKIN.toe + (rimIn - SKIN.toe) * Math.pow(t, 0.85) + bedOff(k) + blockOff(k, ia) + leanU + leanT +
-      0.2 * (fbm(uS / 7 + seed * 1.7, y / 4.5, 2) - 0.5) - 0.06 * (1 - (2 * ft - 1) ** 2);
+      0.2 * (fbm(uS / 7 + seed * 1.7, y / 4.5, 2) - 0.5) - SKIN.belly * (1 - (2 * ft - 1) ** 2);
     const q = Math.min(SKIN.core - 0.3, Math.max(0.03, inset));
     return [p[0] + p[2] * q, y, p[1] + p[3] * q];
   };

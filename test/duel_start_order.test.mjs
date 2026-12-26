@@ -1,4 +1,4 @@
-// Duel start order (owner's report of 2026-12-18): a round begun behind the loading overlay keeps its intro ("Round
+// Duel start order (reported 2026-12-18): a round begun behind the loading overlay keeps its intro ("Round
 // 1", the banner) until the overlay has gone; between rounds the intro plays at once as before. The 3-2-1 itself is
 // unchanged (RULES.countdown, main.js update).
 import test from 'node:test';

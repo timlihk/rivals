@@ -213,3 +213,156 @@ test('a probe that has not read yet holds the first step until its readings come
   const steps = play(c, { cost: () => 24, interval: () => vsync(24), secs: 5 }); // readings arrive: GPU-limited
   assert.equal(steps.length, 1);
 });
+
+// ---- a second lever at the floor, CPU-late frames, a faster way back
+
+test('a level that held before is returned to soon after a burst, without a reading that says so', () => {
+  // pier on High: 99% of frames on time at full scale with a GPU reading of 15.5 ms, then a fight
+  const c = createWorldScaleController({ targetMs: T });
+  assert.deepEqual(play(c, { cost: () => 15.5, secs: 40 }), []);
+  assert.deepEqual(c.proven, [1], 'full scale is proven after 40 calm seconds');
+  const down = play(c, { cost: (s) => 8 + 12 * s * s, secs: 6, t0: 40 }); // the fight: 20 ms at full scale
+  assert.ok(down.length >= 1 && c.scale < 1, 'stepped down in the fight: ' + JSON.stringify(down));
+  const low = c.scale;
+  // the fight is over; the reading at the lower level (13-14 ms) still predicts over costUnder at the level above
+  const back = play(c, { cost: (s) => 6 + 9.5 * s * s, secs: 60, t0: 46 });
+  assert.ok(back.length >= 1 && back[0].s > low, 'steps back up: ' + JSON.stringify(back));
+  assert.ok(back[0].t - 46 <= DYNRES.upDwellKnown + DYNRES.upCalm + 2, 'within the short dwell: ' + JSON.stringify(back));
+  assert.ok(back[0].t - 46 >= DYNRES.upCalm, 'not before the calm stretch');
+});
+
+test('a proven step up that fails loses its proof: no pumping between two levels', () => {
+  const c = createWorldScaleController({ targetMs: T });
+  play(c, { cost: () => 15, secs: 30 });
+  // from here on full scale misses (the weather turned): 17.5 ms at 1, 15.4 at 0.92
+  const steps = play(c, { cost: gpu(4, 13.5), secs: 600, t0: 30 });
+  const ups = steps.filter((x, i) => i && x.s > steps[i - 1].s);
+  assert.ok(ups.length <= 1, 'at most one failed return in ten minutes: ' + JSON.stringify(steps));
+  assert.ok(c.scale < 1);
+});
+
+test('late frames in which the main thread was busy step nothing down, with or without a reading', () => {
+  for (const probe of [true, false]) {
+    const c = createWorldScaleController({ targetMs: T });
+    let t = 0, changes = 0;
+    while (t < 120) { // every frame 33 ms, 26 ms of it the page's own work; the GPU reads 12 ms
+      if (probe && Math.round(t * 2) !== Math.round((t + 0.0333) * 2)) c.measure(12);
+      if (c.feed(2 * T, 26) !== null) changes++;
+      t += 0.0333;
+    }
+    assert.equal(changes, 0, probe ? 'with a reading' : 'without a reading');
+    assert.equal(c.takeStuck(), false, 'and it is not reported as stuck');
+  }
+});
+
+test('stuck: late and GPU-limited at the floor is reported once, then again only after the hold', () => {
+  const c = createWorldScaleController({ targetMs: T });
+  c.setFloor(0.85);
+  const f = gpu(10, 30); // 31.7 ms at the floor: every frame late whatever the level
+  let t = 0, first = null, second = null;
+  const pipe = pipeline();
+  let nextProbe = DYNRES.probeEvery;
+  while (t < 60) {
+    const g = f(c.scale), ms = pipe(g);
+    t += ms / 1000;
+    if (t >= nextProbe) { nextProbe = t + DYNRES.probeEvery; c.measure(g); }
+    const k = c.feed(ms, 5);
+    if (k !== null) continue;
+    if (c.takeStuck()) { if (first === null) first = t; else if (second === null) second = t; }
+  }
+  assert.equal(c.scale, 0.85);
+  assert.ok(first !== null && first < 20, 'reported within 20 s of the start: ' + first);
+  assert.ok(second !== null && second - first >= DYNRES.stuckHold, 'the second report waits for the hold: ' + first + ' ' + second);
+});
+
+test('not stuck: on time at the floor, or late with room left, reports nothing', () => {
+  const c = createWorldScaleController({ targetMs: T });
+  play(c, { cost: gpu(6, 16), secs: 60 }); // settles at a level that holds
+  assert.equal(c.takeStuck(), false);
+  const d = createWorldScaleController({ targetMs: T });
+  d.setFloor(1); // a map without a world scale (Peak), frames on time
+  play(d, { cost: () => 12, secs: 30 });
+  assert.equal(d.takeStuck(), false);
+  const e = createWorldScaleController({ targetMs: T });
+  e.setFloor(1); // ... and the same map late: the only lever is the preset
+  play(e, { cost: () => 22, secs: 12 });
+  assert.equal(e.takeStuck(), true);
+});
+
+// the game's path: every frame reports the main thread's time (4 to 7 ms on High on a desktop GPU)
+function playBusy(c, { cost, secs, read = (g) => g, busy = () => 5, t0 = 0 }) {
+  const out = [], pipe = pipeline();
+  let t = 0, i = 0, nextProbe = DYNRES.probeEvery;
+  while (t < secs) {
+    const g = cost(c.scale, i), ms = pipe(g);
+    i++; t += ms / 1000;
+    if (t >= nextProbe) { nextProbe = t + DYNRES.probeEvery; c.measure(read(g)); }
+    const k = c.feed(ms, busy(ms, i));
+    if (k !== null) out.push({ t: +(t0 + t).toFixed(2), s: k });
+  }
+  return out;
+}
+
+test('a reading that says 14 ms on a GPU that needs 22 no longer forbids the step down', () => {
+  // the fence pair's reading on a desktop GPU: about 0.65 of the synced cost, 13 to 19 ms on every map
+  const c = createWorldScaleController({ targetMs: T });
+  c.expectProbe();
+  const f = gpu(6, 16); // 22 ms at 1, 15.7 at 0.78
+  const steps = playBusy(c, { cost: f, secs: 60, read: (g) => g * 0.65 });
+  assert.ok(steps.length >= 1 && steps[0].t <= 4, 'steps down within 4 s: ' + JSON.stringify(steps));
+  assert.ok(f(c.scale) <= T, 'settles where the frame fits: ' + c.scale);
+  assert.equal(c.counts.undos, 0, JSON.stringify(steps));
+  // the same reading without the busy time (the old rule): no step, the frames stay late
+  const o = createWorldScaleController({ targetMs: T });
+  o.expectProbe();
+  const pipe = pipeline();
+  let changes = 0;
+  for (let t = 0, i = 0; t < 30;) { const ms = pipe(f(o.scale)); t += ms / 1000; if (i++ % 30 === 0) o.measure(f(o.scale) * 0.65); if (o.feed(ms) !== null) changes++; }
+  assert.equal(changes, 0);
+});
+
+test('with the busy time: on budget stays put, a CPU-limited match steps nothing, stuck is reported with a low reading', () => {
+  const a = createWorldScaleController({ targetMs: T });
+  a.expectProbe();
+  assert.deepEqual(playBusy(a, { cost: () => 12, secs: 120, read: () => 15 }), []);
+  const b = createWorldScaleController({ targetMs: T });
+  b.expectProbe();
+  let t = 0, n = 0;
+  while (t < 120) { if (n++ % 30 === 0) b.measure(14); assert.equal(b.feed(2 * T, 22), null); t += 2 * T / 1000; }
+  assert.equal(b.scale, 1);
+  assert.equal(b.takeStuck(), false);
+  const c = createWorldScaleController({ targetMs: T });
+  c.expectProbe(); c.setFloor(0.85);
+  let got = false;
+  const pipe = pipeline();
+  for (let tt = 0, i = 0; tt < 40;) { const g = 10 + 30 * c.scale * c.scale, ms = pipe(g); tt += ms / 1000; if (i++ % 30 === 0) c.measure(14); c.feed(ms, 5); if (c.takeStuck()) got = true; }
+  assert.equal(c.scale, 0.85);
+  assert.ok(got, 'stuck at the floor is reported although the reading says 14 ms');
+});
+
+test('with the busy time an unproven level above is tried after the dwell, whatever the reading says', () => {
+  // a step taken for a passing load (a neighbour on the GPU, the first seconds of a match): the frame fits at full
+  // again, the reading still says 15 ms, which predicts 30 ms at full and used to forbid the way back for good
+  const c = createWorldScaleController({ targetMs: T });
+  c.expectProbe();
+  let heavy = true;
+  const cost = (sc) => (heavy ? 8 + 16 * sc * sc : 4 + 8 * sc * sc); // 24 ms at full, then 12
+  playBusy(c, { cost, secs: 20, read: () => 15 });
+  assert.ok(c.scale < 1, 'stepped down under the load: ' + c.scale);
+  heavy = false;
+  const steps = playBusy(c, { cost, secs: 150, read: () => 15, t0: 20 });
+  assert.equal(c.scale, 1, 'back at full: ' + JSON.stringify(steps));
+  assert.ok(steps[0].t - 20 >= DYNRES.upCalm, 'not before the dwell: ' + JSON.stringify(steps));
+});
+
+test('a tried level that does not hold is tried again only after a longer wait each time', () => {
+  const c = createWorldScaleController({ targetMs: T });
+  c.expectProbe();
+  const f = gpu(6, 16); // 22 ms at 1, 15.7 at 0.78: full never fits
+  const steps = playBusy(c, { cost: f, secs: 600, read: (g) => g * 0.65 });
+  const ups = steps.filter((s, i) => i > 0 && s.s > steps[i - 1].s);
+  assert.ok(ups.length >= 1 && ups.length <= 5, 'tries in ten minutes: ' + JSON.stringify(steps));
+  const gaps = ups.map((u, i) => (i ? u.t - ups[i - 1].t : 0)).slice(1);
+  for (let i = 1; i < gaps.length; i++) assert.ok(gaps[i] > gaps[i - 1] * 1.5, 'each wait longer: ' + JSON.stringify(gaps));
+  assert.ok(f(c.scale) <= T || steps[steps.length - 1].t > 590, 'rests where the frame fits: ' + c.scale);
+});

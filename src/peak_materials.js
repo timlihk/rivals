@@ -61,7 +61,7 @@ vec3 pkMasonry(vec2 p,float wy,float px,vec3 grain){
   float wj=.5+.5*pkH1(vec2(id,row+17.));
   vec2 f=vec2(fract(bx)*.9,fract(p.y/.42)*.42), e=min(f,vec2(.9,.42)-f);
   float edge=min(e.x*mix(.8,1.3,wj),e.y);
-  float joint=(1.-smoothstep(.006,.016+px,edge))*(1.-far);
+  float joint=(1.-smoothstep(.007,.02+px,edge))*(1.-far);
   float h=pkH1(vec2(id,row)), h2=pkH1(vec2(id+5.,row+2.));
   vec4 n1=texture2D(pkNoise,p*.05), n2=texture2D(pkNoise,p*.37+.4);
   vec3 c=mix(vec3(.37,.36,.34),vec3(.44,.42,.38),h);
@@ -84,7 +84,9 @@ vec3 pkMasonry(vec2 p,float wy,float px,vec3 grain){
   c*=.72*(1.-.6*streak)*(1.-.2*smoothstep(.88,1.,t)*(.4+.6*n2.g)); c*=1.-.24*foot;
   float moss=clamp(foot*smoothstep(.35,.6,n2.g+foot*.3)+joint*smoothstep(.5,.75,n1.b)*.8+streak*smoothstep(.62,.84,n2.r)*.3,0.,1.);
   c=mix(c,vec3(.10,.13,.06)*(.8+.5*n2.b),moss*.6);
-  c=mix(c,vec3(.29,.28,.26)*(.8+.3*n2.r),joint*(1.-moss)*.8);
+  // (round 9) the joints are raked back and lie in shadow: darker than the stone beside them. They were a pale
+  // mortar grey, which on the stained wall read as thin white lines drawn over the stone.
+  c=mix(c,c*.3+vec3(.012,.012,.011),joint*(1.-moss*.6)*.9);
   vec2 w=vec2(fract(p.x/2.6+.31)-.5,t-.2)*vec2(2.6,4.);
   float hole=pkAA(length(w),.045,px)*(1.-far);
   // the run below each weep hole reaches most of the way to the foot: rust-brown at the pipe, black algae below
@@ -518,6 +520,11 @@ export function rockCutMaterial(M, far = false) {
       rs=pkrockTri(pkPos,gS,pkdPx,pkdPy,pkV);
       col=mix(col,rs.col*(.92+.16*strata)*mix(1.,rs.ao,.45),rk); pkWN=rs.nrm; pkWK=rk; }
     #endif
+    // (round 9) the scan's lichen is one scale: over a few metres the face is in turn clean pale stone, grey
+    // weathered stone and stone the lichen has taken, as a cut that dries unevenly is
+    { vec4 mac=texture2D(pkNoise,pkP*.21+.37); float lum=dot(col,vec3(.3,.59,.11));
+      col=mix(col,vec3(lum)*vec3(1.08,1.04,.98),smoothstep(.42,.7,mac.r)*.6);
+      col*=mix(.74,1.16,smoothstep(.25,.75,mac.g*.6+n1.b*.4)); }
     col=mix(col,vec3(.27,.23,.18),smoothstep(.66,.88,n3.g)*.22);
     float steepK=1.-smoothstep(.12,.4,abs(pkGN.y));
     float streak=smoothstep(.55,.8,texture2D(pkNoise,vec2(pkP.x*.09,pkP.y*.012)).r)*(1.-pkUp)*steepK;
@@ -528,6 +535,8 @@ export function rockCutMaterial(M, far = false) {
     float ledge=smoothstep(.3,.55,abs(pkGN.y))*smoothstep(.42,.7,n1.a+n3.b*.3);
     col*=1.-.3*smoothstep(.3,.6,abs(pkGN.y))*(1.-pkUp*.5); // a ledge holds dirt and stays damp
     col=mix(col,mix(vec3(.085,.07,.052),vec3(.05,.065,.032),smoothstep(.35,.7,n1.g))*(.7+.6*n2.b),ledge*.45);
+    // a shelf wide enough to stand on holds a pocket of soil and moss whatever the noise says
+    col=mix(col,mix(vec3(.075,.062,.045),vec3(.045,.062,.028),smoothstep(.3,.7,n2.b))*(.8+.5*n1.r),smoothstep(.75,.95,pkGN.y)*.7);
     col=mix(col,vec3(.04,.058,.026)*(.75+.6*n2.b)*(.8+.4*n3.r),moss*.75);
     col*=1.-.26*cleft;
     // bedding: dark partings every 1.1 m (matching the ledges of the cut) and alternating beds of paler stone
@@ -654,16 +663,16 @@ export function harbourWaterMaterial(M) {
   const waves = M.water?.normalMap || null;
   const noiseTex = parkNoise();
   const m = farSurface(new THREE.MeshStandardMaterial({
-    color: srgb(0.085, 0.23, 0.33), // round 7: the harbour is blue-green water under a clear sky, not a mirror of the haze
+    color: srgb(0.06, 0.18, 0.27), // (0.085, 0.23, 0.33 until round 9) round 7: the harbour is blue-green water under a clear sky, not a mirror of the haze
     normalMap: waves,
     roughness: 0.34,
     metalness: 0.06,
-    envMapIntensity: 0.42,
+    envMapIntensity: 0.26, // (0.42 mirrored the white horizon: from the summit the harbour was a pale strip)
   }), 'harbour', (s) => {
     s.uniforms.pkNoise = { value: noiseTex };
     s.fragmentShader = s.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform sampler2D pkNoise;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n{ vec4 w=texture2D(pkNoise,vPkFarW.xz*.0012), w2=texture2D(pkNoise,vPkFarW.xz*.00031+.4);\n  float slick=smoothstep(.52,.7,w2.g*.7+w.b*.3);\n  diffuseColor.rgb*=(.82+.38*w.r)*mix(1.,1.35,slick); pkSlick=slick; }')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n{ vec4 w=texture2D(pkNoise,vPkFarW.xz*.0012), w2=texture2D(pkNoise,vPkFarW.xz*.00031+.4);\n  float slick=smoothstep(.52,.7,w2.g*.7+w.b*.3);\n  float gust=smoothstep(.3,.7,texture2D(pkNoise,vPkFarW.xz*.0046+.2).a*.6+w.g*.4);\n  diffuseColor.rgb*=(.7+.5*w.r)*mix(.78,1.1,gust)*mix(1.,1.35,slick); pkSlick=slick; }')
       .replace('#include <common>', '#include <common>\nfloat pkSlick=0.;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.42,.16,pkSlick);');
   });

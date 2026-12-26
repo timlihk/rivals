@@ -7,10 +7,14 @@
 //   oneSided(k, side, limit)    +1 humans won big, -1 lost big, 0 neither (k: [blue, red] kills)
 //   nextStreak(prev, result)    { dir: -1 | 0 | 1, n }
 //   adaptOffer(streak, diffKey) { dir: 'easier' | 'harder', from, to } or null (no level left that way)
+// A solo duel against the bot (src/duel_adapt.js) asks after one match: lost by ADAPT_DUEL.margin rounds or more
+// the results screen offers "Make the bot easier", won by as many "Make the bot harder". Only the press changes it.
+//   duelOffer(score, diffKey)   the same shape as adaptOffer, or null (score: [my rounds, the bot's])
 import { TEAM } from './config_team.js';
 import { DIFFICULTY } from './config.js';
 
-const LEVELS = Object.keys(DIFFICULTY); // easiest first: easy, normal, hard
+const LEVELS = Object.keys(DIFFICULTY); // easiest first: trainee, easy, normal, hard
+export const ADAPT_DUEL = Object.freeze({ margin: 3 }); // rounds between the two scores that count as one-sided
 export const NO_STREAK = Object.freeze({ dir: 0, n: 0 });
 
 // roster: [{ team, bot }] (bot: true / 1 for a bot)
@@ -48,6 +52,14 @@ export function stepDiff(key, by) {
 export function adaptOffer(streak, diffKey) {
   if (!streak || streak.n < TEAM.adaptStreak) return null;
   const by = streak.dir === 1 ? 1 : streak.dir === -1 ? -1 : 0;
+  const to = by ? stepDiff(diffKey, by) : null;
+  return to ? { dir: by > 0 ? 'harder' : 'easier', from: diffKey, to } : null;
+}
+
+export function duelOffer(score, diffKey, margin = ADAPT_DUEL.margin) {
+  if (!Array.isArray(score)) return null;
+  const gap = (Number(score[0]) || 0) - (Number(score[1]) || 0);
+  const by = gap >= margin ? 1 : gap <= -margin ? -1 : 0;
   const to = by ? stepDiff(diffKey, by) : null;
   return to ? { dir: by > 0 ? 'harder' : 'easier', from: diffKey, to } : null;
 }

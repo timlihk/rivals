@@ -312,7 +312,9 @@ test('destruction: the same message looks the same on every client (no Math.rand
     const rnd = Math.random;
     Math.random = () => { throw new Error('Math.random in a replicated outcome'); };
     try { d.onNet(m, 1); } finally { Math.random = rnd; }
-    return { debris: game.fx.debris.slice(), shot: d.snapshot(), rubble: rubbleOf(d) };
+    // a pane's pieces are in its own pool (src/destruct_shards.js), a crate's splinters in the shared one
+    const sh = d.fx.glass.shards, pieces = sh ? Array.from(sh.blades.d).concat(Array.from(sh.dice.d)).filter((v) => v !== 0) : [];
+    return { debris: game.fx.debris.slice().concat(pieces), shot: d.snapshot(), rubble: rubbleOf(d) };
   };
   const A = run({ t: 'dx', r: 0, i: 0, s: 2 });
   const B = run({ t: 'dx', r: 0, i: 0, s: 2 });

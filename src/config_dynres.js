@@ -51,6 +51,17 @@ export const DYNRES = {
   graceOver: 2.5,     // a frame over target x this right after a calm window is a hitch ...
   graceSecs: 1,       // ... and the late frames of the next second (its catch-up, measured on pier) do not count
   hitchMs: 250,       // longer frames (tab switch, load hitch) say nothing about the GPU
+  // What limits a late frame is read from the frame itself: the main
+  // thread's share of it (the time from the frame's start to the end of its drawing). The GPU reading cannot say:
+  // on a desktop GPU its median was 13 to 19 ms on maps that held 60 and on maps that did not.
+  cpuBusy: 0.75,      // a late frame whose main-thread work took target x this or more is the CPU's: it ends a calm
+                      // stretch but counts toward no step down (fewer pixels would not have made it on time)
+  lateGainMin: 0.3,   // with the frames' busy time: a step down is also kept when the share of late frames fell by this much
+  stuckSecs: 6,       // s of late, GPU-limited windows with no level left (the floor, or held) before the controller
+                      // reports it is stuck: resolution has nothing more to give and the preset's extras go next
+  stuckHold: 20,      // ... and s after a report before the next one (the change it caused is judged first)
+  okSecs: 10,         // s of calm windows that prove a level holds the frame rate (the step back up to it needs no reading)
+  upDwellKnown: 12,   // s at a level before a step back up to a proven level (upDwell for an unproven one)
   probeEvery: 0.5,  // s between GPU cost readings on desktop (a pair of fences: cheap; one reading is noisy, about 12%)
   minRefreshMs: 6,  // a display interval below this (a broken reading) is ignored when the target is chosen
 };

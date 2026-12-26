@@ -54,7 +54,7 @@ test('school asks for its own prop pack and nothing else', () => {
   assert.deepEqual(propGroups('pier'), [], 'pier fetches no prop pack');
   // the Peak and Headland Park fetch the scanned tree strip (round 4), and only from packs
   for (const map of ['oceanpark', 'peak']) {
-    assert.deepEqual(propGroups(map).map((g) => g.name), map === 'peak' ? ['props-f4trees', 'props-f4peak', 'props-f4taxi', 'props-f4bus', 'props-f7peak'] : ['props-f4trees', 'props-f4near', 'props-f4park'], map);
+    assert.deepEqual(propGroups(map).map((g) => g.name), map === 'peak' ? ['props-f4trees', 'props-f4peak', 'props-f4taxi', 'props-f4bus', 'props-f7peak', 'props-f4near'] : ['props-f4trees', 'props-f4near', 'props-f4park'], map);
     // the single-file page carries a small copy of the strip instead, and a packs build never asks for that copy
     assert.deepEqual(propGroups(map, false).map((g) => g.name), ['props-f4lite'], map);
   }

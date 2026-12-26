@@ -121,7 +121,8 @@ export async function openBrowser(name, { port, tmp, w = 640, h = 360, query = '
 
 // page-side expressions: a click on an element (refused when missing / disabled), a typed value, a select
 // or checkbox with its change event, the menu's mode button
-export const CLICK = (id) => `(() => { const e = document.getElementById(${JSON.stringify(id)}); if (!e) return 'missing'; if (e.disabled) return 'disabled'; e.click(); return 'ok'; })()`;
+// (a button that asks "press again" - Quit to menu in a solo match, src/hud_quit_confirm.js - is pressed twice)
+export const CLICK = (id) => `(() => { const e = document.getElementById(${JSON.stringify(id)}); if (!e) return 'missing'; if (e.disabled) return 'disabled'; e.click(); if (e.dataset.sure) e.click(); return 'ok'; })()`;
 export const TYPE = (id, v) => `(() => { const e = document.getElementById(${JSON.stringify(id)}); if (!e) return 'missing'; e.focus(); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); return e.value; })()`;
 export const SETSEL = (id, v) => `(() => { const e = document.getElementById(${JSON.stringify(id)}); if (!e) return 'missing'; if (e.disabled) return 'disabled'; if (![...e.options].some((o) => o.value === String(${JSON.stringify(v)}))) return 'no option ' + [...e.options].map((o) => o.value).join(','); e.value = String(${JSON.stringify(v)}); e.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; })()`;
 export const CHECK = (id, on) => `(() => { const e = document.getElementById(${JSON.stringify(id)}); if (!e) return 'missing'; if (e.disabled) return 'disabled'; if (e.checked !== ${!!on}) { e.checked = ${!!on}; e.dispatchEvent(new Event('change', { bubbles: true })); } return 'ok'; })()`;

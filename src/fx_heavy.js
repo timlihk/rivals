@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { impactFinish } from './impact_material.js';
 import { EFFECTS } from './config.js';
 import { IMPACT } from './config_gunfeel.js';
-import { ROCKET_BLAST as R } from './fx_look.js';
+import { ROCKET_BLAST as R, DEBRIS_LOOK, debrisTint } from './fx_look.js';
 import { blastFront } from './fx_blast_front.js';
 import { TILE } from './fx_atlas.js';
 import { visualSeed } from './ricochet_rule.js';
@@ -22,7 +22,7 @@ const C = {
   smoke: new THREE.Color(...R.smoke), ash: new THREE.Color(...R.ash), dust: new THREE.Color(...R.dust),
   ember: new THREE.Color(...R.ember), debris: new THREE.Color(...R.debris), blast: new THREE.Color(...R.blast),
 };
-const _dustCol = new THREE.Color(), _chipCol = new THREE.Color(), _tint = new THREE.Color();
+const _dustCol = new THREE.Color(), _tint = new THREE.Color(), _rgb = [0, 0, 0];
 const _o = { pos: _p, vel: _v };
 let state = 1;
 function rand() {
@@ -62,7 +62,6 @@ export function bigExplosion(fx, pos, normal) {
   const open = fx.sourceOpen ? fx.sourceOpen(_centre) : 1;
   const dustRGB = recipe.dust?.[5] || R.dust, chipRGB = recipe.chips?.[4] || R.debris;
   _dustCol.setRGB(dustRGB[0], dustRGB[1], dustRGB[2], THREE.SRGBColorSpace).multiplyScalar(R.dustMul);
-  _chipCol.setRGB(chipRGB[0], chipRGB[1], chipRGB[2], THREE.SRGBColorSpace);
 
   _n.set(normal ? normal.x : 0, normal ? normal.y : 1, normal ? normal.z : 0);
   const exp = fx.game?.renderer?.toneMappingExposure;
@@ -141,9 +140,9 @@ export function bigExplosion(fx, pos, normal) {
     _v.set(srnd(R.debrisSpeed), (R.debrisUp[0] + rand() * R.debrisUp[1]) * lowArc, srnd(R.debrisSpeed)).addScaledVector(_n, R.debrisNorm);
     const sz = R.debrisSize[0] + rand() * R.debrisSize[1];
     if (mat === 'wood') _s.set(sz * 0.3, sz * 0.22, sz * 2.4);
-    else _s.set(sz, sz * (mat === 'metal' || mat === 'glass' ? 0.16 : 0.65), sz * (0.65 + rand() * 0.6));
-    _tint.copy(_chipCol).multiplyScalar(0.75 + rand() * 0.55);
-    fx.addDebris(_centre, _v, _s, _tint, R.debrisLife[0] + rand() * R.debrisLife[1], floor, rand, i % 2 === 0, mat);
+    else _s.set(sz, sz * (mat === 'metal' || mat === 'glass' ? 0.16 : DEBRIS_LOOK.flat[0] + rand() * DEBRIS_LOOK.flat[1]), sz * (0.55 + rand() * 0.8));
+    _tint.setRGB(...debrisTint(chipRGB, dustRGB, rand(), rand(), _rgb), THREE.SRGBColorSpace);
+    fx.addDebris(_centre, _v, _s, _tint, R.debrisLife[0] + rand() * R.debrisLife[1], floor, rand, true, mat); // every piece an irregular chip: the boxes read as dark flat squares against the sky
   }
   // the wide soot; the crater inside it is building damage (src/damage.js)
   if (normal && Math.abs(normal.y) < 0.6) fx.decal(_centre, normal.x, normal.y, normal.z, R.scorch * 0.6, fx.soot || fx.D.scorch);

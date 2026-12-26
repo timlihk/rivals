@@ -44,7 +44,7 @@ test('geo pass: drawn on the high and ultra tiers only, no colliders', () => {
 });
 
 test('geo pass: the map keeps its collider set', () => {
-  assert.equal(wb.colliders.length, 811);
+  assert.equal(wb.colliders.length, 815); // a planter and a bench in front of each court-terrace store
 });
 
 test('skirting: nothing low crosses a door opening', () => {

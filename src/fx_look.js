@@ -25,10 +25,36 @@ export const IMPACT_LOOK = Object.freeze({
   water: { dust: 1.3, size: 1.2, alpha: 0.95, extra: 0, spray: 1.35 },
 });
 
-// Another shooter's muzzle flash (src/fx_shot.js). gain: x the first-person colour for the gas; core: x for the hot
-// centre, coreSize: its size against the flash; farSize: m per m of distance it is at least (about 8 px at 720p),
-// up to farRange m.
-export const FLASH_SEEN = Object.freeze({ gain: 1.9, core: 6, coreSize: 0.55, farSize: 0.017, farRange: 80, near: 1.5 }); // near: m inside which the eye is on the gun (a drone's camera): the plain flash
+// Another shooter's muzzle flash (src/fx_shot.js): a small, short, bright flicker at the muzzle that must never hide
+// the man behind it. gain: x the first-person colour for the gas inside `full` m, gainFar beyond `far` m; core: x for
+// the hot centre, coreSize: its size against the flash. Inside `full` m the flash is drawn at its real size; from
+// there to `far` m it shrinks to starFar (m: base + share of the real size, so a shotgun still out-flashes a rifle).
+// The core is at least farSize m per m of distance (about 5 px at 720p, 4 on a tablet) and never more than coreMax m: it used to be
+// 0.017 m per m with no cap and six times the colour, a white ball half a metre across at 30 m and 1.4 m at 80 m.
+// near: m inside which the eye is on the gun (a drone's camera): the plain flash at nearScale of its size and
+// nearGain of its colour, for one frame.
+export const FLASH_SEEN = Object.freeze({ gain: 1.9, gainFar: 1.5, core: 3.2, coreSize: 0.55, coreMax: 0.26, farSize: 0.009, full: 4, far: 12, starFar: [0.13, 0.22], near: 1.5, nearScale: 0.3, nearGain: 0.8 });
+
+const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// size: the flash's real size (m); dist: m from the eye. scale: x for the star and its jets; core: size of the hot
+// centre (m); gain: x for the gas colour.
+export function flashSeen(size, dist, L = FLASH_SEEN) {
+  const s = size > 0 ? size : 0, d = Number.isFinite(dist) && dist > 0 ? dist : 0, t = ease(L.full, L.far, d);
+  const far = s > 0 ? Math.min(1, (L.starFar[0] + L.starFar[1] * s) / s) : 1, scale = 1 + (far - 1) * t;
+  return { scale, core: Math.min(L.coreMax, Math.max(s * scale * L.coreSize, d * L.farSize)), gain: L.gain + (L.gainFar - L.gain) * t };
+}
+
+// The scope glint of a rifle aimed at the viewer (src/scope_glint.js): a sparkle at the objective lens with a thin
+// lens streak. size m close by, + grow m per m of distance up to max m (it was 0.55 m + 2.5% of the distance with a
+// streak 3.2 times that: a ball and a bar over the sniper's head and chest). streak: x the size, long and high.
+export const GLINT_SEEN = Object.freeze({ size: 0.12, grow: 0.0045, max: 0.34, streak: [2.4, 0.16], glow: [2.6, 2.5, 2.25], bar: [1.3, 1.45, 1.8] });
+
+// k: 0..1 how squarely the scope faces the viewer
+export function glintSeen(dist, k, L = GLINT_SEEN) {
+  const d = Number.isFinite(dist) && dist > 0 ? dist : 0, size = Math.min(L.max, L.size + d * L.grow) * k;
+  return { size, streak: [size * L.streak[0], size * L.streak[1]] };
+}
 
 // A drone's downwash and its wreck (src/fx_drone.js). wash: dust blown out under a hover within `reach` m of the
 // ground (puffs a second by tier); wreck: the shot-down airframe's fall (carry: share of its speed kept; spin rad/s;
@@ -50,7 +76,21 @@ export const SPARK_LOOK = Object.freeze({
   cone: 0.8,                       // exponent of the ricochet cone: above 0.5 gathers sparks along the glance
   size: [0.5, 1.1],
 });
-export const HOLE_LOOK = Object.freeze({ concrete: 1.45, plaster: 1.4, brick: 1.45, metal: 1.5, wood: 1.35, dirt: 1.4, grass: 1.3, glass: 1.1, rubber: 1.2 });
+export const HOLE_LOOK = Object.freeze({ concrete: 2.6, plaster: 2.5, brick: 2.6, metal: 2.2, wood: 2.1, dirt: 2.4, grass: 2.1, glass: 1.1, rubber: 1.6 }); // about 1.5 to 1.8 x the sizes of release 25u (they did not read at fighting distance); glass is the glass job's
+
+// Pieces thrown by a blast (src/fx_blast.js, src/fx_heavy.js): irregular chips in the colour of what was hit, never
+// boxes and never pure white. mix: most of the surface's dust colour blended into its chip colour; shade: darkest and
+// extra of the brightest piece; max / min: sRGB limits of any channel; flat: thickness against the size (least, extra).
+export const DEBRIS_LOOK = Object.freeze({ mix: 0.65, shade: [0.72, 0.4], max: 0.74, min: 0.05, flat: [0.34, 0.5] });
+
+// chip, dust: sRGB triples of the struck material (IMPACT recipes); a, b: two random numbers 0..1. Writes into out.
+export function debrisTint(chip, dust, a, b, out = [0, 0, 0], L = DEBRIS_LOOK) {
+  const t = L.mix * a, k = L.shade[0] + L.shade[1] * b;
+  let top = 0;
+  for (let i = 0; i < 3; i++) { out[i] = Math.max(L.min, (chip[i] + (dust[i] - chip[i]) * t) * k); if (out[i] > top) top = out[i]; }
+  if (top > L.max) for (let i = 0; i < 3; i++) out[i] *= L.max / top; // dim the whole piece: it keeps its hue
+  return out;
+}
 
 // Explosion (src/fx_blast.js): high-tier fireball/smoke scale and counts (the tablet keeps FRAG_BLAST.tiers.tablet).
 export const BLAST_LOOK = Object.freeze({
@@ -74,8 +114,8 @@ export const FIREBALL = Object.freeze({
 export const FLAME_STREAM = Object.freeze({
   gobs: { low: 1, tablet: 2, medium: 2, high: 3, ultra: 3 }, wide: { low: 1.4, tablet: 1.15 },
   drag: 1.1, linger: 0.16, life: [0.22, 1.0], burn: 0.82,   // air drag (1/s); s past the reach; life limits; share of the life in flame
-  size0: 0.6, size0Jet: 0.34, endJet: 0.82, size1: [0.7, 0.26, 3.4],                       // card size (the fire fills about half of it), m: at the nozzle; at the end: base + per m of reach, capped
-  start: 3, cut: 8, end: 14, heat: 4.2, rise: 0.9, tone: [0.20, 0.19, 0.18], // frames: bright fire to `cut` while it burns, soot to `end`
+  size0: 0.6, size0Jet: 0.3, endJet: 0.72, size1: [0.7, 0.26, 3.4],                       // card size (the fire fills about half of it), m: at the nozzle; at the end: base + per m of reach, capped
+  start: 3, cut: 7, end: 11, heat: 4.2, rise: 0.9, tone: [5.0, 1.8, 0.4], // frames: bright fire to `cut` while it burns, thinning to `end`; tone: what the photograph's soot round the fire is lit with (a dull orange glow: it drew as black rims)
   jetShare: 0.28, jetSize: 0.3,                              // the thin burning jet at the nozzle: share of the stream, largest sprite (m)
   splash: { size: [0.7, 1.9], life: 0.42, start: 4 },        // fire spreading on the wall the stream meets
   smoke: { life: [1.5, 0.9], size: [0.5, 2.0], alpha: 0.55, hold: 0.25, color: [0.11, 0.105, 0.10] },
@@ -89,18 +129,21 @@ export const FLAME_JET = Object.freeze({
   width: [0.07, 1.7], widen: 1.0, fadeFrom: 0.6, rag: [0.08, 0.75], lick: 0.5, grain: 1.7, scroll: 6.0, heat: 2.3, cover: 0.6,
   join: 0.2, near: 1.6,        // s without fuel before a stream is let go; m the nozzle may move between ticks
   gobFrom: 0.22, gobMax: 2.2,  // the photographed fire starts this share of the way down the stream (m at most)
-  gob: { start: 2, cut: 7, end: 10, heat: 2.7 }, // its frames: flame only, the soot is left to the smoke at the far end
+  gob: { start: 2, cut: 6, end: 9, heat: 1.7, alpha: 0.68 }, // its frames: flame only, the soot is left to the smoke at the far end; a little clear so the gobs melt into the stream
 });
 
 // Fuel burning where the stream landed (src/fx_burn.js). pool: patches by tier; rate: flame cards a second per patch.
 export const GROUND_FIRE = Object.freeze({
   pool: { low: 3, tablet: 5, medium: 6, high: 10, ultra: 12 }, rate: { low: 4, tablet: 6, medium: 7, high: 10, ultra: 12 },
   merge: 0.8, radius: 0.6, catch: 0.25, buoyancy: -0.05, burn: 4.2, perHit: 0.9, dieDown: 1.4, smoulder: 5.5, scorch: 2.2,
-  size: [1.0, 0.7], life: [0.42, 0.26], rise: 1.5, frames: [3, 8, 11], heat: 2.1, tone: [0.20, 0.19, 0.18],
+  size: [1.0, 0.7], life: [0.42, 0.26], rise: 1.5, frames: [3, 8, 11], heat: 2.1, tone: [4.0, 1.5, 0.35],
   dark: [0.10, 0.095, 0.09], darkRate: 5, darkAlpha: 0.7, pale: [0.74, 0.73, 0.71], paleRate: 4.5, paleAlpha: 0.42,
   smokeLife: [2.2, 1.4], smokeSize: [0.35, 1.7],
-  // the flames themselves (src/fx_burn_flames.js): quads a patch, their size (m), how far apart, shader grain
-  flames: { per: 3, width: 1.5, height: 0.85, spread: 0.55, grain: [2.4, 2.2], climb: 2.1, tongues: 2.6, flicker: 1.7, heat: 1.9, cover: 0.9, order: 2.5,
+  // the flames themselves (src/fx_burn_flames.js): quads a patch, their size (m), how far apart, shader grain;
+  // many small soft licks, drawn mostly as light (cover: how much they hide what is behind), clear at the tips; on a
+  // wall (wall: licks, m up the wall, m along it, m off it) they lie in the wall's plane and climb, with no pool
+  flames: { per: 5, width: 0.85, height: 0.8, spread: 0.7, grain: [2.0, 2.4], climb: 2.3, tongues: 1.7, flicker: 1.9, heat: 1.9, cover: 0.5, order: 2.5,
+    wall: { per: 6, height: 1.15, spread: 0.8, off: 0.05, soot: [2.4, 0.3] }, // soot: m across, m above where the fuel struck
     base: { size: 3.0, heat: 1.7, glow: 0.7, cover: 0.85, lift: 0.03 } } // the pool under the tongues: m across (pool about 0.45 of it, the glow the rest), brightness, glow, opacity, m above the ground,
 });
 
@@ -138,7 +181,7 @@ export const FRAG_BLAST = Object.freeze({
   colAlpha: 0.92, colDrag: 1.32, colGrav: -0.24, colWarm: 0.58, colWarmDur: 0.16,
   ringSpeed: [5.2, 4.6], ringUp: [0.30, 0.65], ringLife: [1.5, 1.4], ringSize0: 0.52, ringSize1: [1.75, 1.55],
   ringAlpha: 0.72, ringDrag: 1.95, ringGrav: -0.08,
-  chipSpeed: [2.4, 8.6], chipUp: [2.4, 7.6], chipSize: [0.03, 0.085], chipSizeHigh: [0.034, 0.125], chipLife: [2.1, 1.5],
+  chipSpeed: [2.4, 8.6], chipUp: [2.4, 7.6], chipSize: [0.026, 0.06], chipSizeHigh: [0.028, 0.075], chipLife: [2.1, 1.5],
   emberSpeed: [2.0, 9.5], emberUp: [2.0, 10.5], emberLife: [0.45, 0.95], emberSize: [0.022, 0.026, 0.010], emberStretch: 0.020, emberAlpha: 0.90, emberDrag: 1.5, emberGrav: 9.0,
   dustMul: 0.82, warmInner: 0.92, warmOuter: 0.46, warmInnerDur: 0.17, warmOuterDur: 0.15,
   innerLife: [0.30, 0.18],    // flame-lit ash at the heart of the burst
@@ -170,7 +213,7 @@ export const ROCKET_BLAST = Object.freeze({
   colSpeed: [0.5, 2.0], colUp: [4.0, 5.8], colLife: [2.8, 2.2], colSize: [0.9, 0.55, 3.8, 2.4], colAlpha: 0.84, colDrag: 1.25, colGrav: -0.32,
   ringSpeed: [9.5, 3.5], ringUp: [0.45, 0.85], ringLife: [1.35, 0.85], ringSize: [0.95, 3.8], ringAlpha: 0.66, ringDrag: 2.8, ringGrav: -0.10,
   emberSpeed: 16.0, emberUp: [5.5, 9.5], emberNorm: 3.0, emberLife: [0.6, 1.1], emberSize: [0.045, 0.014], emberStretch: 0.022, emberGrav: 9.0,
-  debrisSpeed: 18.0, debrisUp: [3.5, 11.5], debrisNorm: 4.8, debrisSize: [0.04, 0.15], debrisLife: [2.6, 2.0],
+  debrisSpeed: 18.0, debrisUp: [3.5, 11.5], debrisNorm: 4.8, debrisSize: [0.03, 0.09], debrisLife: [2.6, 2.0],
   warmLit: 0.95, warmSmoke: 0.45, warmDur: 0.28, dustMul: 0.86,
   smokeHold: 0.32, colHold: 0.2,
   hazeLife: [10.0, 5.0], hazeSize: [4.0, 8.0, 3.5], hazeAlpha: 0.24, hazeSpread: 3.2, hazeFadeIn: 1.4, hazeHold: 0.35,

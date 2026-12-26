@@ -106,16 +106,20 @@ export function photoSmoke(atlas, sheet, flipY) {
 }
 
 // Soot of an explosion: dense in the middle, blown outwards in soft ragged rays that thin to nothing.
-export function sootTexture() {
+// smear: the soft stain a fire leaves on a wall (no rays, never solid) instead of the star of a blast.
+export function sootTexture(smear = false) {
   const N = 256, c = canvas(N, N), g = c.getContext('2d'), noise = new Noise2D(311), im = g.createImageData?.(N, N);
   if (im?.data) {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const u = (x - N / 2 + 0.5) / (N / 2), v = (y - N / 2 + 0.5) / (N / 2), r = Math.hypot(u, v) || 1e-6, cu = u / r, cv = v / r;
-      const ray = noise.fbm(8 + cu * 5, 8 + cv * 5, 32, 3), blot = noise.fbm(20 + u * 6, 20 + v * 6, 64, 4);
-      const reach = Math.min(0.97, 0.42 + 0.95 * Math.max(0, ray - 0.18)); // how far this ray carries
+      // broad lobes carry the soot far, thin spikes between them make the star; the middle 0.27 of the half width
+      // (1.5 m across at a frag's 5.6 m) is solid soot
+      const ray = noise.fbm(8 + cu * 5, 8 + cv * 5, 32, 3), spike = noise.fbm(40 + cu * 17, 40 + cv * 17, 32, 2), blot = noise.fbm(20 + u * 6, 20 + v * 6, 64, 4);
+      const reach = smear ? 0.55 + 0.4 * ray : Math.min(0.97, 0.36 + 0.8 * Math.max(0, ray - 0.2) + 0.7 * Math.max(0, spike - 0.5)); // how far this ray carries
       const deposit = Math.max(0, 1 - r / reach), i = (y * N + x) * 4;
-      im.data[i] = 20 + 14 * blot; im.data[i + 1] = 17 + 12 * blot; im.data[i + 2] = 15 + 10 * blot;
-      im.data[i + 3] = Math.min(255, 250 * Math.min(1, deposit * 2.2) * (0.74 + 0.42 * blot)); // dense soot to about half the reach, thinning to the ray tips
+      im.data[i] = 11 + 12 * blot; im.data[i + 1] = 10 + 10 * blot; im.data[i + 2] = 9 + 9 * blot;
+      const core = smear ? 0 : 1 - Math.min(1, Math.max(0, (r - 0.2) / 0.12));
+      im.data[i + 3] = smear ? 255 * 0.62 * deposit * deposit * (3 - 2 * deposit) * (0.45 + 0.8 * blot) : Math.min(255, 255 * Math.max(core * (0.86 + 0.2 * blot), Math.min(1, deposit * 2.6) * (0.7 + 0.45 * blot))); // dense to about half the reach, thinning to the ray tips
     }
     g.putImageData(im, 0, 0);
   }

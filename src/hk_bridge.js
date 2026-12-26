@@ -8,6 +8,7 @@ import { flatPaint, hkTint as tint } from './hk_geo.js';
 import { place, rodGeo, boxGeo } from './geo.js';
 import { registryOf } from './destruct_registry.js';
 
+const STRING = { t: 0.09, up: 0.26 };   // the stair's wall strings: thickness, height above the pitch line
 const DECK = 0.4, BAL = 1.1, ROOF = 3.0, PIER = 0.6, SOFFIT = { rib: 1.5, beams: 0.42, depth: 0.10, edge: 0.22 };
 
 
@@ -98,6 +99,16 @@ function landing(b, m, o) {
   slab(b, m.bal, x0, y, pz1 - 0.2, x1 + 0.01, y + BAL, pz1, { surface: 'concrete' });
   const sz = pz1 - 0.2 - sw / 2;
   solidStairs(b, m.floor, x1 + len, sz, 0, y, '-x', sw, { surface: 'stone' });
+  // a wall string up each flank, so the stair's side is one raking face and not the ends of its steps
+  for (const side of [-1, 1]) {
+    const g = boxGeo(len, 1, STRING.t), gp = g.attributes.position, gu = g.attributes.uv;
+    for (let i = 0; i < gp.count; i++) {
+      const lx = gp.getX(i), top = gp.getY(i) > 0 ? y * (0.5 - lx / len) + STRING.up : 0;
+      gp.setY(i, top); gu.setXY(i, Math.abs(gp.getZ(i)) > STRING.t / 2 - 1e-4 && Math.abs(lx) < len / 2 - 1e-4 ? lx : gp.getZ(i), top);
+    }
+    g.computeVertexNormals();
+    b.add(m.bal, g.translate(x1 + len / 2, 0, sz + side * (sw / 2 + STRING.t / 2 + 0.004)));
+  }
   slab(b, m.bal, x1, y - 0.01, sz - sw / 2 - 0.2, x1 + 1.2, y + BAL, sz - sw / 2, { surface: 'concrete' });
   for (const [x, z] of [[x0 + 0.3, pz1 - 0.3], [x1 - 0.3, pz0 + 0.3]]) slab(b, m.steel, x - 0.25, 0, z - 0.25, x + 0.25, y - DECK, z + 0.25, { surface: 'metal' });
 }

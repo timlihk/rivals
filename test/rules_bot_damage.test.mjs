@@ -7,7 +7,7 @@ import { botDmgMul } from '../src/bot_rules.js';
 import { Roster } from '../src/combatants.js';
 
 test('Realistic bot damage: ROOKIE 0.55, VETERAN 0.75, ELITE 1.0 (design decision 2026-12-09)', () => {
-  assert.deepEqual({ ...REAL_BOT_DMG }, { easy: 0.55, normal: 0.75, hard: 1 });
+  assert.deepEqual({ ...REAL_BOT_DMG }, { trainee: 0.4, easy: 0.55, normal: 0.75, hard: 1 });
   const real = { matchRules: matchRules('realistic') };
   for (const [k, v] of Object.entries(REAL_BOT_DMG)) {
     assert.equal(botDmgMul(real, DIFFICULTY[k]), v, k);

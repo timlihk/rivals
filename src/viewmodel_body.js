@@ -8,9 +8,9 @@ import { axisQuat, EU, eulerOrder, eulerQuat, twistAngle } from './soldier_math.
 import { TS } from './viewmodel_arms.js';
 import { Glove } from './viewmodel_hand.js';
 import { setOilskin } from './viewmodel_glove.js';
-import { FP_BODY, FP_ELBOW, FP_HAND, FP_WRIST, FP_WRIST_STYLE } from './viewmodel_config.js';
+import { FP_BODY, FP_ELBOW, FP_FRAME, FP_HAND, FP_WRIST, FP_WRIST_STYLE } from './viewmodel_config.js';
 import { ARM_RIG } from './viewmodel_arm_mesh.js';
-import { wristElbow } from './viewmodel_wrist.js';
+import { underView, wristElbow } from './viewmodel_wrist.js';
 import { fragFit, fragReach } from './viewmodel_frag.js';
 
 const SIDES = ['r', 'l'];
@@ -215,6 +215,7 @@ export class FpBody {
       _a.copy(_T).applyMatrix4(_mi);
       _E.x += (_a.x - _b.x - m.hip[0]) * k; _E.y += (_a.y - _b.y - m.hip[1]) * k; _E.z += (_a.z - _b.z - m.hip[2]) * k;
     }
+    underView(_E, FP_FRAME.tan, FP_FRAME.elbow); // an elbow wants to be under the picture, the forearm coming up into it
     _E.applyMatrix4(this.parent.matrixWorld);
     _b.copy(_N).negate().addScaledVector(_F, _N.dot(_F)).normalize(); // out of the back of the hand
     _a.crossVectors(_F, _b).multiplyScalar(gl.ts);                    // toward the thumb
@@ -231,7 +232,9 @@ export class FpBody {
       _v.y = FP_ELBOW.top; _v.sub(_a);
       if (_v.lengthSq() > 1e-8) _E.copy(_v.setLength(L).add(_a)).applyMatrix4(this.parent.matrixWorld);
     }
-    gl.place(this.parent, _T, _F, _N, hs, _E, worldP(side.upper, _S));
+    // the shoulder is never in the picture: one carried forward to a hand out of reach is kept under the lower edge
+    underView(worldP(side.upper, _S).applyMatrix4(_mi), FP_FRAME.tan, FP_FRAME.shoulder).applyMatrix4(this.parent.matrixWorld);
+    gl.place(this.parent, _T, _F, _N, hs, _E, _S);
     gl.pose(frag ? fragFit(fit, this.cook, gl.ts) : fit, s === 'r' && (a.style === 'pistol' || a.style === 'handgun') ? press : 0, s === 'l' ? release : 0,
       frag || !this.life ? null : this.life[s]);
   }

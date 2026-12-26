@@ -52,7 +52,8 @@ import { applyQualityLive } from './quality_live.js';
 import { pickWeather } from './weather_presets.js';
 import { wireChange, withChange } from './weather_change_plan.js';
 import { RENDER, photoAnisotropy } from './config_render.js';
-import { perfStep, takeDeferredQuality, takeDeferredTier } from './quality_step.js';
+import { perfStep, stuckStep, takeDeferredQuality, takeDeferredTier } from './quality_step.js';
+import { showQualityNotice, hideQualityNotice } from './quality_notice.js';
 import { createDeviceProfile } from './device_profile.js';
 import { dropFocusIn } from './end_guard.js';
 import { portraitPause } from './touch_rotate.js';
@@ -117,7 +118,8 @@ import { VOICE_DEFAULTS } from './config_voice.js';
 import { mountContextUi } from './context_slot_ui.js';
 
 const $ = (id) => document.getElementById(id);
-const DEFAULTS = { ...ACCESS_DEFAULTS, sens: 1, adsSens: 1, touchSens: 1, fov: defaultFov(screen.width, screen.height), vol: 0.7, quality: 'auto', aimMode: 'hold', invertY: false, voice: true, difficulty: 'easy', botArcade: false, primary: 'ar', map: 'hkcentral', mode: 'solo', weather: 'clear', wxChange: 'auto', wxStartClear: false, lensFx: true, taa: false, dynRes: 'on', batterySaver: false, showFps: false, minimap: true, rules: 'standard', rulesFF: false, together: true, length: 'standard', ...VOICE_DEFAULTS, fullscreen: 'auto' };
+const FIRST_MAP = 'pier'; // a new profile's map: the smallest, where the two meet soonest (2026-12-26; 'hkcentral' before)
+const DEFAULTS = { ...ACCESS_DEFAULTS, sens: 1, adsSens: 1, touchSens: 1, fov: defaultFov(screen.width, screen.height), vol: 0.7, quality: 'auto', aimMode: 'hold', invertY: false, voice: true, difficulty: 'easy', botArcade: false, primary: 'ar', map: FIRST_MAP, mode: 'solo', weather: 'clear', wxChange: 'auto', wxStartClear: false, lensFx: true, taa: true, dynRes: 'on', keepQuality: false, batterySaver: false, showFps: false, minimap: true, rules: 'standard', rulesFF: false, together: true, length: 'standard', ...VOICE_DEFAULTS, fullscreen: 'auto' };
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const paintFrame = () => new Promise((r) => requestAnimationFrame(ts => setTimeout(r, 0, ts)));
@@ -157,7 +159,7 @@ class Game {
     this.manual = params.has('manual');
     this.botGun = params.get('botgun') || null; // force the AI's weapon (tests / screenshots)
     if (params.get('q')) this.settings.quality = params.get('q');
-    this.settings.taa = taaFromParams(params); // TAA on High: off unless ?taa=on (no menu row; src/settings_load.js)
+    this.settings.taa = taaFromParams(params); // TAA on High: on unless ?taa=off (no menu row; src/settings_load.js)
     // One device profile for every quality decision (src/device_profile.js): class, screen, pixel ratio
     // and - after the boot probe - an estimated GPU tier. ?touch forces the on-screen controls on a
     // desktop browser (layout check, practice).
@@ -211,6 +213,7 @@ class Game {
       this.autoQuality = v === 'auto';
       this.qualityLevel = this.autoQuality ? this.profile.preset : v;
       this.deferredQuality = null;
+      this.loweredFrom = null; hideQualityNotice(); // the player's own pick stands again (src/quality_step.js stuckStep)
       this.perf.t = 0; this.perf.n = 0;
       if (this.state === 'menu') {
         this._pendingQuality = this.qualityLevel;
@@ -226,6 +229,7 @@ class Game {
         }
       }
     }
+    if (k === 'keepQuality' && v && (this.loweredFrom || this.deferredQuality) && !this.autoQuality) this.setSetting('quality', this.settings.quality); // his preset back, now
     if (k === 'dynRes' && dynResSetting(v) === 'off') { this.worldCtl?.reset(1); this.post?.setWorldScale?.(1); } // the world back at full size
     if (k === 'dynRes' || k === 'quality') this.post?.setWorldWanted?.(() => this._worldResOn()); // reserve / release its targets now
     if (k === 'batterySaver') {
@@ -1027,7 +1031,8 @@ class Game {
 
   _tick(dt) {
     if (this._buildingArena || !this.post) return;
-    this.netSync.frames.tick(performance.now()); // page frames: snapshots that waited for a frozen page (net_interp.js)
+    this._tickT0 = performance.now(); // the frame's own main-thread time, for the resolution controllers (src/dynres_runtime.js)
+    this.netSync.frames.tick(this._tickT0); // page frames: snapshots that waited for a frozen page (net_interp.js)
     this._flushDeferredTier(); // a stepped-down texture tier lands between rounds, not mid-fight
     // in a LAN match the world keeps running while the menu is open
     // behind the loading overlay nothing simulated is visible and the menu pose is reset at the match start:
@@ -1114,6 +1119,19 @@ class Game {
     this.frames++;
   }
 
+  // The GPU is behind with the resolution at its floor (src/dynres_runtime.js): the preset steps. A preset the
+  // player chose is lowered only with the notice that offers it back (src/quality_notice.js).
+  _gpuStuck() {
+    const r = stuckStep(this);
+    if (!r || r.deferred) return; // a deferred step is announced when it lands (_flushDeferredTier)
+    this._announceQuality(r.level);
+  }
+  _announceQuality(level) {
+    if (this.autoQuality || !this.loweredFrom) { this.hud?.toast?.(t('toast.gfxSet', { level: qualityName(level) })); return; }
+    this.hud?.syncSettings?.();
+    showQualityNotice({ from: qualityName(this.loweredFrom), to: qualityName(level), onKeep: () => { this.setSetting('keepQuality', true); this.hud?.syncSettings?.(); } });
+  }
+
   _perf(dt) {
     // The cheap switches step down at once (post chain, shadow size and cadence, MSAA, effect pools);
     // the smaller photo texture tier is only flagged and re-decoded at a round break or the next
@@ -1130,7 +1148,7 @@ class Game {
       const dq = takeDeferredQuality(this);
       if (dq) {
         this._ensureNormalCells?.();
-        this.hud?.toast?.(t('toast.gfxSet', { level: qualityName(dq) }));
+        this._announceQuality(dq);
       }
     }
     if (!this.assetJob || (st !== 'roundEnd' && st !== 'menu' && st !== 'matchEnd')) return;

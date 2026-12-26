@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COOP, KINDS, WAVE_KINDS } from '../src/config_coop.js';
 import { DIFFICULTY, WEAPONS } from '../src/config.js';
-import { PHASE, createCoop, manOf, startWave, clearWave, addKill, stepMen, stepRest, cleanBest, mergeBest, over } from '../src/coop_rules.js';
-import { waveKind, waveSize, aliveMax, planWave, pickDiff, takenOf, enemyDiff, leaderBackup, kindScale } from '../src/coop_waves.js';
+import { PHASE, createCoop, manOf, riseHp, startWave, clearWave, addKill, stepMen, stepRest, cleanBest, mergeBest, over } from '../src/coop_rules.js';
+import { waveKind, waveSize, aliveMax, planWave, pickDiff, takenOf, enemyDiff, leaderBackup, kindScale, beaconMul, hasBeacon } from '../src/coop_waves.js';
 import { events } from '../src/coop_announce.js';
 
 const DT = 1 / 20;
@@ -102,10 +102,13 @@ test('too far, on another floor or gone from the game: nobody is lifted; progres
   assert.equal(manOf(run(half, [man(1), man(2, { alive: false })], 4).st, 2).prog, 0);
 });
 
+// a fight in which the mission's second chances are spent: the run ends as it did before there were any
+const spent = (wave) => ({ ...fighting(wave), chance: COOP.secondChance });
+
 test('everybody down ends the run; a buddy bot still up gives a last stand', () => {
-  assert.equal(run(fighting(), [man(1, { alive: false }), man(2, { alive: false })], 0.1).over, true);
+  assert.equal(run(spent(), [man(1, { alive: false }), man(2, { alive: false })], 0.1).over, true);
   const list = [man(1, { alive: false }), man(100, { human: false })];
-  const a = run(fighting(), list, COOP.lastStand - 1);
+  const a = run(spent(), list, COOP.lastStand - 1);
   assert.equal(a.over, false);
   assert.ok(a.st.stand > 0.5 && a.st.stand < 1.2);
   assert.equal(run(a.st, list, 2).over, true);
@@ -118,7 +121,49 @@ test('everybody down ends the run; a buddy bot still up gives a last stand', () 
 });
 
 test('a player whose connection is gone does not keep the run alive', () => {
-  assert.equal(run(fighting(), [man(1, { alive: false }), man(2, { here: false })], 0.1).over, true);
+  assert.equal(run(spent(), [man(1, { alive: false }), man(2, { here: false })], 0.1).over, true);
+});
+
+test('the second chance: COOP.secondChance times a mission everybody down stands up again instead of the run ending', () => {
+  assert.equal(COOP.secondChance, 2, 'two a mission (0 switches it off)');
+  // both fall: no end, a countdown instead
+  const a = run(fighting(), [man(1, { alive: false }), man(2, { alive: false })], 0.1);
+  assert.equal(a.over, false);
+  assert.equal(a.st.chance, 1);
+  assert.ok(a.st.again > COOP.secondChanceAfter - 0.3 && a.st.again <= COOP.secondChanceAfter);
+  assert.equal(manOf(a.st, 1).down, true, 'still down while it counts');
+  // after the wait both are told to stand up, marked as risen by the second chance, with its health
+  const b = run(a.st, [man(1, { alive: false }), man(2, { alive: false })], COOP.secondChanceAfter);
+  assert.equal(b.over, false);
+  assert.equal(b.st.again, 0);
+  for (const id of [1, 2]) { assert.equal(manOf(b.st, id).down, false); assert.equal(manOf(b.st, id).rv, 1); assert.equal(manOf(b.st, id).sc, true); assert.equal(riseHp(manOf(b.st, id)), COOP.secondChanceHp); }
+  assert.deepEqual(b.revived.map((r) => r.id).sort(), [1, 2]);
+  assert.equal(b.st.revives, 0, 'nobody is paid for it');
+  // up and fighting again: the mark goes, an ordinary revive gives the ordinary health
+  const c = run(b.st, [man(1), man(2)], 0.2);
+  assert.equal(manOf(c.st, 1).sc, false);
+  assert.equal(riseHp(manOf(c.st, 1)), COOP.reviveHp);
+  // once they are used up the run ends when everybody is down
+  let st = c.st;
+  for (let k = 1; k < COOP.secondChance; k++) {
+    const d = run(st, [man(1, { alive: false }), man(2, { alive: false })], 0.1);
+    assert.equal(d.over, false); assert.equal(d.st.chance, k + 1);
+    st = run(run(d.st, [man(1, { alive: false }), man(2, { alive: false })], COOP.secondChanceAfter).st, [man(1), man(2)], 0.2).st;
+  }
+  assert.equal(run(st, [man(1, { alive: false }), man(2, { alive: false })], 0.1).over, true);
+});
+
+test('the second chance also follows a last stand that ran out, and a cleared wave cancels its countdown', () => {
+  const list = [man(1, { alive: false }), man(100, { human: false })]; // the buddy is far away and never arrives
+  const a = run(fighting(), list, COOP.lastStand + 1);
+  assert.equal(a.over, false);
+  assert.equal(a.st.chance, 1);
+  assert.ok(a.st.again > 0);
+  assert.equal(a.st.stand, 0);
+  const b = run(a.st, list, COOP.secondChanceAfter + 0.1);
+  assert.equal(manOf(b.st, 1).sc, true);
+  assert.equal(manOf(b.st, 100).rv, 0, 'the buddy was never down');
+  assert.equal(clearWave(a.st).again, 0);
 });
 
 test('the end of a wave pays, gives a breather and lifts everybody', () => {
@@ -180,4 +225,27 @@ test('more enemies in the same fight is announced as the call for help, and only
   assert.deepEqual(events(a, { ...a, left: 5 }), [{ ev: 'backup', n: 2 }]);
   assert.deepEqual(events(a, { ...a, left: 2 }), []);
   assert.deepEqual(events(createCoop(), fighting(5)).map((e) => e.ev), ['wave']);
+});
+
+test('a beacon wave has its own size factor (COOP.beacon.sizeMul per wave)', () => {
+  const [first, second] = COOP.beacon.waves;
+  assert.equal(beaconMul(first), 1);
+  assert.equal(beaconMul(second), COOP.beacon.sizeMul[1]);
+  assert.equal(beaconMul(first + 1), 1, 'no beacon, no factor');
+  assert.ok(hasBeacon(first) && hasBeacon(second));
+  assert.equal(planWave(first, { humans: 1 }).queue.length, waveSize(first, 1, waveKind(first)));
+  assert.equal(planWave(second, { humans: 1 }).queue.length, waveSize(second, 1, waveKind(second), COOP.beacon.sizeMul[1]));
+  assert.equal(COOP.gentle, 3, 'the first three waves fall fast');
+  assert.ok(takenOf('rusher', 3) > takenOf('rusher', 4));
+});
+
+test('a TRAINEE room meets TRAINEE soldiers where a ROOKIE room meets ROOKIE ones, and softer hits', () => {
+  for (const n of [1, 3, 6]) {
+    const easy = planWave(n, { base: 'easy', rnd: () => 0.99 }), tr = planWave(n, { base: 'trainee', rnd: () => 0.99 });
+    assert.deepEqual(tr.queue.map((q) => q.kind), easy.queue.map((q) => q.kind), 'the same wave');
+    assert.ok(tr.queue.every((q, i) => q.diff === (easy.queue[i].diff === 'easy' ? 'trainee' : easy.queue[i].diff)));
+  }
+  assert.equal(enemyDiff('soldier', 'trainee', DIFFICULTY).label, 'TRAINEE');
+  assert.ok(COOP.playerTaken.trainee < COOP.playerTaken.easy);
+  assert.ok(leaderBackup({ hp: 0.4, called: 0, base: 'trainee', wave: 5, rnd: () => 0.99 }).every((q) => q.diff === 'trainee'));
 });

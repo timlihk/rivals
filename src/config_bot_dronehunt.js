@@ -47,7 +47,8 @@ export const DRONEHUNT = {
   //      error grows with its crossing speed angSpeed, rad/s, as the bot reads it from its own sightings).
   //      settle: DIFFICULTY.settle easing to 1 over AI.settleTau after the bot turned to the drone.
   levels: {
-    ROOKIE:  { engage: true, sigmaDeg: 1.1, trackLag: 0.3 }, // Easy shoots at drones (owner's call: see the report)
+    TRAINEE: { engage: true, sigmaDeg: 2.2, trackLag: 0.5 }, // shoots at a drone, and mostly misses
+    ROOKIE:  { engage: true, sigmaDeg: 1.1, trackLag: 0.3 }, // Easy shoots at drones (by design)
     VETERAN: { engage: true, sigmaDeg: 0.95, trackLag: 0.28 },
     ELITE:   { engage: true, sigmaDeg: 0.5, trackLag: 0.22 },
   },

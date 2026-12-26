@@ -10,7 +10,7 @@ import { modeKey } from './menu_facts.js';
 import { LENGTHS, winsFor, teamLimits, lengthOfWins } from './match_length.js';
 
 const MODES = [['solo', 'modeSolo', 'modeSoloDesc'], ['lan', 'modeLan', 'modeLanDesc'], ['team', 'modeTeam', 'modeTeamDesc'], ['coop', 'modeCoop', 'modeCoopDesc']];
-const SKILLS = ['easy', 'normal', 'hard'];
+const SKILLS = ['trainee', 'easy', 'normal', 'hard']; // DIFFICULTY keys, easiest first (words: src/text_match.js)
 
 const row = (id, cls = 'row') => { const r = document.createElement('div'); r.className = cls; r.id = id; return r; };
 

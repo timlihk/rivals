@@ -18,6 +18,7 @@ import { registryOf } from './destruct_registry.js';
 import { parkDetail } from './oceanpark_detail.js';
 import { stationDetail } from './oceanpark_ride_detail.js';
 import { stationFront } from './oceanpark_station_front.js';
+import { furnishHall } from './oceanpark_station_hall.js';
 
 let hall = null;
 export function stationHall() {
@@ -158,6 +159,7 @@ export function buildStation(b, M, P) {
   // Bold bilingual station signage over the west entrance portico
   b.box(P.dark, H.x0 - 2.84, y + S.westDoor[2] + 0.95, wdMid, 0.044, 1.92, 4.48, { collide: false, c: 0 });
   signFace(b, M, 'cable', H.x0 - 2.84, y + S.westDoor[2] + 0.95, wdMid, 4.4, 1.85, Math.PI / 2);
+  furnishHall(b, M, P, H, S);
   stationDetail(parkDetail(b), M, P, H, S, wheelCentres());
   stationFront(parkDetail(b), P, H, S);
   return H;

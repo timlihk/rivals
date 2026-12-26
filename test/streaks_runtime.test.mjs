@@ -155,3 +155,18 @@ test('match end: a reward kill is the caller\'s kill but not a kill in a row nor
   const self = { g: { tdm: { id: 1, over: false, practice: false, counting: false, rules: {} }, mode: 'ctf', state: 'live' } };
   assert.equal(Streaks.prototype.active.call(self), true);
 });
+
+test('the reward-ready line shows for a while, then only in short pulses and when a wave starts', async () => {
+  const { readyShown, READY_LINE: R } = await import('../src/streaks_hud.js');
+  assert.equal(readyShown(0), true);
+  assert.equal(readyShown(R.show - 0.1), true);
+  assert.equal(readyShown(R.show + 1), false, 'gone after its first seconds');
+  assert.equal(readyShown(R.show + R.every - R.pulse + 0.1), true, 'back for a pulse');
+  assert.equal(readyShown(R.show + R.every + 0.1), false);
+  assert.equal(readyShown(R.show + 2 * R.every - 0.1), true, 'and every time after');
+  assert.equal(readyShown(R.show + 5, 0.5), true, 'a wave has just started');
+  assert.equal(readyShown(R.show + 5, R.pulse + 0.1), false);
+  assert.equal(readyShown(NaN), false);
+  assert.equal(readyShown(500, Infinity, { show: Infinity, every: 30, pulse: 2 }), true, 'show: Infinity keeps it up, as before');
+  assert.equal(hudModel({ on: true, row: { n: 3, t3: true }, wave: 4 }).wave, 4);
+});

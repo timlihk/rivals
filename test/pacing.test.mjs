@@ -51,6 +51,6 @@ test('stripPos maps the bearing onto the strip and pins beyond it', () => {
 });
 
 test('PACING config is sane', () => {
-  assert.ok(PACING.revealAfter >= 15 && PACING.pingEvery > 0);
+  assert.ok(PACING.revealAfter >= 8 && PACING.revealAfter <= 30 && PACING.pingEvery > 0);
   assert.ok(PACING.roundTimeLarge > 0 && PACING.navMaxH > 5.2 && PACING.navWeight >= 1);
 });

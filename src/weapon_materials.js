@@ -88,9 +88,15 @@ export function makeModelMaterials(T) {
         vec3 glass = mix(vec3(0.055, 0.14, 0.14), vec3(0.018, 0.030, 0.048), rim);
         float baseA = diffuseColor.a;
         diffuseColor.rgb = glass + coatCol * (0.26 + 0.80 * fres + 0.34 * rim);
-        diffuseColor.a = clamp(baseA * (1.00 + rim * 1.6 + lr * lr * 0.85 + fres * 4.0), 0.0, 0.93);`)
+        // Looked through (the eye on the optic's axis, baseA near its floor) the pane is clear glass: what is left of
+        // the coating and of the mirrored sky sits in a thin band at the edge. Off the axis it is the coated pane.
+        float through = 1.0 - smoothstep(0.08, 0.22, baseA);
+        float band = smoothstep(0.80, 0.985, lr);
+        float coated = clamp(baseA * (1.00 + rim * 1.6 + lr * lr * 0.85 + fres * 4.0), 0.0, 0.93);
+        diffuseColor.a = mix(coated, baseA * 0.16 + band * 0.40, through);
+        float coatK = mix(1.0, band, through);`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += coatCol * (0.022 + 0.44 * fres + 0.095 * rim + 0.032 * lr * lr) * (0.55 + 0.45 * baseA / 0.14);`)
+        totalEmissiveRadiance += coatK * coatCol * (0.022 + 0.44 * fres + 0.095 * rim + 0.032 * lr * lr) * (0.55 + 0.45 * baseA / 0.14);`)
     // The view-model sun stands behind the shooter, so a pane that faces the eye mirrored it over the whole
     // window: a white disc across the target. Coated glass returns well under one percent face-on; the glint
     // is kept for panes seen at an angle.

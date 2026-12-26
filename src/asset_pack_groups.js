@@ -96,7 +96,7 @@ export const MAP_PROPS = Object.freeze({
   // 'school' loads its classroom furniture and a few small props (src/school_models.js); every placement keeps
   // its box-built fallback. Each entry stays explicit so every map in MAP_ORDER is answered here and a later
   // map cannot lose its prop pack by omission (test/asset_pack_props.test.mjs).
-  school: 'school f4school f4near', hkcentral: 'scenekit scenestreet f4taxi f4bus', namwai: 'scenekit scenestreet village', oceanpark: 'f4trees f4lite f4near f4park', peak: 'f4trees f4lite f4peak f4taxi f4bus f7peak',
+  school: 'school f4school f4near', hkcentral: 'scenekit scenestreet f4taxi f4bus', namwai: 'scenekit scenestreet village', oceanpark: 'f4trees f4lite f4near f4park', peak: 'f4trees f4lite f4peak f4taxi f4bus f7peak f4near',
 });
 // packs false: the page has no pack files (the single-file build), so the pack-only groups are left out.
 export function propGroups(map, packs = true) {

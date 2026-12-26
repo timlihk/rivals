@@ -5,6 +5,10 @@
 // dropping frames must not be asked to do mid-fight, so the smaller tier waits for the next arena
 // load or a round break.
 import { QUALITY, QUALITY_ORDER, RENDER } from './config_render.js';
+import { TAA_TIERS } from './config_camera.js';
+
+// a preset whose world materials carry the TAA defines (src/taa_materials.js): leaving or entering it recompiles them
+const taaTier = (level) => !!TAA_TIERS[level] && !TAA_TIERS[level].own;
 
 // The preset one step cheaper than `level`, or null at the bottom of the order.
 export function nextQualityDown(level, order = QUALITY_ORDER) {
@@ -12,12 +16,12 @@ export function nextQualityDown(level, order = QUALITY_ORDER) {
   return i > 0 ? order[i - 1] : null;
 }
 
-// Whether switching between two presets flips the ultra shader define or MSAA sample count,
-// which forces Metal/WebGL shader recompilation and must never run synchronously mid-fight.
+// Whether switching between two presets flips the ultra shader define, the MSAA sample count or the TAA
+// material defines, which forces Metal/WebGL shader recompilation and must never run synchronously mid-fight.
 export function isShaderRecompileStep(from, to) {
   const a = QUALITY[from], b = QUALITY[to];
   if (!a || !b) return false;
-  return !!a.ultra !== !!b.ultra || (a.samples || 0) !== (b.samples || 0);
+  return !!a.ultra !== !!b.ultra || (a.samples || 0) !== (b.samples || 0) || taaTier(from) !== taaTier(to);
 }
 
 // Everything that is cheap: the preset itself (the pools read it every frame) and the post chain.
@@ -56,6 +60,28 @@ export function perfStep(game, dt) {
     return null;
   }
   return applyCheapQuality(game, level);
+}
+
+// Late frames the GPU is behind, with the world's resolution already at its floor (src/dynres_controller.js
+// takeStuck): resolution has nothing left to give, so the preset goes one step down. On Auto as perfStep does it.
+// A preset the player picked himself goes at most one step below his choice, never when he asked to keep it (the
+// keepQuality setting), and game.loweredFrom remembers his choice so the notice can offer it back
+// (src/quality_notice.js). Returns { level, from, deferred } or null.
+export function stuckStep(game) {
+  if (game.paused || !game._inMatch() || (game.state && game.state !== 'live') || game.deferredQuality) return null;
+  if (QUALITY[game.qualityLevel]?.ultra) return null; // ultra.govern
+  const explicit = !game.autoQuality;
+  if (explicit && (game.settings?.keepQuality || game.loweredFrom)) return null;
+  const from = game.qualityLevel, level = nextQualityDown(from);
+  if (!level) return null;
+  if (explicit) game.loweredFrom = from;
+  if (isShaderRecompileStep(from, level)) {
+    game.deferredQuality = level;
+    game.textureTierStale = true;
+    return { level, from, deferred: true };
+  }
+  applyCheapQuality(game, level);
+  return { level, from, deferred: false };
 }
 
 // Applies a deferred shader-recompiling quality drop once safely outside live combat (menu / matchEnd).

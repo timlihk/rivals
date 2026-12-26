@@ -13,7 +13,7 @@ import { bakeVolume } from './gi_bake.js';
 import { GI_UNIFORMS, hookTree } from './gi_shader.js';
 import { ViewmodelLight } from './viewmodel_light.js';
 import { isBoundaryWall } from './weather_cover.js';
-import { MOMENT, momentFor } from './local_exposure.js';
+import { MOMENT, momentFor, DAY, dayFor } from './local_exposure.js';
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 const SOFT_OFF = /[?&]soft=0(&|$)/.test(globalThis.location?.search || ''); // measurement switch
@@ -199,6 +199,7 @@ export function createGI(renderer) {
       } else U.giShadow.value.w = 0;
       U.giShadowK.value = sun.shadow.intensity;
       MOMENT.value = momentFor(game.state, game.timeScale);
+      DAY.value = dayFor(sunFrac); // the display passes' shade reference holds under the map's own sun only
       { // soft sun shadows: the penumbra in texels per unit of shadow depth, for the map and box in force
         const S = RENDER.shadow.soft, sc = sun.shadow.camera, texel = (sc.right - sc.left) / sun.shadow.mapSize.x, range = sc.far - sc.near;
         U.giPen.value.set(q.softSun && !SOFT_OFF && texel > 0 ? range * S.angle / texel : 0, S.max, S.search, S.slope * texel / range);

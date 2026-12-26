@@ -30,6 +30,7 @@ export class SoundBank {
     this.cache = new Map();
     this.samples = {};           // decoded recordings by key
     this.queue = [];
+    this.later = [];             // second in line: what the map may need beyond the plan (planLater)
     this.genMs = 0;              // total synthesis time (for measurement)
   }
 
@@ -150,11 +151,33 @@ export class SoundBank {
     return jobs;
   }
 
-  // render queued buffers for up to budget ms; returns true while work remains
+  // After the plan, in this order: the body falls on the planned surfaces (the plan has the first
+  // surface's only), then the steps and body falls of the map's other surfaces (src/audio_surfaces.js).
+  // Not part of `queue`: loading waits for the plan, never for these; they render a frame at a time after
+  // it. Replaces what an earlier map left.
+  planLater(planned, others = []) {
+    const jobs = [], falls = (s) => { for (let i = 0; i < FX_VARIANTS; i++) jobs.push(() => this.bodyFall(s, i)); };
+    for (const s of planned.slice(1)) falls(s);
+    for (const s of others) {
+      if (planned.includes(s)) continue;
+      jobs.push(...this.stepPlan([s]));
+      falls(s);
+    }
+    this.later = jobs.filter(Boolean);
+    return jobs.length;
+  }
+
+  pending() { return this.queue.length + this.later.length; }
+
+  // render queued buffers for up to budget ms (the plan first); returns true while work remains
   warm(budget) {
     const t0 = performance.now();
-    while (this.queue.length && performance.now() - t0 < budget) this.queue.shift()();
-    return this.queue.length > 0;
+    while (performance.now() - t0 < budget) {
+      const job = this.queue.length ? this.queue.shift() : this.later.shift();
+      if (!job) break;
+      job();
+    }
+    return this.pending() > 0;
   }
 }
 export const FX_N = FX_VARIANTS;

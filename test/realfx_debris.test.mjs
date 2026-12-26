@@ -67,7 +67,7 @@ test('resolveDebrisMaterial maps prop looks and fallback surfaces to wood/metal/
 
 test('rubble uses one instanced mesh with per-instance material attributes, never dropping brown wood for metal/concrete/ceramic/plastic', () => {
   const { dx } = mkEnv('high');
-  assert.equal(dx.group.children.length, 3, 'destruct group keeps 3 instanced meshes (cracks, panes, rubble)');
+  assert.equal(dx.group.children.length, 6, 'destruct group keeps 6 instanced meshes (cracks, two kinds of pane remnant, glass blades and dice, rubble)');
   assert.equal(dx.rubble.material.color.getHex(), 0xffffff, 'rubble base material is neutral white, not brown wood');
   const matAttr = dx.rubble.geometry.getAttribute('aRubbleMat');
   assert.ok(matAttr && matAttr.itemSize === 4, 'rubble geometry carries per-instance aRubbleMat (roughness, metalness, grainMix, glint)');

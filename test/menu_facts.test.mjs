@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WEAPONS, PRIMARIES, WEATHER } from '../src/config.js';
 import { MAPS, MAP_ORDER } from '../src/maps.js';
-import { weaponFacts, splitWeather, COMMON_WEATHER, summaryLine, playLabel, modeTile, titleCase } from '../src/menu_facts.js';
+import { weaponFacts, weaponCard, weaponTileDetail, splitWeather, COMMON_WEATHER, summaryLine, playLabel, modeTile, titleCase } from '../src/menu_facts.js';
 import { t, MENU_TEXT, tIn } from '../src/menu_text.js';
 import { cleanOpts } from '../src/menu_net.js';
 import { cleanMsg, senderOk } from '../src/net_validate.js';
@@ -19,7 +19,8 @@ test('every primary weapon has four plain facts', () => {
     assert.ok(['Close', 'Medium', 'Long'].includes(f.range), id + ' range ' + f.range);
     assert.ok(['Slow', 'Steady', 'Fast'].includes(f.rate), id + ' rate ' + f.rate);
     assert.ok(['Heavy', 'Normal', 'Light'].includes(f.handling), id + ' handling ' + f.handling);
-    assert.match(f.magazine, /^(\d+ rounds|No reloading)$/, id + ' magazine ' + f.magazine);
+    assert.match(f.magazine, /^(\d+ rounds|1 round|No reloading)$/, id + ' magazine ' + f.magazine);
+    assert.notEqual(f.magazine, '1 rounds', id);
   }
   assert.equal(weaponFacts(WEAPONS.ar).magazine, WEAPONS.ar.mag + ' rounds');
   assert.equal(weaponFacts(null), null);
@@ -77,4 +78,36 @@ test("'opts': host only, known fields only, unknown ids dropped on the guest", (
   assert.equal(senderOk(c, 1, new Map(), 1, 'duel'), true);
   assert.deepEqual(cleanOpts({ map: 'freight-no-such', wx: 'lava', rp: 'arcade' }), {});
   assert.deepEqual(cleanOpts({ map: 'school', wx: 'random', rp: 'standard' }), { map: 'school', wx: 'random', rp: 'standard' });
+});
+
+// the card said "Range Long, Fire rate Slow, Magazine 1 rounds" for the drone and nothing about flying
+test('every weapon card says what the weapon does, in both languages; a gadget gets three lines', async () => {
+  const { setLang } = await import('../src/menu_text.js');
+  const { DRONE_TUNES } = await import('../src/config_drone_sortie.js');
+  for (const lang of ['en', 'zh']) {
+    setLang(lang);
+    for (const id of PRIMARIES) {
+      const w = WEAPONS[id], lines = weaponCard(w);
+      assert.equal(lines.length, w.cat === 'specials' ? 3 : 1, lang + ' ' + id);
+      for (const s of lines) { assert.ok(s.length > 8, lang + ' ' + id + ': ' + s); assert.doesNotMatch(s, /\{\w+\}/, 'a placeholder left in: ' + s); }
+      if (lang === 'zh') assert.match(lines[0], /[\u4e00-\u9fff]/, id + ' has Chinese');
+    }
+  }
+  setLang('en');
+  assert.match(weaponCard(WEAPONS.drone).join(' '), /5 minutes.*200 rounds.*one bomb.*one dive.*cannot move.*4 drones a match/);
+  assert.match(weaponCard(WEAPONS.drone, 'classic').join(' '), new RegExp(DRONE_TUNES.classic.drone.perMatch + ' drones a match'));
+  assert.equal(weaponFacts(WEAPONS.crossbow).magazine, '1 round');
+  assert.equal(weaponFacts(WEAPONS.drone).magazine, 'No reloading', 'a gadget has no magazine to count');
+  assert.equal(weaponTileDetail(WEAPONS.drone), 'Flies · gun, bomb and dive');
+  assert.equal(weaponTileDetail(WEAPONS.ar), 'Medium range · fast fire');
+  assert.deepEqual(weaponCard(null), []);
+});
+
+// a count and a countdown read differently, and the Classic switch says what it changes
+test('the co-op countdown names its unit; the Classic drone label names what differs from the default', () => {
+  assert.equal(t('coop.next', { n: 2, s: 10 }), 'Wave 2 in 10 sec');
+  assert.equal(t('coop.waveOf', { n: 3, of: 10 }), 'WAVE 3 / 10');
+  assert.match(tIn('zh', 'coop.next'), /\{s\} 秒/);
+  assert.doesNotMatch(tIn('en', 'classicDrone'), /5 minutes|200 rounds/, 'both drones have these now');
+  assert.match(tIn('en', 'classicDrone'), /automatic gun, no boost, 10 a match/);
 });

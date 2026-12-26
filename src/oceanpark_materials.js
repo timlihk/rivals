@@ -11,6 +11,7 @@ import { paving, wall, kerb, concrete } from './oceanpark_surface.js';
 import { grass, paint, galv } from './oceanpark_surface2.js';
 import { sea, lagoon, MIRROR_DECL, MIRROR, SHORE_DECL, coastTexture } from './oceanpark_water.js';
 import { OP_LAGOON } from './oceanpark_config.js';
+import { TURF_GLSL, TURF_UNIFORMS } from './turf.js';
 import { OP_REAL_FAMILY } from './oceanpark_real_config.js';
 import { realDecl, realSample } from './peak_real_glsl.js';
 import { bindSurfaces } from './peak_real_state.js';
@@ -83,7 +84,7 @@ export function parkSurfaces(base) {
     retain: finish(mineral(), 'wall', BODIES.wall, '', { tint: [0.30, 0.27, 0.23] }),
     kerb: finish(mineral(), 'kerb', BODIES.kerb, '', { tint: [0.36, 0.35, 0.32] }),
     concrete: concreteOf,
-    grass: finish(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), 'grass', BODIES.grass, '', { tint: [0.06, 0.10, 0.025] }),
+    grass: finish(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), 'grass', BODIES.grass, '', { tint: [0.06, 0.10, 0.025], decl: TURF_GLSL, uniforms: TURF_UNIFORMS }),
     paint: paintOf,
     galv: finish(new THREE.MeshStandardMaterial({ color: colour(0.66, 0.68, 0.69), roughness: 0.4, metalness: 0.8 }), 'galv', BODIES.galv),
   };

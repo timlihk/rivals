@@ -5,6 +5,12 @@
 // lift added over the picture, so black stays black and nothing is veiled.
 //   anchor  the frame's own average (nine taps of the coarsest bloom level, read in the vertex shader): the
 //           correction only evens out differences inside the frame and leaves its overall exposure alone
+//           By day a frame that is dark as a whole (the player stands in open shade and looks at it: the shaded
+//           side of a container stack, a lane the sun does not reach) is measured against LOCAL.ref instead, the
+//           level a camera would expose such a view toward: the anchor never falls below it, and the night guard
+//           (darkFrom / darkTo), which used to switch the lift off for exactly these frames, is out of force.
+//           `day` (DAY, set each frame by src/render_gi.js from the sun the weather leaves) is 0 under cloud, rain
+//           and at night: there everything is as it was.
 //   base    the wide blur at the pixel; where the pixel itself is far from it (a dark opening beside a sunlit wall)
 //           the pixel's own level is used for most of it, which keeps the halo round such an edge small
 // Tunables: src/config_camera.js LOCAL. Used by both display passes (src/render_passes.js, src/render_ultra_shaders.js).
@@ -32,20 +38,26 @@ void main() {
 export const LOCAL_GLSL = `
 varying float vAnchor;
 uniform vec2 localK;
+uniform float localDay;
 vec3 localExposure(vec3 c, vec3 base, float ev) {
   const vec3 Y = vec3(.2126, .7152, .0722);
   float lb = log2(max(dot(base, Y), 1e-5)), lp = log2(max(dot(c, Y), 1e-5));
   lb = mix(lb, lp, ${f(LOCAL.edgeK)} * smoothstep(${f(LOCAL.edge[0])}, ${f(LOCAL.edge[1])}, abs(lp - lb)));
   float d = lb - vAnchor;
-  float up = max(0., -d - ${f(LOCAL.dead[0])}) * localK.x * smoothstep(${f(LOCAL.darkFrom)}, ${f(LOCAL.darkTo)}, vAnchor + ev);
+  float du = lb - max(vAnchor, mix(vAnchor, ${f(Math.log2(LOCAL.ref))} - ev, localDay));
+  float up = max(0., -du - ${f(LOCAL.dead[0])}) * localK.x * mix(smoothstep(${f(LOCAL.darkFrom)}, ${f(LOCAL.darkTo)}, vAnchor + ev), 1., localDay);
   float down = max(0., d - ${f(LOCAL.dead[1])}) * localK.y;
   return c * exp2(min(up, ${f(LOCAL.maxUp)}) - min(down, ${f(LOCAL.maxDown)}));
 }`;
 
+// Daylight for the shade reference: one shared uniform (0..1), set each frame by src/render_gi.js.
+export const DAY = { value: 0 };
+export const dayFor = (sunFrac) => { const t = Math.min(1, Math.max(0, (sunFrac - LOCAL.day[0]) / (LOCAL.day[1] - LOCAL.day[0]))); return t * t * (3 - 2 * t); };
+
 const URL_OFF = /[?&]local=0(&|$)/.test(globalThis.location?.search || ''); // measurement switch, as ?air=0
 
 // Uniforms a display material needs for it; `on` false gives the picture as it was.
-export const localUniforms = () => ({ coarseTex: { value: null }, localK: { value: [0, 0] }, moment: MOMENT });
+export const localUniforms = () => ({ coarseTex: { value: null }, localK: { value: [0, 0] }, localDay: DAY, moment: MOMENT });
 export function setLocal(uniforms, coarse, on = true) {
   uniforms.coarseTex.value = coarse || null;
   uniforms.localK.value = on && coarse && !URL_OFF ? [LOCAL.shadows, LOCAL.highlights] : [0, 0];

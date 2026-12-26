@@ -23,7 +23,7 @@ export const RETICLE_CFG = {
   redDotMoa: 2,        // illuminated dot diameter, MOA (2 MOA is the classic red dot)
   holoDotMrad: 0.25,   // half-width of the holographic dot
   dotMinPx: 0.8,       // a dot never draws thinner than this (CSS px): mil dots must read as dots, not beads
-  emitterMinPx: 1.2, // covers the four centre samples on even-sized buffers, including at 1x
+  emitterMinPx: 1.5, // CSS px radius: a 3 px dot at 1x, which also covers the four centre samples on even-sized buffers
   milDotMinPx: 1.55, // retain a visible shoulder on either side of the fine wire at 4x
   holoRingAlpha: 0.12, // the 68 MOA ring is much dimmer than the dot (overlapping segments add up)
   chevron: { half: 2.6, drop: 3.4, tipUp: 0.2 }, // 4x chevron arms: half width and height, mrad
@@ -35,7 +35,16 @@ export const RETICLE_CFG = {
   // about a fifth of what the eye does, so a real 0.5 mrad engraving has to be drawn at 1.5-2 mrad.
   ladder: { x: -8.0, tick: 0.3, labelX: -7.5, labelH: 2.0, line: 0.035 },
   ranging: { heightM: 1.8, ranges: [200, 400, 800] },
-  hold: { startX: 10.7, column: 6.6, tick: 2.8, labelH: 2.2, labelGap: 0.55 },
+  // Range marks: a bar at each range's hold-over, in columns that keep their place in the glass (lens radii),
+  // so the labels have the same room at every magnification and screen size. labelPx: the labels' height, CSS px.
+  hold: { startLens: 0.15, columnLens: 0.105, tickLens: 0.062, labelH: 2.2, labelGap: 0.55, labelPx: 14, barMinPx: 1.25 },
+  // Outer posts: heavy, solid, from `fromLens` lens radii out past the edge of the glass (the layer cuts them
+  // there). They lead the eye to the fine centre at low magnification, where a hairline alone is lost.
+  post: { fromLens: 0.5, toLens: 1.05, w: 0.2, minPx: 2.6 },
+  // least stroke half-widths, CSS px: the weights must stay apart when the magnification is low
+  minPx: { thin: 0.9, mid: 1.25 },
+  // detail that is only drawn once it has room (CSS px per mrad): odd mil dots, mil numbers, the ranging ladder
+  show: { fine: 10, oddDot: 10 },
   illum: {
     reddot: [1.0, 0.07, 0.03],
     holo: [1.0, 0.12, 0.05],
@@ -59,6 +68,10 @@ export function capsule(x0, y0, x1, y1, w, opts) {
   const o = opts || {};
   const p = { a: [x0, y0], b: [x1, y1], w, illum: o.illum ? 1 : 0, alpha: o.alpha === undefined ? 1 : o.alpha };
   if (o.minPx) p.minPx = o.minPx;
+  if (o.show) p.show = o.show;
+  if (o.dark) p.dark = 1;
+  if (o.la) p.la = o.la;
+  if (o.lb) p.lb = o.lb;
   return p;
 }
 
@@ -153,6 +166,21 @@ function dataLines(lines, weights = { 1: RETICLE_CFG.thin, 3: RETICLE_CFG.heavy 
   return out;
 }
 
+/**
+ * Outer posts of a tube reticle: for each direction a hairline from the end of the engraved wire (`fromMrad`
+ * along the direction) to the post, then the solid post out past the edge of the glass.
+ * @param {Array<[number, number, number]>} dirs [dx, dy, fromMrad] with (dx, dy) a unit axis direction
+ * @returns {Array<object>} primitives
+ */
+export function outerPosts(dirs) {
+  const P = RETICLE_CFG.post, out = [];
+  for (const [dx, dy, from] of dirs) {
+    out.push(capsule(dx * from, dy * from, 0, 0, RETICLE_CFG.thin, { lb: [dx * P.fromLens, dy * P.fromLens], minPx: RETICLE_CFG.minPx.thin }));
+    out.push(capsule(0, 0, 0, 0, P.w, { la: [dx * P.fromLens, dy * P.fromLens], lb: [dx * P.toLens, dy * P.toLens], minPx: P.minPx, dark: 1 }));
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------------------- the reticles
 
 /**
@@ -206,6 +234,7 @@ export function chevronSpec() {
   const prims = polyline([-c.half, c.tipUp - c.drop, 0, c.tipUp, c.half, c.tipUp - c.drop], RETICLE_CFG.mid, { illum: 1 });
   prims.push(...dataLines(RETICLES.bdc.lines));
   prims.push(dot(0, 0, RETICLE_CFG.hair, { illum: 0 }));
+  prims.push(...outerPosts([[-1, 0, 9], [1, 0, 9], [0, -1, 7.5]]));
   return spec('bdc', 'Prism 4x chevron + BDC', prims, { illum: 'acog', glow: 0.25 });
 }
 
@@ -218,9 +247,7 @@ export function milHashSpec() {
   const prims = [
     capsule(-9, 0, -gap, 0, W.thin), capsule(gap, 0, 9, 0, W.thin),
     capsule(0, -9, 0, -gap, W.thin), capsule(0, gap, 0, 9, W.thin),
-    // heavy outer posts (3, 6, 9 o'clock)
-    capsule(-9, 0, -3.4, 0, W.heavy), capsule(3.4, 0, 9, 0, W.heavy),
-    capsule(0, -9, 0, -3.4, W.heavy), capsule(0, 3.4, 0, 9, W.heavy),
+    ...outerPosts([[-1, 0, 9], [1, 0, 9], [0, -1, 9]]), // German #4: posts at 3, 6 and 9 o'clock
   ];
   prims.push(...dataLines(RETICLES.mildot_hash.lines, { 1: W.hair }));
   prims.push(dot(0, 0, 0.14, { illum: 1 }));
@@ -235,31 +262,36 @@ export function milHashSpec() {
  */
 export function milDotSpec() {
   const R = RETICLES.mildot, W = RETICLE_CFG;
-  const prims = dataLines(R.lines);
-  for (const m of R.marks) prims.push(dot(m.xMrad, m.yMrad, m.sizeMrad / 2, { minPx: W.milDotMinPx })); // sizeMrad is a diameter
+  const prims = dataLines(R.lines, { 1: W.thin, 3: W.mid });
+  // sizeMrad is a diameter; the odd mils wait for room, so a low magnification shows dots, not a bead chain
+  for (const m of R.marks) prims.push(dot(m.xMrad, m.yMrad, m.sizeMrad / 2, { minPx: W.milDotMinPx, show: (m.xMrad + m.yMrad) % 2 ? W.show.oddDot : 0 }));
+  prims.push(...outerPosts([[-1, 0, 9], [1, 0, 9], [0, -1, 9]]));
   prims.push(dot(0, 0, 0.13, { illum: 1 }));
   // mil numbers beside the lower vertical wire
-  for (let i = 2; i <= 8; i += 2) prims.push(...digits(String(i), 0.85, -i - 0.8, { h: 1.6, alpha: 0.9 }));
+  for (let i = 2; i <= 8; i += 2) prims.push(...digits(String(i), 0.85, -i - 0.8, { h: 1.6, alpha: 0.9, show: W.show.fine, minPx: 11 }));
   // ranging ladder: y = -mils needed for a 1.8 m target at that range
   const L = W.ladder, rg = W.ranging;
   const ys = rg.ranges.map((r) => -milsFromRange(rg.heightM, r));
-  prims.push(capsule(L.x, ys[ys.length - 1] - 0.5, L.x, ys[0] - 0.5, L.line));
+  const fine = { show: W.show.fine };
+  prims.push(capsule(L.x, ys[ys.length - 1] - 0.5, L.x, ys[0] - 0.5, L.line, fine));
   rg.ranges.forEach((r, i) => {
     const y = ys[i];
-    prims.push(capsule(L.x - L.tick, y, L.x + L.tick, y, W.hair));
-    prims.push(...digits(String(Math.round(r / 100)), L.labelX, y - L.labelH / 2, { h: L.labelH, alpha: 0.85 }));
+    prims.push(capsule(L.x - L.tick, y, L.x + L.tick, y, W.hair, fine));
+    prims.push(...digits(String(Math.round(r / 100)), L.labelX, y - L.labelH / 2, { h: L.labelH, alpha: 0.85, show: W.show.fine, minPx: 11 }));
   });
   return spec('mildot', 'Sniper mil-dot + ranging', prims, { illum: 'sniper', glow: 0.6 });
 }
 
-// Thin bars to the right of the central engraving show gameplay drop. Stagger the distance
-// labels horizontally: on a fast rifle the 100 and 200 m bars are less than a mil apart.
+// Bars to the right of the central engraving show gameplay drop: each bar's height is the hold-over in world
+// angles (the `scale` of the engraving is divided out), so a target sitting on the bar is hit at that range.
+// The columns are staggered horizontally (on a fast rifle the 100 and 200 m bars are less than a mil apart)
+// and anchored to the glass, not to the magnification.
 export function addHoldMarks(spec, rows, scale = 1) {
   const h = RETICLE_CFG.hold;
   rows.forEach(({ rangeM, dropM }, i) => {
-    const y = -holdOverMils(dropM, rangeM) / scale, x = h.startX + i * h.column;
-    spec.primitives.push(capsule(x, y, x + h.tick, y, RETICLE_CFG.thin));
-    spec.primitives.push(...digits(String(rangeM), x, y - h.labelH - h.labelGap, { h: h.labelH }));
+    const y = -holdOverMils(dropM, rangeM) / scale, lens = [h.startLens + i * h.columnLens, 0];
+    spec.primitives.push(capsule(0, y, 0, y, RETICLE_CFG.mid, { la: lens, lb: [lens[0] + h.tickLens, 0], minPx: h.barMinPx }));
+    spec.primitives.push(...digits(String(rangeM), 0, y - h.labelH - h.labelGap, { h: h.labelH, la: lens, lb: lens, minPx: h.labelPx }));
   });
   return spec;
 }

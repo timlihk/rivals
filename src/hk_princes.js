@@ -227,7 +227,29 @@ function parapets(b, mat) {
   run('z', px1 - t / 2, pz0 + t, pz1 - t, []);
 }
 
-// Ground-floor lobby: marble floor, lit ceiling, shopfronts on its walls, an escalator island and kiosks.
+const LOBBY = Object.freeze({ panel: 2.4, block: 1.1, lifts: [-3.7, 0, 3.7], door: [1.15, 2.15], screen: 0.34, board: [1.1, 1.5], steel: [0.55, 0.58, 0.6] });
+
+// The lift lobby on the two long faces of the core: three lifts a side, each a pair of steel doors in a dark
+// reveal with a call plate beside it, over a dark skirting. Drawn only; the core is the collider.
+function liftBank(b, M, mat, ex, ez) {
+  const [dw, dh] = LOBBY.door, steel = M.paint(...LOBBY.steel);
+  for (const side of [-1, 1]) {
+    const face = ex + side * 3, put = (m, out, y, z, t, h, w) => b.box(m, face + side * (out + t / 2), y, z, t, h, w, { collide: false });
+    put(mat.dark, 0, 0.07, ez, 0.02, 0.14, 11.96);                                                    // skirting
+    b.box(M.glass, ex, 1.55, ez + side * 6.02, LOBBY.board[0], LOBBY.board[1], 0.02, { collide: false }); // the glazed directory board on each end of the core
+    for (const oz of LOBBY.lifts) {
+      const z = ez + oz;
+      put(mat.dark, 0, dh / 2 + 0.06, z, 0.03, dh + 0.12, dw + 0.24);                                 // reveal
+      for (const leaf of [-1, 1]) put(steel, 0.03, dh / 2, z + leaf * (dw / 4 + 0.004), 0.012, dh, dw / 2 - 0.008);
+      put(steel, 0, 1.15, z + dw / 2 + 0.34, 0.012, 0.26, 0.1);                                     // call plate
+      put(mat.dark, 0.012, 1.15, z + dw / 2 + 0.34, 0.004, 0.05, 0.04);
+      put(steel, 0, dh + 0.3, z, 0.012, 0.09, 0.34);                                                // floor indicator
+    }
+  }
+}
+
+// Ground-floor lobby: marble floor, a panelled lit ceiling, shopfronts on its walls, the lift core, and desks
+// and planters for cover.
 function lobby(b, M, mat) {
   const [hx0, hz0, hx1, hz1] = P.hall, H = P.lobbyH;
   for (const r of lobbyVoids()) {
@@ -238,15 +260,27 @@ function lobby(b, M, mat) {
   const ex = (hx0 + hx1) / 2, ez = (hz0 + hz1) / 2;
   b.box(mat.col, ex, H / 2, ez, 6, H, 12, { surface: 'stone', c: 0.05 });
   if (M.hkCentral) for (const [ax, az, bx, bz] of [[ex - 3, ez - 6, ex + 3, ez - 6], [ex + 3, ez - 6, ex + 3, ez + 6], [ex + 3, ez + 6, ex - 3, ez + 6], [ex - 3, ez + 6, ex - 3, ez - 6]]) addContactEdge(ax, az, bx, bz, 0.85, 0.52);
-  for (const side of [-1, 1]) {
-    b.box(mat.dark, ex + side * 3.05, 1.0, ez, 0.08, 2.0, 11.6, { collide: false });
-    b.box(M.glass, ex + side * 3.12, 1.5, ez, 0.03, 1.0, 11.0, { collide: false });
-  }
-  // kiosks and planters for cover
-  for (const [x, z, w, d] of [[hx0 + 3, hz0 + 4, 2.4, 1.2], [hx1 - 3, hz1 - 4, 2.4, 1.2], [hx0 + 3.5, hz1 - 6, 1.2, 2.4], [hx1 - 3.5, hz0 + 7, 1.2, 2.4]]) {
-    b.box(mat.dark, x, 0.55, z, w, 1.1, d, { surface: 'metal', c: 0.03 });
-    b.box(M.glass, x, 1.35, z, w * 0.9, 0.5, d * 0.9, { collide: false });
-  }
+  liftBank(b, M, mat, ex, ez);
+  // shadow gaps between the ceiling's panels, so the soffit is a made ceiling and not one sheet
+  const gap = (x, z, w, d) => b.box(mat.rail, x, H - 0.004, z, w, 0.012, d, { collide: false });
+  for (let x = hx0 + LOBBY.panel; x < hx1 - 0.5; x += LOBBY.panel) gap(x, (hz0 + hz1) / 2, 0.022, hz1 - hz0 - 0.1);
+  for (let z = hz0 + LOBBY.panel; z < hz1 - 0.5; z += LOBBY.panel) gap((hx0 + hx1) / 2, z, hx1 - hx0 - 0.1, 0.022);
+  // cover: two display plinths and two reception desks (the colliders are the same four blocks as before)
+  const spots = [[hx0 + 3, hz0 + 4, 2.4, 1.2], [hx1 - 3, hz1 - 4, 2.4, 1.2], [hx0 + 3.5, hz1 - 6, 1.2, 2.4], [hx1 - 3.5, hz0 + 7, 1.2, 2.4]];
+  spots.forEach(([x, z, w, d], i) => {
+    const T = LOBBY.block;
+    b.box(mat.base, x, T / 2, z, w, T, d, { surface: 'metal', c: 0.03 });   // a steel carcass under the stone: the collider is as it was
+    b.box(mat.dark, x, 0.05, z, w + 0.012, 0.1, d + 0.012, { collide: false });                       // plinth line
+    { const along = w > d; b.box(M.glass, x + (along ? 0 : -w / 2 + 0.06), T + 0.04 + LOBBY.screen / 2, z + (along ? -d / 2 + 0.06 : 0), along ? w * 0.9 : 0.02, LOBBY.screen, along ? 0.02 : d * 0.9, { collide: false }); } // a low glass screen along one edge
+    if (i % 2) { // a desk: a pale stone top that oversails the front, a steel modesty rail
+      b.box(mat.col, x, T + 0.02, z, w + 0.1, 0.04, d + 0.1, { collide: false });
+      b.box(mat.rail, x, T - 0.16, z, w + 0.016, 0.02, d + 0.016, { collide: false });
+      return;
+    }
+    // a display plinth: the same top with a raised tray (the lobby's glass is too dark to stand a case here)
+    b.box(mat.col, x, T + 0.02, z, w + 0.1, 0.04, d + 0.1, { collide: false });
+    b.box(mat.col, x, T + 0.1, z, w * 0.5, 0.12, d * 0.5, { collide: false });                          // a raised stone tray
+  });
 }
 
 // Ground and gallery storeys of the tower walls as façade (shopfront glass), with the lobby doors cut out.

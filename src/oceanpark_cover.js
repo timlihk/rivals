@@ -1,7 +1,7 @@
 // Cover and height on the Headland Park plazas: closed-park objects wherever a walkable spot has no cover
 // within a few metres, a footbridge over the lagoon at the upper terrace's height, and a service kiosk whose
 // roof deck overlooks the plaza from the level-5 promenade. All boxes are axis aligned (box colliders).
-import { hutWalls, roofAndEaves, cornerBoards, battens, serviceDoor, louvre, conduit, awning } from './oceanpark_kiosk.js';
+import { hutWalls, roofAndEaves, cornerBoards, battens, serviceDoor, louvre, conduit, awning, plinthCourse, barredWindow } from './oceanpark_kiosk.js';
 import { rodGeo } from './geo.js';
 import { oceanparkGround } from './oceanpark_ground.js';
 import { opSpots } from './oceanpark_spots.js';
@@ -216,6 +216,8 @@ function promenadeKiosks(b, M, P) {
     battens(b, body, W.left, z0, z1, y, y + h - 0.2, [doorAt - 0.62, doorAt + 0.62]);
     battens(b, body, W.right, z0, z1, y, y + h - 0.2);
     serviceDoor(b, P, cream, W.left, doorAt, y);
+    plinthCourse(b, P, x, y, cz, w, d, face, { wall: W.left, at: doorAt, w: 1.4 });
+    barredWindow(b, P, cream, W.left, doorAt + face * 2.2, y + 1.75);
     louvre(b, P, W.right, cz - face * 1.2, y + 2.15);
     louvre(b, P, W.right, cz + face * 1.2, y + 2.15);
     conduit(b, P, W.right, cz, y, h - 0.2);

@@ -9,7 +9,7 @@ import { scHi, scLo, scSplit, scTierCopies, scTierFrame } from '../src/school_ti
 
 // Added triangles the high tier may draw over the lower tiers. 15000 until the geometry
 // pass of 2026-12-21 (src/school_geo_*.js, about 24k more, measured within its frame budget).
-const BUDGET = 36000;
+const BUDGET = 42000; // 36000 before the stores' service fittings and the labs' and music room's things
 
 test('tier copies: one pair per finish, own flags, same shader hooks', () => {
   const m = new THREE.MeshStandardMaterial();

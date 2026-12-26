@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { withAO } from './materials.js';
 import { SC_DAY_GLSL } from './school_day.js';
 import { scIndoorGlsl } from './school_indoor.js';
-import { SC_Y, SC_WALK, SC_LOOP, SC_COURT, SC_HALL, SC_ATRIUM } from './school_config.js';
+import { SC_Y, SC_WALK, SC_LOOP, SC_COURT, SC_HALL, SC_ATRIUM, SC_BASE_STORE } from './school_config.js';
+import { SC_STORE_LAMP } from './school_store.js';
 import { LAMP_DARK } from './config_lighting.js';
 
 const { low: Y0, court: Y1, mid: Y2, top: Y3 } = SC_Y, H = SC_HALL, d = H.doors;
@@ -21,6 +22,8 @@ export const SC_LAMPS = {
   entrance: [[2, SC_ATRIUM.rect[2] - 1.2]],
   // lamps over the pale end panels that stand behind the long sightlines (src/school_dress.js sightEnds): [x, ground y, z]
   ends: [[54.55, Y2, -5.9], [59.45, Y3, -34.2]],
+  // the bulkhead over the service door of the store every team spawn of the court terrace faces (src/school_store.js): [x of the wall, ground y, z of the door]
+  store: [[-SC_BASE_STORE[0], Y1, (SC_BASE_STORE[2] + SC_BASE_STORE[3]) / 2 - Math.min((SC_BASE_STORE[3] - SC_BASE_STORE[2]) / 2 - 1.1, 1.6)]],
 };
 export const SC_LAMP_H = { parapet: 1.85 + 1.975, bulkhead: 2.57, porch: H.porch.y - 0.06, entrance: SC_ATRIUM.northDoor[3] - Y3 + 0.19 };
 const v4 = (a) => 'vec4(' + a.map((v) => v.toFixed(2)).join(',') + ')';
@@ -30,6 +33,7 @@ const points = [
   ...SC_LAMPS.porch.map(([x, z]) => [x, Y0 + SC_LAMP_H.porch, z, 6]),
   ...SC_LAMPS.entrance.map(([x, z]) => [x, Y3 + SC_LAMP_H.entrance, z, 3.4]),
   ...SC_LAMPS.ends.map(([x, y, z]) => [x, y + 2.5, z, 17]),
+  ...SC_LAMPS.store.map(([x, y, z]) => [x + SC_STORE_LAMP.off + 0.25, y + SC_STORE_LAMP.y, z, 5]),
 ];
 // Canopies with lamps on the 4 m grid: [x0, x1, z0, z1] and vec2(soffit y, paving y).
 const C = SC_COURT, L = SC_LOOP.canopy;
@@ -47,7 +51,7 @@ export function scFlicker(t) {
   return Math.sin(t * 1.1) + Math.sin(t * 0.37 + 2) > 0.9 ? (h(Math.floor(t * 17)) > 0.45 ? 1 : 0.12) : 1;
 }
 // Per-lamp state for Hillside School: 64x64 RGBA mask texture (.r lower indoor 3.2m grid, .g upper atrium 3.2m
-// grid, .b outdoor canopy 4m grid) + 34-entry outdoor point-lamp gain array (east 0..16, west 17..33).
+// grid, .b outdoor canopy 4m grid) + outdoor point-lamp gain array (the east lamps, then their mirrors in the west).
 const SC_GRID_N = LAMP_DARK.schoolGridSize;
 const SC_GRID_HALF = SC_GRID_N >> 1;
 const scLampData = new Uint8Array(SC_GRID_N * SC_GRID_N * 4).fill(255);

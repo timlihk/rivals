@@ -78,6 +78,8 @@ function leaving(d, px, py, pz, dx, dy, dz) {
   return (dx >= 0 ? px >= b.maxX : px <= b.minX) || (dy >= 0 ? py >= b.maxY : py <= b.minY) || (dz >= 0 ? pz >= b.maxZ : pz <= b.minZ);
 }
 
+const TEMPERED = { tempered: true }; // a car's windows crumble into cubes
+
 export class Destructibles {
   constructor(game) {
     this.game = game;
@@ -105,7 +107,7 @@ export class Destructibles {
     if (warm) fx.setWarmVisible = (on) => { warm.call(fx, on); this.marks.setWarmVisible(on); this.struct.setWarmVisible(on); }; // compiled with the rest (src/fx.js warm)
   }
   // once a frame from fx.update (src/fx.js): building damage (sends, fading marks, rubble) and the cars' wreck smoke
-  update(dt) { if (this.marks) this.marks.update(dt); this.struct?.update(dt); this.cars?.update?.(dt, this.game.fx); }
+  update(dt) { this.fx?.update?.(dt); if (this.marks) this.marks.update(dt); this.struct?.update(dt); this.cars?.update?.(dt, this.game.fx); }
   takeEarly() {
     const q = this.game._dxEarly;
     this.game._dxEarly = null;
@@ -133,7 +135,7 @@ export class Destructibles {
     });
     this.reg = reg;
     this.nav = g.nav ? new NavPatcher(g.nav) : null;
-    this.fx.onMap(this.panes.count, nProps);
+    this.fx.onMap(this.panes.count, nProps, this.defs);
     this.shade.onMap(g.world);
     this.lamps?.onMap(this.defs);
     this.heavy.onMap(); // heavy props: which stay solid (src/destruct_heavy.js)
@@ -233,6 +235,7 @@ export class Destructibles {
   }
 
   blast(pos, radius, dmg, owner, o = null) {
+    if (this.defs && this._live()) this.fx.blastAt?.(pos, radius); // every client: a pane a blast takes leaves no blades (looks only)
     if (!this.defs || !this._live() || !this._mine(owner)) return;
     if (heavyBlast(o) && this.heavy) this.heavy.blast(pos, radius, () => this._blast(pos, radius, dmg));
     else this._blast(pos, radius, dmg);
@@ -387,7 +390,9 @@ export class Destructibles {
     // A see-through pane opens a real hole (its triangles leave the merged glass batch); facade glass with a
     // closed room behind keeps the opaque shattered-window card.
     if (def.seeThrough) this._showPane(def, false);
-    else this.fx.shatterPane(def, this._faces(def));
+    // what stays in the frame: a see-through pane keeps glass only, facade glass gets the dark room behind it
+    if (def.seeThrough) this.fx.remnant?.(def, i, p);
+    else this.fx.shatterPane(def, this._faces(def), i, p);
     if (def.glassCol) def.glassCol.bulletPass = true; // movement and nav keep the collider; bullets pass the opening
     if (!silent) this.fx.shards(_c, def, def.w, def.h, dir, this._seed(i, level), p);
   }
@@ -470,7 +475,7 @@ export class Destructibles {
     if (part.kind === 'vglass') {
       if (level === 1) { this.fx.crack(i, at, this.cars.glassNormal(car, part.key), 0.38, i * 2.3); return; }
       this.fx.clearCracks(i);
-      this.fx.shards(centre, null, 0.5, 0.35, dir, this._seed(i, level), p);
+      this.fx.shards(centre, null, 0.5, 0.35, dir, this._seed(i, level), p, TEMPERED);
     } else if (part.kind === 'lamp') this.fx.shards(centre, null, 0.25, 0.12, dir, this._seed(i, level), p);
   }
 

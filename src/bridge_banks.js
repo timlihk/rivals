@@ -93,31 +93,35 @@ function trunk([x, z, r, h], y, n) {
 function footing(heightAt, x, z) {
   const d = BANK_WOODS.mesh;
   let y = Infinity;
-  for (const dx of [-d, 0, d]) for (const dz of [-d, 0, d]) y = Math.min(y, heightAt(Math.abs(x + dx), z + dz));
+  for (const dx of [-d, 0, d]) for (const dz of [-d, 0, d]) y = Math.min(y, heightAt(Math.abs(x + dx), z + dz, Math.sign(x)));
   return y;
 }
 
 // One mesh, drawn on every tier: far crowns (beyond `coarse` metres) are 20-triangle solids.
-export function bankWoods(b, M, bark, heightAt, clump) {
-  const W = BANK_WOODS, list = [], trunks = [];
+// o.lite(site): true for a tree the desktop tiers draw as leaf cards (src/bridge_flora.js): its crown and trunk go
+// to o.liteLeaf / o.liteBark, which only the other tiers draw. -> how many trees
+export function bankWoods(b, M, bark, heightAt, clump, o = {}) {
+  const W = BANK_WOODS, sets = [{ list: [], trunks: [] }, { list: [], trunks: [] }];
   for (const side of [-1, 1]) {
     woodSites(side, clump).forEach((s, n) => {
-      const y = footing(heightAt, s[0], s[1]), near = Math.abs(s[0]) <= W.coarse;
-      list.push({ s, y, n, detail: near ? 1 : 0, centre: near ? W.lift : W.foot });
-      if (near) trunks.push(trunk(s, y, n));
+      const y = footing(heightAt, s[0], s[1]), near = Math.abs(s[0]) <= W.coarse, set = sets[o.lite?.(s) ? 1 : 0];
+      set.list.push({ s, y, n, detail: near ? 1 : 0, centre: near ? W.lift : W.foot });
+      if (near) set.trunks.push(trunk(s, y, n));
     });
   }
-  if (list.length) {
-    const out = crownBuffers(list), g = new THREE.BufferGeometry();
-    for (const c of list) crown(out, c.s, c.y, c.n, c.detail, c.centre);
-    g.setAttribute('position', new THREE.BufferAttribute(out.pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(out.nor, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(out.uv, 2));
-    g.setIndex(new THREE.BufferAttribute(out.index, 1));
-    const leaf = tint(M.sand, ...W.leaf);
-    leaf.userData.noShadow = true; // beyond the sun's shadow box: one mesh this wide would be drawn into it every frame
-    b.add(leaf, g);
-  }
-  if (trunks.length) b.add(bark, mergeGeometries(trunks)); // the banks' own rock material: no new batch
-  return list.length;
+  const leaf = tint(M.sand, ...W.leaf);
+  leaf.userData.noShadow = true; // beyond the sun's shadow box: one mesh this wide would be drawn into it every frame
+  sets.forEach(({ list, trunks }, lite) => {
+    if (list.length) {
+      const out = crownBuffers(list), g = new THREE.BufferGeometry();
+      for (const c of list) crown(out, c.s, c.y, c.n, c.detail, c.centre);
+      g.setAttribute('position', new THREE.BufferAttribute(out.pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(out.nor, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(out.uv, 2));
+      g.setIndex(new THREE.BufferAttribute(out.index, 1));
+      b.add(lite ? o.liteLeaf(leaf) : leaf, g);
+    }
+    if (trunks.length) b.add(lite ? o.liteBark(bark) : bark, mergeGeometries(trunks)); // the banks' own rock material: no new batch
+  });
+  return sets[0].list.length + sets[1].list.length;
 }

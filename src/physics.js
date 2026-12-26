@@ -5,6 +5,7 @@ import { GROUND, MV } from './config_move.js';
 import { followHeightInto, slideSteep, treadGrade, treadTarget } from './ground_follow.js';
 import { eyeStep, leadTarget, surfaceSmooth } from './eye_follow.js';
 import { moveNaturalCore } from './physics_swept.js';
+import { INDEX_MIN, buildHullIndex, hullsNear } from './physics_index.js';
 
 const EPS = 0.001;
 
@@ -33,6 +34,25 @@ export class Physics {
     this._raySolid = null; this._rayWant = false; this._rayBullet = false; this._raySkip = null;
     this._g = null;
     this.mv = new Float64Array(12);
+    // The movement loops of a world visit only the hulls near the probe (src/physics_index.js). Decided
+    // here, once: a list that starts empty is a scratch view its owner rewrites in place (a bot's near
+    // set, src/bot_collision.js), which no index keyed on the list could follow.
+    this.indexed = colliders.length >= INDEX_MIN;
+    this._ix = null;
+  }
+
+  // Candidates for a movement probe over [x0, x1] x [z0, z1]: how many, with their indices into solids
+  // (ascending) in this._ix.out and the flat XZ bounds in this._ix.xz; -1 = no index, walk the whole list.
+  _near(x0, z0, x1, z1) {
+    if (!this.indexed || this.solids.length < INDEX_MIN) return -1;
+    let g = this._grid(), ix = g.hx || (g.hx = buildHullIndex(this.solids));
+    let n = hullsNear(ix, x0, z0, x1, z1);
+    if (n < 0) { // the list was rewritten in place: index it again
+      this._g = null; g = this._grid(); ix = g.hx = buildHullIndex(this.solids);
+      n = hullsNear(ix, x0, z0, x1, z1);
+    }
+    this._ix = ix;
+    return n;
   }
 
   // Does the box [x-r,x+r] x [y,y+h] x [z-r,z+r] overlap any solid? Returns true when it does and writes
@@ -42,8 +62,12 @@ export class Physics {
     const x = mv[MV.OV_X], y = mv[MV.OV_Y], z = mv[MV.OV_Z], r = mv[MV.OV_R], h = mv[MV.OV_H];
     const x0 = x - r, x1 = x + r, y1 = y + h, z0 = z - r, z1 = z + r;
     let found = false, minTop = Infinity, maxTop = -Infinity, minBot = Infinity;
-    for (let i = 0; i < this.solids.length; i++) {
-      const c = this.solids[i];
+    const solids = this.solids, near = this._near(x0, z0, x1, z1);
+    const list = near < 0 ? null : this._ix.out, xz = list && this._ix.xz, count = list ? near : solids.length;
+    for (let k = 0; k < count; k++) {
+      let i = k;
+      if (list) { i = list[k]; const o = i * 4; if (x1 <= xz[o] || x0 >= xz[o + 1] || z1 <= xz[o + 2] || z0 >= xz[o + 3]) continue; }
+      const c = solids[i];
       if (x1 <= c.minX || x0 >= c.maxX || y1 <= c.minY || y >= c.maxY || z1 <= c.minZ || z0 >= c.maxZ) continue;
       found = true;
       if (c.maxY < minTop) minTop = c.maxY;
@@ -200,8 +224,13 @@ export class Physics {
     const lo = b.y - depth - EPS, hi = b.y + rise + EPS;
     const x0 = x - b.r, x1 = x + b.r, z0 = z - b.r, z1 = z + b.r;
     let top = -Infinity, support = null;
-    for (let i = 0; i < this.solids.length; i++) {
-      const c = this.solids[i];
+    // (candidates come in the list's order: of two tops at one height the earlier collider still wins)
+    const solids = this.solids, near = this._near(x0, z0, x1, z1);
+    const list = near < 0 ? null : this._ix.out, xz = list && this._ix.xz, count = list ? near : solids.length;
+    for (let k = 0; k < count; k++) {
+      let i = k;
+      if (list) { i = list[k]; const o = i * 4; if (x1 <= xz[o] || x0 >= xz[o + 1] || z1 <= xz[o + 2] || z0 >= xz[o + 3]) continue; }
+      const c = solids[i];
       if (c.maxY <= top || c.maxY < lo || c.maxY > hi ||
           x1 <= c.minX || x0 >= c.maxX || z1 <= c.minZ || z0 >= c.maxZ) continue;
       top = c.maxY; support = c;
@@ -238,8 +267,12 @@ export class Physics {
     // push back out along the movement axis
     const x0 = body.x - r, x1 = body.x + r, z0 = body.z - r, z1 = body.z + r;
     let lim = d > 0 ? Infinity : -Infinity;
-    for (let i = 0; i < this.solids.length; i++) {
-      const c = this.solids[i];
+    const solids = this.solids, near = this._near(x0, z0, x1, z1);
+    const list = near < 0 ? null : this._ix.out, xz = list && this._ix.xz, count = list ? near : solids.length;
+    for (let k = 0; k < count; k++) {
+      let i = k;
+      if (list) { i = list[k]; const o = i * 4; if (x1 <= xz[o] || x0 >= xz[o + 1] || z1 <= xz[o + 2] || z0 >= xz[o + 3]) continue; }
+      const c = solids[i];
       if (x1 <= c.minX || x0 >= c.maxX || body.y + body.h <= c.minY || body.y >= c.maxY || z1 <= c.minZ || z0 >= c.maxZ) continue;
       if (axis === 0) { if (d > 0) { if (c.minX < lim) lim = c.minX; } else if (c.maxX > lim) lim = c.maxX; }
       else if (d > 0) { if (c.minZ < lim) lim = c.minZ; } else if (c.maxZ > lim) lim = c.maxZ;

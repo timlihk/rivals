@@ -173,3 +173,11 @@ test('primitive builders validate their input', () => {
   assert.throws(() => checkSpec({ primitives: [] }), TypeError);
   assert.deepEqual(dot(2, 3, 0.2).a, [2, 3]);
 });
+
+test('a lit dot is a solid disc of at least 3 CSS px with no dark ring', async () => {
+  const { RETICLE_FRAG } = await import('../src/reticle_shader.js');
+  assert.ok(RETICLE_CFG.emitterMinPx >= 1.5);
+  const lit = RETICLE_FRAG.slice(RETICLE_FRAG.indexOf('all(equal(vA, vB))'), RETICLE_FRAG.indexOf('} else if (vIllum > 0.5)'));
+  assert.match(lit, /a = cov \* vAlpha;/, 'the dot only covers what it draws over');
+  assert.ok(!/\brim\b/.test(lit), 'no absorbing ring round the dot');
+});

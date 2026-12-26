@@ -26,7 +26,7 @@ export const TOWN_MODEL = Object.freeze({
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // The models take Old Town's lamp and room light like every other finish (src/town_history.js townLamp).
-function townLit(mat) {
+export function townLit(mat) {
   if (!mat || mat.userData.townLit) return;
   mat.userData.townLit = true;
   withAO(mat, (mat.userData.aoKey || 'pbr') + '-town', (s) => {
@@ -45,13 +45,13 @@ export function townModel(b, key, x, y, z, o = {}) {
 }
 export const townHasModels = () => hasProp('town_cafe');
 // The full share of the dressing (desktop High and above); tablet and Medium keep the door plants and the rooms.
-const full = () => detailOf(globalThis.__game?.qualityLevel) > TOWN_MODEL.fullDetail;
+export const townFull = () => detailOf(globalThis.__game?.qualityLevel) > TOWN_MODEL.fullDetail;
 
 // A plant in its pot at (x, z): the big-leaved one in a clay bowl or the climber in an urn, by `seed`. The urn's
 // plant is the heavy one (about 8,900 triangles against 1,600): tablet and Medium never draw it.
 export function townPlant(b, M, x, y, z, seed, s = 1) {
   const P = TOWN_MODEL.plant, ry = hash(seed, 3) * 6.283;
-  const big = full() && hash(seed, 7) < P.bigShare, k = (big ? P.a : P.b) * s * (0.88 + 0.24 * hash(seed, 11));
+  const big = townFull() && hash(seed, 7) < P.bigShare, k = (big ? P.a : P.b) * s * (0.88 + 0.24 * hash(seed, 11));
   const pot = big ? 'town_urn' : 'town_bowl';
   if (!townModel(b, pot, x, y, z, { s: k, ry })) return false;
   if (big) {
@@ -103,7 +103,7 @@ function yards(b, M, m) {
   [x, z] = at(-43.6, 17.32);
   townModel(b, 'town_bucket', x, 0, z, { s: 1, ry: 1 + turn });
   [x, z] = at(-11.9, 18.1);
-  if (full()) townModel(b, 'town_basket', x, 0.78, z, { s: 1.1, ry: 0.4 + turn }); // 8,200 triangles of wicker
+  if (townFull()) townModel(b, 'town_basket', x, 0.78, z, { s: 1.1, ry: 0.4 + turn }); // 8,200 triangles of wicker
   [x, z] = at(-11.0, 17.85);
   townModel(b, 'town_claypot', x, 0.78, z, { s: 0.8, ry: 1 });
 }
@@ -127,7 +127,7 @@ function beyondFences(b, M, spawns) {
 // looking along -sz): an air-conditioning unit between two windows, a plant by the door, and in front of some a
 // cafe table with its two chairs. All of it beyond the play boundary.
 export function townRowDress(b, M, cx, w, h, face, sz, i) {
-  if (!townHasModels() || !full()) return;
+  if (!townHasModels() || !townFull()) return;
   const side = sz > 0 ? '-z' : '+z', A = TOWN_MODEL.aircon, x0 = cx - w / 2;
   if (h > 6 && w > 6.5 && i % 2 === 0) {
     const F = wallFace(b, side, face, x0 + 1.5 + 1.3 + (i % 3 === 0 ? 2.6 : 0)), [x, , z] = F.point(0, 0, A.out);
@@ -149,8 +149,8 @@ export function townBlockDress(b, M, x, z, w, d, h, collide) {
   for (const [side, len, along, at] of [['-x', d, z, x - w / 2], ['+x', d, z, x + w / 2], ['-z', w, x, z - d / 2], ['+z', w, x, z + d / 2]]) {
     const n = Math.max(1, Math.floor((len - 1) / 2.6));
     // plants by the block's street door (the middle bay of each wall)
-    if (collide && full()) doorPlants(b, M, side, at, along - len / 2 + (len * ((n >> 1) + 0.5)) / n, seed + side.charCodeAt(0) + side.charCodeAt(1));
-    if (n < 2 || !full() || hash(seed, side.charCodeAt(0) + side.charCodeAt(1)) < 0.45) continue;
+    if (collide && townFull()) doorPlants(b, M, side, at, along - len / 2 + (len * ((n >> 1) + 0.5)) / n, seed + side.charCodeAt(0) + side.charCodeAt(1));
+    if (n < 2 || !townFull() || hash(seed, side.charCodeAt(0) + side.charCodeAt(1)) < 0.45) continue;
     // between two window columns, in the band over the ground-floor heads
     const col = 1 + Math.floor(hash(seed, n) * (n - 1)), c = along - len / 2 + (len * col) / n;
     const F = wallFace(b, side, at, c), [px, , pz] = F.point(0, 0, A.out);
@@ -185,5 +185,5 @@ export function townModels(b, M, spawns = []) {
   if (!townHasModels()) return;
   houseDoors(b, M);
   for (const m of [1, -1]) yards(b, M, m);
-  if (full()) beyondFences(b, M, spawns);
+  if (townFull()) beyondFences(b, M, spawns);
 }

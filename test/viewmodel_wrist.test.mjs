@@ -1,7 +1,8 @@
 // Wrist comfort maths of the first-person arms (src/viewmodel_wrist.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wristAngles, wristElbow, seatSupport } from '../src/viewmodel_wrist.js';
+import { wristAngles, wristElbow, seatSupport, underView } from '../src/viewmodel_wrist.js';
+import { FP_FRAME, FP_VIEW } from '../src/viewmodel_config.js';
 
 const v = (x, y, z) => ({ x, y, z });
 const F = v(0, 1, 0), B = v(0, 0, 1), T = v(1, 0, 0); // hand along +Y, back of the hand +Z, thumb +X
@@ -58,4 +59,21 @@ test('seatSupport: turns the hand toward an elbow off to the side, inside its ra
   assert.ok(bend(got.F, got.B) < bend(F, B) - 0.2, `${bend(got.F, got.B)} < ${bend(F, B)}`);
   assert.ok(Math.abs(Math.hypot(got.F.x, got.F.y, got.F.z) - 1) < 1e-9);
   assert.ok(Math.abs(got.F.x * got.B.x + got.F.y * got.B.y + got.F.z * got.B.z) < 1e-9, 'axes stay square');
+});
+
+test('underView: a point in the picture is lowered to under its lower edge; one already below, or behind the eye, stays', () => {
+  const tan = Math.tan(Math.PI / 6);
+  // a shoulder carried 30 cm ahead of the eye, 14 cm under the view axis: inside a 60 degree view
+  const p = underView(v(-0.1, -0.14, -0.3), tan, 0.12);
+  assert.ok(Math.abs(p.y - (-0.3 * tan - 0.12)) < 1e-9);
+  assert.equal(p.x, -0.1); assert.equal(p.z, -0.3);
+  assert.deepEqual(underView(v(0.3, -0.4, -0.1), tan, 0.07), v(0.3, -0.4, -0.1));
+  // behind the eye only the margin counts
+  assert.equal(underView(v(0.2, 0.05, 0.1), tan, 0.12).y, -0.12);
+});
+
+test('FP_FRAME covers the widest first-person field of view', () => {
+  const widest = Math.max(FP_VIEW.aim, FP_VIEW.carry);
+  assert.ok(FP_FRAME.tan >= Math.tan(widest * Math.PI / 360) - 1e-4);
+  assert.ok(FP_FRAME.shoulder >= 0.1 && FP_FRAME.elbow >= 0.05);
 });

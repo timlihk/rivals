@@ -12,7 +12,7 @@ import { installGtaoRect, applyGtaoRect } from './gtao_rect.js';
 import { LENS_DECL, LENS_BODY, lensUniforms } from './lens_glare.js';
 import { FILMIC_GLSL, mapContrast } from './tone_curve.js';
 import { TONE, LENS_LOOK, displayGain } from './config_camera.js';
-import { LOCAL_VERT, LOCAL_GLSL, MOMENT_GLSL, localUniforms, setLocal } from './local_exposure.js';
+import { LOCAL_VERT, LOCAL_GLSL, MOMENT_GLSL, DAY, localUniforms, setLocal } from './local_exposure.js';
 import { photoTrim } from './config_photo.js';
 
 // Draws the weapon scene over the world without clearing colour, so the weapon never clips into walls.
@@ -226,6 +226,27 @@ export function releaseTargets(list) { for (const rt of list) rt.dispose(); }
 
 const _sunView = new THREE.Vector3();
 
+// View-space normal of a pixel from the frame's depth, packed as MeshNormalMaterial packs it. Per axis the
+// neighbour whose depth continues the surface best is used (the other one lies across an edge); the sky keeps the
+// clear colour's normal. uSceneRect: the part of the depth texture the world was drawn into, in texels.
+const DEPTH_NORMAL_FS = `
+uniform highp sampler2D tDepth; uniform mat4 uInvProj; uniform vec2 uSceneRect;
+varying vec2 vUv;
+float fd(ivec2 p) { return texelFetch(tDepth, clamp(p, ivec2(0), ivec2(uSceneRect) - 1), 0).x; }
+vec3 vp(ivec2 p, float d) { vec4 v = uInvProj * vec4(vec3((vec2(p) + 0.5) / uSceneRect, d) * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+void main() {
+  ivec2 p = ivec2(vUv * uSceneRect);
+  float c0 = fd(p);
+  if (c0 >= 1.0) { gl_FragColor = vec4(0.4667, 0.4667, 1.0, 1.0); return; }
+  ivec2 dx = ivec2(1, 0), dy = ivec2(0, 1);
+  float l1 = fd(p - dx), l2 = fd(p - 2 * dx), r1 = fd(p + dx), r2 = fd(p + 2 * dx);
+  float b1 = fd(p - dy), b2 = fd(p - 2 * dy), t1 = fd(p + dy), t2 = fd(p + 2 * dy);
+  vec3 ce = vp(p, c0);
+  vec3 ddx = abs(2.0 * l1 - l2 - c0) < abs(2.0 * r1 - r2 - c0) ? ce - vp(p - dx, l1) : vp(p + dx, r1) - ce;
+  vec3 ddy = abs(2.0 * b1 - b2 - c0) < abs(2.0 * t1 - t2 - c0) ? ce - vp(p - dy, b1) : vp(p + dy, t1) - ce;
+  gl_FragColor = vec4(normalize(cross(ddx, ddy)) * 0.5 + 0.5, 1.0);
+}`;
+
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
@@ -297,6 +318,22 @@ export class ScaledGTAOPass extends GTAOPass {
       gl_FragColor = FRAGMENT_OUTPUT;`);
     installGtaoRect(this); // the desktop world scale draws it into a corner of its targets (src/gtao_rect.js)
     this.worldRect = null; // [w, h] of the world in chain pixels while the world scale is below 1, else null
+    // With depthNormals on, the normals are rebuilt from the depth the world pass already wrote
+    // (one full-screen pass at the AO's size) and the AO reads that depth too: the scene is not drawn a second time.
+    this.depthNormals = false;
+    this.depthNormalMaterial = new THREE.ShaderMaterial({
+      uniforms: { tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uSceneRect: { value: new THREE.Vector2(1, 1) } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: DEPTH_NORMAL_FS, blending: THREE.NoBlending, depthTest: false, depthWrite: false,
+    });
+  }
+  // Normals of the frame from its depth texture (the scene target's, resolved), into the AO's normal target.
+  renderDepthNormals(renderer, depth) {
+    const u = this.depthNormalMaterial.uniforms, wr = this.worldRect;
+    u.tDepth.value = depth;
+    u.uInvProj.value.copy(this.camera.projectionMatrixInverse);
+    u.uSceneRect.value.set(wr ? Math.min(wr[0], depth.image.width) : depth.image.width, wr ? Math.min(wr[1], depth.image.height) : depth.image.height);
+    this.renderPass(renderer, this.depthNormalMaterial, this.normalRenderTarget, 0x7777ff, 1.0);
   }
   // the world's rect (null = the whole target): viewports and uniforms only, the targets keep their size
   setWorldRect(wh) { this.worldRect = wh; return applyGtaoRect(this, wh); }
@@ -313,6 +350,16 @@ export class ScaledGTAOPass extends GTAOPass {
     hide.length = show.length = 0;
   }
   render(renderer, writeBuffer, readBuffer) {
+    const sceneDepth = this.depthNormals ? readBuffer.depthTexture : null;
+    if (sceneDepth) this.renderDepthNormals(renderer, sceneDepth);
+    else this.renderSceneNormals(renderer);
+    const ownDepth = this.depthTexture, gu = this.gtaoMaterial.uniforms, du = this.pdMaterial.uniforms;
+    gu.tDepth.value = du.tDepth.value = sceneDepth || ownDepth;
+    this.renderAo(renderer, readBuffer);
+  }
+  // The scene drawn again with a normal material (and its own depth): what the pass did before change 10, and
+  // still does where the frame has no depth texture to read.
+  renderSceneNormals(renderer) {
     this.overrideVisibility();
     // The normals shader never samples shadows, and hiding noAO objects (plus normal-cell
     // proxies) makes this pass unsuitable for updating the sun shadow map. Keep the shadow
@@ -333,6 +380,8 @@ export class ScaledGTAOPass extends GTAOPass {
       shadow.autoUpdate = auto; shadow.needsUpdate = needs;
       this.restoreVisibility();
     }
+  }
+  renderAo(renderer, readBuffer) {
     const u = this.gtaoMaterial.uniforms, cam = this.camera;
     u.cameraNear.value = cam.near; u.cameraFar.value = cam.far;
     u.cameraProjectionMatrix.value.copy(cam.projectionMatrix);
@@ -433,6 +482,7 @@ export function setCamera(output, finish, bloom, cfg, tier, mapId = null) {
   u.lineTex.value = lit ? bloom.up[film.streakLevel].texture : null;
   u.bloomMix.value = lit ? film.mix : 0;
   setLocal(u, lit ? bloom.down[bloom.down.length - 1].texture : null);
+  u.localDay = DAY; // the shared object: ShaderPass cloned the shader's uniforms
   u.contrast.value = mapContrast((f?.curve ?? film.curve) + photoTrim(mapId).curve);
   u.vignette.value = LENS_LOOK.vignette;
   // exposure of the display transform: Ultra's own trim, so both frames expose the same scene alike

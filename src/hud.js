@@ -19,7 +19,9 @@ import { Minimap } from './hud_minimap.js';
 import { MedalBanner } from './hud_medals.js';
 import { rulesOf } from './rules.js';
 import { rulesLabel } from './rules_ui.js';
-import { crosshairShown, ammoShown } from './hud_rules.js';
+import { crosshairShown, ammoShown, ammoLow } from './hud_rules.js';
+import { ReloadHint } from './hud_reload_hint.js';
+import { confirmQuit } from './hud_quit_confirm.js';
 import { stockFull, stockShown } from './drone_stock.js';
 import { droneTune } from './drone_rules.js';
 import { underdogOf } from './duel_underdog.js';
@@ -163,7 +165,8 @@ export class HUD {
     click('playBtn', () => (teamLike(g.settings.mode) ? $('teamOfflineBtn')?.click() : g.startMatch()));
     click('resumeBtn', () => g.resume());
     click('restartBtn', () => g.startMatch());
-    click('quitBtn', () => (g.mode !== 'duel' ? g.teamLeave() : g.toMenu())); // team play: leave the room (lobby_team.js)
+    // team play: leave the room (lobby_team.js). A running solo match asks once more first: its stars would be lost
+    click('quitBtn', () => { if (confirmQuit(g, $('quitBtn'))) (g.mode !== 'duel' ? g.teamLeave() : g.toMenu()); });
     // the controls help (src/hud_help.js builds it from src/help_data.js); reachable from the menu and pause
     this.help = new HelpView(g);
     this.coach = new HudCoach(g, this.help);
@@ -179,6 +182,7 @@ export class HUD {
     g.hudLobby = new LobbyView(g, {});
     g.hudTeam = new TeamHud(g);
     this.minimap = new Minimap(g);
+    this.reloadHint = new ReloadHint(g);
     this.syncSettings();
   }
 
@@ -527,9 +531,10 @@ export class HUD {
       this._ammo = st.ammo; this._reserve = st.reserve;
       putText($('ammoCur'), st.ammo); putText($('ammoRes'), st.reserve);
     }
-    putClass($('ammo'), 'low', drones !== null ? drones <= Math.min(2, droneTune(g).drone.perMatch / 4) : !d.melee && st.ammo <= Math.ceil(d.mag * 0.25));
+    putClass($('ammo'), 'low', drones !== null ? drones <= Math.min(2, droneTune(g).drone.perMatch / 4) : ammoLow(st, d)); // not red while the magazine is out (src/hud_rules.js)
     if (flags.ammo !== 'always') putStyle($('ammo'), 'opacity', ammoShown(flags, { now: g.time, peekAt: ar.peekAt, reloading: st.reloading, melee: d.melee }) ? 1 : 0);
     putStyle($('reload'), 'opacity', st.reloading ? 1 : 0);
+    this.reloadHint?.update(flags.markers);
     const ver = thumbVersion();
     if (this._slotsDirty(ar.slots, ar.current, ver)) {
       const ids = this._slotIds || (this._slotIds = []);

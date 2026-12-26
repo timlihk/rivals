@@ -1,7 +1,9 @@
 // The display transform of the camera layer (tunables: src/config_camera.js TONE). Scene-linear Rec.709 in,
 // display-linear Rec.709 out (the sRGB transfer follows in the pass). Steps:
 //   1. Rec.709 -> Rec.2020 -> AgX inset (compresses saturated colours so they can go to white)
-//   2. log2 encoding over [minEv, maxEv]; contrast scales the stops round mid-grey (mid-grey keeps its value)
+//   2. log2 encoding over [minEv, maxEv]; contrast scales the stops round mid-grey (mid-grey keeps its value) and,
+//      past TONE.toe.from stops under it, eases back toward TONE.toe.slope (shadowStops below): the mid-tones and
+//      the highlights keep the map's contrast, open shade is not stretched down into the sigmoid's flat foot
 //   3. AgX sigmoid (6th-order fit), look saturation in the encoded domain
 //   4. AgX outset, linearise (2.2), back to Rec.709
 //   5. hue kept: the output's chroma is turned back to the input's hue (an opponent plane), so a saturated light or
@@ -36,11 +38,19 @@ export function keepHue(src, dst, k) {
   return [m + (x * 2) / 3, m - x / 3 + y / 1.7320508, m - x / 3 - y / 1.7320508];
 }
 
-// p: { contrast, saturation, hueKeep } override TONE. rgb: scene-linear, already exposed.
+// Stops under mid-grey after the contrast, for a value d stops under it (d < 0: above mid-grey, plain contrast).
+// Down to toe.from the contrast is whole; below, each further stop counts as toe.slope + (contrast - toe.slope) /
+// (1 + e / toe.width) stops, e being the stops past toe.from. Monotonic; a contrast at or under toe.slope is left alone.
+export function shadowStops(d, contrast, toe = TONE.toe) {
+  const e = Math.max(d - toe.from, 0), ks = Math.max(contrast - toe.slope, 0);
+  return d * contrast - e * ks * (1 - 1 / (1 + e / toe.width));
+}
+
+// p: { contrast, saturation, hueKeep, toe } override TONE. rgb: scene-linear, already exposed.
 export function filmic(rgb, p = {}) {
   const t = { ...TONE, ...p }, span = t.maxEv - t.minEv, piv = (Math.log2(t.pivot) - t.minEv) / span;
   let c = mul(INSET, mul(SRGB_TO_2020, rgb.map((v) => Math.max(v, 0))));
-  c = c.map((v) => sigmoid(clamp01(piv + ((Math.log2(Math.max(v, 1e-10)) - t.minEv) / span - piv) * t.contrast)));
+  c = c.map((v) => sigmoid(clamp01(piv - shadowStops((piv - (Math.log2(Math.max(v, 1e-10)) - t.minEv) / span) * span, t.contrast, t.toe) / span)));
   const y = lum(c);
   c = c.map((v) => y + (v - y) * t.saturation);
   c = mul(R2020_TO_SRGB, mul(OUTSET, c).map((v) => Math.pow(Math.max(0, v), 2.2)));
@@ -55,7 +65,9 @@ vec3 camOpp(vec3 c) { return vec3(c.r - 0.5 * (c.g + c.b), 0.8660254 * (c.g - c.
 vec3 filmicCurve(vec3 src, float contrast, float sat, float hueK) {
   const float lo = ${f(TONE.minEv)}, span = ${f(TONE.maxEv - TONE.minEv)}, piv = ${f((Math.log2(TONE.pivot) - TONE.minEv) / (TONE.maxEv - TONE.minEv))};
   vec3 c = ${m3(INSET)} * (${m3(SRGB_TO_2020)} * max(src, 0.0));
-  c = clamp(piv + ((log2(max(c, 1e-10)) - lo) / span - piv) * contrast, 0.0, 1.0);
+  vec3 d = (piv - (log2(max(c, 1e-10)) - lo) / span) * span, e = max(d - ${f(TONE.toe.from)}, 0.0); // stops under mid-grey, and past the toe's start
+  d = d * contrast - e * max(contrast - ${f(TONE.toe.slope)}, 0.0) * (1.0 - 1.0 / (1.0 + e / ${f(TONE.toe.width)}));
+  c = clamp(piv - d / span, 0.0, 1.0);
   vec3 x2 = c * c, x4 = x2 * x2;
   c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
   float y = dot(c, vec3(0.2126, 0.7152, 0.0722));

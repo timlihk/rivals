@@ -12,7 +12,10 @@ const { easy, normal, hard } = DIFFICULTY;
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 
 test('difficulty presets keep their keys and labels and are ordered', () => {
-  assert.deepEqual(Object.keys(DIFFICULTY), ['easy', 'normal', 'hard']);
+  assert.deepEqual(Object.keys(DIFFICULTY), ['trainee', 'easy', 'normal', 'hard']);
+  const tr = DIFFICULTY.trainee; // the level under Rookie (2026-12-26): slower and weaker in every number a new player feels
+  assert.equal(tr.label, 'TRAINEE'); assert.equal(tr.rank, 'ROOKIE');
+  assert.ok(tr.reaction > easy.reaction && tr.turn < easy.turn && tr.aimSigma > easy.aimSigma && tr.dmgMul < easy.dmgMul && tr.missFirst > easy.missFirst && tr.burstPause[0] > easy.burstPause[0]);
   assert.deepEqual([easy.label, normal.label, hard.label], ['ROOKIE', 'VETERAN', 'ELITE']);
   assert.ok(easy.notice > normal.notice && normal.notice > hard.notice);
   assert.ok(easy.aimSigma > normal.aimSigma && normal.aimSigma > hard.aimSigma);

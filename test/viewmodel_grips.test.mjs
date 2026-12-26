@@ -22,17 +22,18 @@ test('revolver: builder arrays are replaced, never edited', () => {
   assert.equal(out.grip.l, 'support');
 });
 
-test('revolver ADS: the grip hand is at least 45 cm out and 9 cm under the sight line', () => {
+test('revolver ADS: the grip hand is 30 to 40 cm out and 9 cm under the sight line', () => {
   const w = applyGrips(builder(), 'revolver'), SIGHT_Y = 0.0255, h = w.hands.r;
   const y = h[1] - SIGHT_Y, z = h[2] + w.adsZ;
-  assert.ok(-z >= 0.45, `eye distance ${-z}`);
+  // at full arm's length the gun was tiny between two forearms; nearer than 30 cm the gloves fill the bottom of the view
+  assert.ok(-z >= 0.3 && -z <= 0.42, `eye distance ${-z}`);
   assert.ok(-y >= 0.09, `below the sight line ${-y}`);
 });
 
-test('revolver hip: carried high enough that both hands and wrists are in the picture', () => {
+test('revolver hip: upright, right of the middle, the support hand cupped under the strong hand', () => {
   const w = applyGrips(builder(), 'revolver');
-  const hand = w.hands.r[1] + w.hip[1]; // height of the trigger hand's grip point against the eye (m)
-  assert.ok(hand > -0.12 && hand < -0.05, `hand height at the hip ${hand}`);
-  assert.ok(w.hipRot[1] > 0.1 && w.hipRot[2] > 0.1, 'muzzle in and canted, so the hold is seen from its side');
-  assert.equal(FP_GRIPS.revolver.hands.r.shift[1], FP_GRIPS.revolver.hands.l.shift[1]); // both hands move together
+  assert.ok(w.hip[0] > 0.05 && w.hip[0] < 0.13, 'a little right of the middle');
+  assert.ok(Math.abs(w.hipRot[1]) < 0.1 && Math.abs(w.hipRot[2]) < 0.1, 'upright and pointing down range, not canted across the view');
+  assert.ok(w.hands.l[1] < w.hands.r[1] - 0.01, 'the support hand is lower than the strong hand, not beside it');
+  assert.ok(w.hands.l[10] < -0.3, 'its palm is turned up under the grip');
 });

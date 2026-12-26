@@ -1,6 +1,6 @@
 // The Peak: nothing drawn above the summit plaza (y = 16) hangs in the air. Every drawn piece at plaza level
 // and above must touch (within 5 cm) a chain of pieces or colliders that reaches down to the plaza or below:
-// a floor, a wall, a beam, a hanger rod. Regression for the owner's report of boxes floating on top of the
+// a floor, a wall, a beam, a hanger rod. Regression for a report of boxes floating on top of the
 // West Lookout (the brass marker on the Top Viewing Deck hung 1 m over the open deck), and for the fittings
 // found by the same audit (shed signs, sprinkler mains, tram grab rails, the lookout sign).
 import test from 'node:test';

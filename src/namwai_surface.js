@@ -185,15 +185,18 @@ vec2 q=nwPos.xz; float bare=nwS.b;
 vec4 nf=texture2D(nwField,(q-nwSiteXf.xy)*nwSiteXf.zw);
 float n1=nf.g,n2=nf.b,n3=pn(q*23.),n4=pn(q*90.);
 float eg=pf(q*2.6+5.)-.5;
-float grass=ss(.43,.55,(1.-bare)+(n1-.5)*.55+(n2-.5)*.25+.16*eg)*(1.-.85*ss(.58,.64,n1+.2*(n2-.5)+.10*eg));
+float blade=pn(q*V2(41.,47.))*pn(q*V2(57.,39.)+5.);
+// Where turf meets soil and soil meets concrete the border is a line with a ragged edge (tufts over the soil,
+// soil washed over the slab's edge), not a metre of one fading into the other.
+float rag=(.10*(n3-.5)+.16*(blade*3.-.7))*nwNear;
+float grass=ss(.465,.515,(1.-bare)+(n1-.5)*.55+(n2-.5)*.25+.16*eg+rag)*(1.-.85*ss(.595,.625,n1+.2*(n2-.5)+.10*eg+.5*rag));
 vec3 soil=mix(V3(.105,.074,.046),V3(.275,.215,.145),.25+.55*n2+.2*n1);
 float peb=ss(.78,.86,n4)*nwNear; soil=mix(soil,V3(.33,.31,.27),peb*.7);
-float conc=ss(.47,.56,bare+.18*eg+.05*(n3-.5));
+float conc=ss(.505,.53,bare+.18*eg+(.08*(n3-.5)+.05*(n4-.5))*nwNear);
 vec3 apron=V3(.49,.48,.44)*(.80+.28*n1)*(.86+.24*n3)*(1.-.18*ss(.55,.80,n2));
 vec2 aj=abs(fract(q/3.2+.5)-.5)*3.2; apron*=1.-.38*(1.-ss(.008,.014+nwPix,min(aj.x,aj.y)));
 apron*=1.-.45*nwCrack(q*.55+7.,ss(.48,.74,n2))*nwNear;
 soil=mix(soil,apron,conc);
-float blade=pn(q*V2(41.,47.))*pn(q*V2(57.,39.)+5.);
 vec3 turf=mix(V3(.032,.056,.016),V3(.092,.122,.038),.3+.7*n1);
 turf=mix(turf,V3(.18,.15,.065),.55*ss(.45,.75,n1+.3*(n3-.5)));
 turf*=.55+1.5*blade;` + NW_TURF + `
@@ -237,7 +240,7 @@ nwHt+=.0009*ring*wb.x;
 }else{
 vec2 q=nwPos.xz; float bare=nwS.b;
 float n1=pf(q*.33+3.),n2=pf(q*1.9),n3=pn(q*23.),n4=pn(q*90.);
-float grass=ss(.38,.60,(1.-bare)+(n1-.5)*.55+(n2-.5)*.25)*(1.-.85*ss(.56,.66,pf(q*.41+23.)+.2*(n2-.5)));
+float grass=ss(.44,.54,(1.-bare)+(n1-.5)*.55+(n2-.5)*.25+.08*(n3-.5)*nwNear)*(1.-.85*ss(.58,.64,pf(q*.41+23.)+.2*(n2-.5)));
 vec3 soil=mix(V3(.105,.074,.046),V3(.275,.215,.145),.25+.55*n2+.2*n1);
 float peb=ss(.78,.86,n4)*nwNear; soil=mix(soil,V3(.33,.31,.27),peb*.7);
 soil=mix(soil,V3(.33,.31,.26),.35*ss(.55,.9,bare)*ss(.4,.7,pf(q*.8+11.)));
@@ -428,8 +431,34 @@ base*=(1.-.5*bund*fld)*(1.-.8*hedge*fld);
 float rill=ss(.42,.5,pf(q*V2(.5,.11)+2.))*mud;
 BL(V3(.135,.115,.085)*(.75+.5*m3),mud*.9);
 BL(V3(.34,.31,.24),ss(.02,.10,h)*ss(.34,.16,h)*.7);
+// The flats between the village road and the bay (Nam Wai only): low open ground is a marsh. Drifts of dry
+// reed and sedge over the green, dark wet hollows, and standing water in the lowest of them, which takes the
+// sky: seen from the road it was one olive sheet from the fence to the horizon.
+float pool=0.,ruff=.07;
+if(nwV>.5){
+// open: grass and marsh, as against the wooded slopes (both are "green" here; the wood's vertex colour is darker)
+float open=green*ss(.31,.36,vColor.g),mid=1.-ss(.10,.70,nwPix),fin=1.-ss(.02,.16,nwPix);
+// tussocks and bare patches at the scale of a stride, for as far as a pixel can show them
+base*=mix(1.,.50+1.0*pf(q*1.3+3.),mid*green)*mix(1.,.72+.56*pn(q*6.1),fin*green);
+BL(V3(.135,.112,.050)*(.6+.8*m3),open*ss(.52,.70,pf(q*.21+V2(7.,1.))+.3*(m3-.5))*.6);
+float msh=open*ss(3.6,2.0,h+1.1*(m1-.5))*ss(.93,.985,nwN.y)*(1.-mud);
+if(msh>.01){
+// the hollows run east to west, across the view from the road, so their water shows as long slivers of sky
+vec2 mq=q*V2(.030,.074); float w1=pf(mq+V2(11.,3.)),w2=pf(mq*3.1+V2(5.,17.)),pv=w1*.62+w2*.38+.03*(m3-.5);
+float reed=ss(.46,.54,pf(q*V2(.07,.12)+V2(2.,9.))+.30*(m2-.5))*msh;
+BL(V3(.185,.140,.058)*(.55+.9*m2)*mix(1.,.55+1.5*fb,nwNear),reed*.9);
+BL(V3(.016,.030,.011)*(.7+.6*m3),ss(.455,.535,pv)*(1.-reed*.6)*msh*.85);
+float rim=ss(.515,.548,pv)*msh;
+BL(V3(.050,.041,.029)*(.7+.6*m3),rim*.92);
+pool=ss(.548,.560,pv)*msh*ss(2.1,1.5,h);
+// open water takes the sky; mats of weed lie on parts of it and wind ruffles others, so it is not one sheet
+float weed=ss(.52,.66,pf(q*V2(.9,1.6)+3.))*ss(.575,.552,pv);
+BL(V3(.010,.016,.015),pool);
+BL(V3(.040,.064,.020)*(.7+.6*m3),pool*weed*.85);
+ruff=mix(.05+.22*ss(.42,.68,pf(q*V2(.06,.21)+V2(nwTime*.012,5.))),.7,weed);
+}}
 dC.rgb=base;
-nwFilm=mud*.5; nwRough=mix(.95,mix(.62,.16,rill),mud);`,
+nwFilm=max(mud*.5,pool); nwRough=mix(mix(.95,mix(.62,.16,rill),mud),ruff,pool);`,
   hill: `
 float ha=atan(nwPos.z,nwPos.x)*nwP.y; vec2 q=V2(ha,nwPos.y)*.011;
 vec2 sd=V2(dot(normalize(nwSun.xz),V2(-sin(ha/nwP.y),cos(ha/nwP.y))),.7)*.055;

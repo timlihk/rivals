@@ -89,7 +89,7 @@ export const AMMO_PEEK = 2; // s the ammo counter stays after a reload, a weapon
 // The AI's damage scale per difficulty (DIFFICULTY key) under Realistic, in place of the difficulty's own dmgMul
 // (0.34 / 0.53 / 0.9): ROOKIE and VETERAN bots hit softer, ELITE at full Realistic damage. Design decision
 // 2026-12-09, option B2 of the design notes.
-export const REAL_BOT_DMG = Object.freeze({ easy: 0.55, normal: 0.75, hard: 1 });
+export const REAL_BOT_DMG = Object.freeze({ trainee: 0.4, easy: 0.55, normal: 0.75, hard: 1 });
 
 // botDmgMul: null = each difficulty's own dmgMul (src/config.js DIFFICULTY), else a table by difficulty key.
 export const RULE_PRESETS = Object.freeze({

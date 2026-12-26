@@ -17,7 +17,7 @@ import { TdmHudPart } from './mode_tdm_hud.js';
 import { TdmEndPart } from './mode_tdm_end.js';
 import { applyKill } from './tdm_rules.js';
 import { teamSpawnSet } from './maps.js';
-import { createCoop, startWave, clearWave, addKill, stepMen, stepRest, stepWon, over, manOf, mergeBest, PHASE } from './coop_rules.js';
+import { createCoop, startWave, clearWave, addKill, stepMen, stepRest, stepWon, over, manOf, riseHp, mergeBest, PHASE } from './coop_rules.js';
 import { stepBeacon } from './coop_beacon.js';
 import { planWave, aliveMax, leaderBackup } from './coop_waves.js';
 import { sizeSoldier } from './coop_looks.js';
@@ -111,7 +111,7 @@ export class CoopPart {
   _coopGuestClock(st, dt) {
     const men = Object.fromEntries(Object.entries(st.men).map(([id, m]) => [id, m.by ? { ...m, prog: Math.min(0.99, m.prog + dt / COOP.reviveTime) } : m]));
     const b = st.beacon, B = COOP.beacon, beacon = b && !b.done && b.in ? { ...b, charge: Math.min(0.999, b.charge + (Math.min(B.rate, b.in) * dt) / B.need) } : b;
-    return { ...st, men, beacon, clock: Math.max(0, st.clock - dt), stand: st.stand > 0 ? Math.max(0.05, st.stand - dt) : 0 };
+    return { ...st, men, beacon, clock: Math.max(0, st.clock - dt), stand: st.stand > 0 ? Math.max(0.05, st.stand - dt) : 0, again: st.again > 0 ? Math.max(0.05, st.again - dt) : 0 };
   }
 
   _coopTick(dt) {
@@ -224,7 +224,7 @@ export class CoopPart {
       if (!(manOf(D.st, c.id).wait > 0) || !this.roster.isMine(c.id)) continue;
       D.at = { id: c.id, p: this._coopRise(c) };
       this._tdmSpawnAt(c, this._tdmPickSpawn(c));
-      if (D.st.phase === PHASE.fight) c.ent.hp = COOP.reviveHp;
+      if (D.st.phase === PHASE.fight) c.ent.hp = riseHp(manOf(D.st, c.id)); // 70 helped up, 50 by the second chance
     }
   }
 
@@ -313,7 +313,7 @@ export class CoopPart {
     if (!up) { this._coopDownCard(); return; }
     D.at = { id: c.id, p: this._coopRise(c) };
     this._tdmRespawn();
-    if (D.st.phase === PHASE.fight) c.ent.hp = COOP.reviveHp;
+    if (D.st.phase === PHASE.fight) c.ent.hp = riseHp(manOf(D.st, c.id)); // 70 helped up, 50 by the second chance
   }
 
   // down, with nothing to do but watch: the weapon for the next time up can be changed (the team modes' card

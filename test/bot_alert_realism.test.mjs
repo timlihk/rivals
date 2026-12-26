@@ -184,6 +184,7 @@ test('hit reactions: flinch aim disturbance, unseen hit delay/error, and cover b
     suppression: 0, inCover: false, huntLeft: 0, retreated: true, far: false, exposedT: 0, burstsDone: 0, underUnseenFire: false,
   };
   for (const diff of Object.values(DIFFICULTY)) {
+    if (diff.label === 'TRAINEE') { assert.equal(chooseGoal(baseCtx, diff, 'engage'), 'engage', 'the Trainee stays where a new player can see it (cover 0.6)'); continue; }
     assert.equal(chooseGoal(baseCtx, diff, 'engage'), 'cover', `${diff.label} breaks LOS to cover when badly hurt`);
   }
 });

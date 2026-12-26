@@ -1,7 +1,7 @@
 // Headless Co-op Survival on a real map: the mode's own code (src/mode_coop.js mixed into a stub game: waves, arrivals,
 // falls, revives, score, end) with the real bots, nav and collision (bot_sim.mjs) and hitscan damage (hold_sim.mjs).
 // The human players are played by bots too (blue, `skill`), so the numbers say how a player of that strength fares.
-//   playCoop(key, opts) -> { wave, score, seconds, over, revives, fell, moved, waves: [{ n, kind, size, secs }], ... }
+//   playCoop(key, opts) -> { wave, score, seconds, over, won (the mission), chances (second chances used), revives, fell, moved, waves: [{ n, kind, size, secs }], ... }
 // opts: seconds (default 600), seed, skill ('easy' | 'normal' | 'hard'), humans (1..4), base (the waves' difficulty),
 //       god (players cannot fall), onTick({ g, D })
 import { build, simulation, seedRandom } from './bot_sim.mjs';
@@ -12,7 +12,7 @@ import { TdmLifePart } from '../../src/mode_tdm_life.js';
 import { CoopPart } from '../../src/mode_coop.js';
 import { DIFFICULTY } from '../../src/config.js';
 import { COOP } from '../../src/config_coop.js';
-import { PHASE } from '../../src/coop_rules.js';
+import { PHASE, manOf, riseHp } from '../../src/coop_rules.js';
 
 const noop = () => {};
 const worlds = new Map();
@@ -82,7 +82,7 @@ export function playCoop(key, opts = {}) {
     for (const c of g.roster.list) {
       if (c.team !== 0 || c.kind !== 'remote' || c.ent.alive || !(D.st.men[c.id]?.wait > 0)) continue;
       g._tdmSpawnAt(c, g._coopRise(c)); // its own page would stand it up
-      if (D.st.phase === PHASE.fight) c.ent.hp = COOP.reviveHp;
+      if (D.st.phase === PHASE.fight) c.ent.hp = riseHp(manOf(D.st, c.id));
     }
     g._tdmLifeFrame(dt);
     g.squad.update(dt);
@@ -97,5 +97,5 @@ export function playCoop(key, opts = {}) {
     for (const c of g.roster.list) if (c.team === 0) { if (!c.ent.alive && !down.get(c.id)) out.fell++; down.set(c.id, !c.ent.alive); }
     if (opts.onTick) opts.onTick({ g, D });
   }
-  return { ...out, wave: D.st.wave, score: D.st.score, revives: D.st.revives, over: !!g.tdm.over, seconds: Math.round(g.time), left: D.st.left, phase: D.st.phase, log: D.log };
+  return { ...out, wave: D.st.wave, score: D.st.score, revives: D.st.revives, won: !!D.st.won, chances: D.st.chance || 0, over: !!g.tdm.over, seconds: Math.round(g.time), left: D.st.left, phase: D.st.phase, log: D.log };
 }

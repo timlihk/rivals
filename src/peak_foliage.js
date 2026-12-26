@@ -16,6 +16,7 @@ import { realGlsl } from './peak_materials.js';
 import { bindSurfaces } from './peak_real_state.js';
 import { SURFACES } from './peak_real_config.js';
 import { WX_UNIFORMS } from './weather_surface.js';
+import { treeQueue } from './tree_models.js';
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -527,13 +528,26 @@ export function setPeakLeafMaps(maps) {
   }
 }
 
+// The trees a player stands under (the plaza and terrace planters, the terrace corners) are scanned model trees on
+// the high and ultra tiers when their pack is in (src/tree_models.js): budget in triangles, the height a planter
+// tree of scale 1 stands to and how far its crown may reach. Past the budget, on the lighter tiers and on the
+// single-file page they are the trees built from leaf cards, as before.
+export const PEAK_NEAR_TREES = Object.freeze({ budget: 120000, height: 8.0, reach: 4.1 });
+
+// A planter's clipped planting: layers of sprays, grid step and clump radius in metres, cards asked for per clump.
+export const PEAK_HEDGE = Object.freeze({ layers: 3, step: 0.23, r: 0.2, n: 4 });
+
 export function makePeakFlora(seed = 53) {
-  const F = createFlora({ fine: true });
+  const F = createFlora({ fine: true }), near = treeQueue(PEAK_NEAR_TREES.budget);
   let s = seed >>> 0;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   return {
     F,
     add(kind, x, y, z, scale = 1, turn = 0) {
+      if (kind === 'near') {
+        if (near.want('upright', x, y - 0.05, z, PEAK_NEAR_TREES.height * scale, turn, PEAK_NEAR_TREES.reach * scale)) return;
+        kind = 'broad';
+      }
       if (kind === 'broad') {
         const h = 2.2 + 1.2 * scale + rnd() * 0.4, R = 2.9 * scale + rnd() * 0.4;
         F.tree('broad', x, y, z, Math.abs(turn) + 1, h, R, 0.23 * scale);
@@ -556,7 +570,20 @@ export function makePeakFlora(seed = 53) {
         F.puff('broad', x, y + h + R * 0.15, z, R, R * 0.65, R, 10, rnd, { tone: 0.72 + 0.24 * rnd(), wind: 0.65, card: 0.56 });
       }
     },
+    // A planter's shrubs as one low clipped mass (x0..x1, z0..z1, from y0 up to y1): layers of small sprays of the
+    // shrub leaves, the lower ones darker, shaded from the middle of the bed. (One loose shrub of half-metre leaf
+    // cards stood here, at eye level a metre from the walk: the cards showed as cards.)
+    hedge(x0, x1, z0, z1, y0, y1) {
+      const C = [(x0 + x1) / 2, y0 - 0.3, (z0 + z1) / 2], H = PEAK_HEDGE, j = (k) => (rnd() - 0.5) * k;
+      for (let l = 0; l < H.layers; l++) {
+        const t = (l + 0.6) / H.layers, y = y0 + (y1 - y0) * t;
+        for (let x = x0; x <= x1 + 1e-3; x += H.step) for (let z = z0; z <= z1 + 1e-3; z += H.step) {
+          F.puff('shrub', x + j(H.step), y + j(0.1), z + j(H.step), H.r, H.r * 0.7, H.r, H.n, rnd, { centre: C, card: 0.8, wind: 0.45, tone: (0.5 + 0.5 * t) * (0.85 + 0.25 * rnd()) });
+        }
+      }
+    },
     flush(b) {
+      near.flush(b);
       F.flush({ add: (mat, geo) => b.add(mat.alphaTest > 0 ? peakLeaf(mat) : / bark$/.test(mat.name) ? peakBark(mat) : mat, geo) });
     },
   };

@@ -15,6 +15,7 @@ import { bakeSite } from './namwai_site.js';
 import { NW_U, packNamwaiFar } from './namwai_mats.js';
 import { NW_SUN } from './namwai_sky.js';
 import { floraOf, scatterGrass } from './namwai_flora.js';
+import { plantMarsh, MARSH } from './namwai_marsh.js';
 import './namwai_weather.js';
 import './namwai_spawns.js';
 
@@ -70,6 +71,8 @@ export function buildNamWai(b, M, D) {
   buildBackdrop(b, M, L);
   buildEdges(b, M, L);
   scatterGrass(floraOf(L), L, L.site);
+  const tier = globalThis.__game?.qualityLevel;
+  plantMarsh(L, tier === 'tablet' || tier === 'low' ? MARSH.tablet : 1);
   floraOf(L).flush(b);
   packNamwaiFar(b);
   stampSpawns(b.colliders);

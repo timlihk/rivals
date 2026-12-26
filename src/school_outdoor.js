@@ -8,7 +8,7 @@ import { scPlanter, scBench, scVending, scNotice, scStore, scHoop, scBus, scPavi
 import { signFace, wallSign } from './school_signs.js';
 import { buildHallTrim } from './school_halltrim.js';
 import { coverBlock } from './school_geo_out.js';
-import { SC_Y, SC_LOOP, SC_WELLS, SC_PAVILION, SC_COURT, SC_HALL, SC_BASE_STORE, SC_BASE_SHED, SC_BASE_PUMP, SC_HALL_SCREEN, SC_NOTICE_EAVE } from './school_config.js';
+import { SC_Y, SC_LOOP, SC_WELLS, SC_PAVILION, SC_COURT, SC_HALL, SC_BASE_STORE, SC_BASE_SHED, SC_BASE_PUMP, SC_HALL_SCREEN, SC_NOTICE_EAVE, SC_STORE_FRONT } from './school_config.js';
 import { SURFACE } from './config_surface.js';
 
 const { low: Y0, court: Y1, mid: Y2, top: Y3 } = SC_Y;
@@ -204,6 +204,11 @@ function lowerDeck(b, P, M, foliage) {
   both((s) => {
     const [a, c, sz0, sz1, sh] = SC_BASE_STORE, q0 = s < 0 ? a : -c, q1 = s < 0 ? c : -a;
     scStore(b, P, (q0 + q1) / 2, Y1, (sz0 + sz1) / 2, q1 - q0, sz1 - sz0, sh, 1);
+    // The store's outer wall is what every team spawn of this terrace looks at from 3 to 10 m: a clipped hedge in a
+    // low planter along its south half and a bench by the door, clear of the door, the cupboard and the spawn marks.
+    const [pw, pz0, pz1, bz] = SC_STORE_FRONT, wx = s < 0 ? a : -a;
+    scPlanter(b, P, foliage, wx + s * (pw / 2 + 0.04), Y1, (pz0 + pz1) / 2, pw, pz1 - pz0, 0.55, 'shrub');
+    scBench(b, P, wx + s * 0.42, Y1, bz, 1.8, 'z');
   });
   scPavilion(b, P, -3, 3, 29.5, 41.6, Y0, 3.4, 0.01);   // closed pool-deck store in the middle
   scNotice(b, P, M, 0, Y0, 29.35, 5.4, 'x', P.retain, SC_NOTICE_EAVE.walled);   // its north face stands flush on the pool-deck store

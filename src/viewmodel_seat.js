@@ -52,7 +52,16 @@ export function carryHip(w) {
   if (!carried(w)) return w.hip;
   const own = ownCarry(w);
   const b = w.serviceId || w.hip[2] < FP_CARRY.far ? null : FP_CARRY.builtin;
-  return w.hip.map((v, i) => v + FP_CARRY.shift[i] + (b ? b[i] : 0) + (own && own.shift ? own.shift[i] : 0));
+  return reachHip(w.hip.map((v, i) => v + FP_CARRY.shift[i] + (b ? b[i] : 0) + (own && own.shift ? own.shift[i] : 0)), w.hands);
+}
+// A hip carry brought back toward the eye until both hands are within reach (FP_CARRY.depth); hands: the poses on the
+// gun (their grip points' z is what counts). Returns hip itself when nothing is out of reach.
+export function reachHip(hip, hands, D = FP_CARRY.depth) {
+  const r = hands.r ? hip[2] + hands.r[2] : null, l = hands.l ? hip[2] + hands.l[2] : null;
+  let back = r !== null && r < D.trigger ? D.trigger - r : 0;
+  if (l !== null && l + back < D.support) back = D.support - l;
+  if (r !== null) back = Math.min(back, Math.max(0, D.near - r));
+  return back > 1e-6 ? [hip[0], hip[1], hip[2] + back] : hip;
 }
 // ... and its rotation [pitch, yaw, roll] (rad).
 export function carryRot(w) {

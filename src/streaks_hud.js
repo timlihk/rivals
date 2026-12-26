@@ -21,6 +21,16 @@ const css = `
 #ksHud[hidden],#ksWarn[hidden],#ksHint[hidden],#ksNote[hidden]{display:none}
 `;
 
+// The "reward ready · press T" line does not sit there all match: it shows for `show` s when a reward becomes
+// ready, then for `pulse` s every `every` s and when a co-op wave starts. show: Infinity = always, as before.
+export const READY_LINE = Object.freeze({ show: 6, every: 30, pulse: 2 });
+/** Is the ready line shown? age: s since the reward became ready; nudge: s since the last wave start (or Infinity). */
+export function readyShown(age, nudge = Infinity, R = READY_LINE) {
+  if (!(age >= 0)) return false;
+  if (age < R.show || (nudge >= 0 && nudge < R.pulse)) return true;
+  return R.every > 0 && (age - R.show) % R.every >= R.every - R.pulse;
+}
+
 // o: { on, row: { n, t3, t5 }, mode: null | 'call' | 'sentry', warn: null | 'enemy' | 'ally', bad: '' | 'badSpot' | 'tooFar', touch,
 //      key: the bound reward key's short name }
 export function hudModel(o) {
@@ -33,7 +43,7 @@ export function hudModel(o) {
   const warn = o.warn === 'enemy' ? st('incoming') : o.warn === 'ally' ? st('friendly') : '';
   return {
     show: true, count: st('streak') + ' ' + row.n, pips, ready: ready ? ready + both : '', press: ready ? st('press', { key }) : '',
-    hint: hint && o.bad ? st(o.bad) + ' · ' + hint : hint, warn, ally: o.warn === 'ally',
+    hint: hint && o.bad ? st(o.bad) + ' · ' + hint : hint, warn, ally: o.warn === 'ally', wave: o.wave | 0,
   };
 }
 
@@ -44,7 +54,7 @@ export function createStreakHud(doc) {
   const box = node('div', 'ksHud', doc.body), count = node('span', '', box), pipRow = node('span', '', box), ready = node('b', '', box);
   const pips = Array.from({ length: STREAK.tier5 }, () => node('i', '', pipRow));
   const warn = node('div', 'ksWarn', doc.body), hint = node('div', 'ksHint', doc.body), note = node('div', 'ksNote', doc.body);
-  let noteUntil = 0, last = '';
+  let noteUntil = 0, last = '', readyText = '', readyAt = 0, wave = 0, waveAt = -Infinity, lit = null;
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
   for (const el of [box, warn, hint, note]) el.hidden = true;
   return {
@@ -56,16 +66,21 @@ export function createStreakHud(doc) {
         if (m.show) {
           count.textContent = m.count;
           pips.forEach((p, i) => { p.className = (m.pips[i].on ? 'on ' : '') + m.pips[i].mark; });
-          ready.textContent = m.ready ? m.ready + ' · ' + m.press : '';
-          box.classList.toggle('ready', !!m.ready);
+          const text = m.ready ? m.ready + ' · ' + m.press : '';
+          if (text !== readyText) { readyText = text; readyAt = now; lit = null; } // a reward became ready (or another one): show it afresh
+          if ((m.wave | 0) !== wave) { wave = m.wave | 0; waveAt = now; }
         }
         set(hint, m.show ? m.hint : '');
         set(warn, m.show ? m.warn : '');
         warn.classList.toggle('ally', !!m.ally);
       }
+      if (m.show) {
+        const on = !!readyText && readyShown(now - readyAt, now - waveAt);
+        if (on !== lit) { lit = on; ready.textContent = on ? readyText : ''; box.classList.toggle('ready', on); }
+      }
       if (!note.hidden && now > noteUntil) note.hidden = true;
     },
     note(text, now, secs = 3) { set(note, text); noteUntil = now + secs; },
-    hide() { last = ''; for (const el of [box, warn, hint, note]) el.hidden = true; },
+    hide() { last = ''; readyText = ''; lit = null; for (const el of [box, warn, hint, note]) el.hidden = true; },
   };
 }

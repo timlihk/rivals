@@ -10,6 +10,10 @@ import { FRAMES, className } from './damage_marks.js';
 import { makeRnd } from './destruct_fx.js';
 import { tierCap } from './config_fx_tablet.js';
 import { TILE } from './fx_atlas.js';
+import { chunkOf } from './struct_geo.js';
+
+// damage class -> the structural class whose broken pieces it throws (metal and earth keep the plain bits)
+const SOLID = { render: 'render', brick: 'brick', concrete: 'concrete', tile: 'tile', paving: 'concrete', stone: 'concrete', wood: 'wood' };
 
 const DB = DAMAGE.debris, DU = DAMAGE.dust, B = DAMAGE.blast;
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -32,6 +36,11 @@ export class DamageDebris {
     const n = Math.round(tierCap(DB.perBlast, q, DB.perBlast.tablet) * power * (cls === 'metal' ? 0.3 : 1));
     const rnd = makeRnd(rec.seed * 2654435761 + 0x9e37), F = FRAMES[rec.f];
     const floor = rec.f === 2 ? rec.y : rec.y - 3;
+    // masonry and timber leave real pieces: broken stones, bricks and plates in the wall's core colour that stay
+    // as rubble (src/struct_chunks.js), not boxes in the colour of its paint
+    const view = this.game.destruct?.struct?.view, solid = SOLID[cls];
+    const ground = view && solid && this.game.physics?.groundY ? this.game.physics.groundY(rec.x + F.n[0] * 0.5, rec.y + 0.3, rec.z + F.n[2] * 0.5) : floor;
+    if (view && solid) view.chunks.tier((t) => tierCap(t, q, t.tablet));
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * rec.r * 0.7;
       const ou = Math.cos(a) * rr, ov = Math.sin(a) * rr;
@@ -41,6 +50,12 @@ export class DamageDebris {
       _v.addScaledVector(_u.fromArray(F.u), (rnd() - 0.5) * 2 * side).addScaledVector(_s.fromArray(F.v), (rnd() - 0.5) * 2 * side);
       _v.y += rnd() * DB.up;
       const k = DB.size[0] + Math.pow(rnd(), 2.2) * (DB.size[1] - DB.size[0]) * Math.min(1, power + 0.2);
+      if (view && solid) {
+        const [kind, half, of] = chunkOf(solid, k, rnd);
+        view.chunks.throw(kind, _p, _v, half, view._colour(solid, rnd, 0.8 + rnd() * 0.35, of, null), ground, 0, rnd);
+        this.thrown++;
+        continue;
+      }
       const size = cls === 'wood' ? new THREE.Vector3(k * 0.35, k * 0.25, k * 2.4) : cls === 'paving' || cls === 'tile' ? new THREE.Vector3(k * 1.3, k * 0.45, k) : new THREE.Vector3(k, k * (0.6 + rnd() * 0.4), k * (0.7 + rnd() * 0.5));
       fx.addDebris(_p, _v, size, this._colour(cls, look, rnd), DB.life[0] + rnd() * (DB.life[1] - DB.life[0]), floor, rnd);
       this.thrown++;

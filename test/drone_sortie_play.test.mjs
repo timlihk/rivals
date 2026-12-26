@@ -126,6 +126,11 @@ test('warnings: the most urgent line wins; Realistic keeps only the pilot\'s own
   assert.equal(pickAlert({ ...p, body: true, low: 2 }).key, 'dronesBodyHit');
   assert.equal(pickAlert({ ...p, low: 2, left: 3.2 }).n, 4);
   assert.equal(pickAlert({ ...p, low: 1 }).key, 'dronesLow');
+  // the two lines that say RECALL carry the key to press; on touch there is none to name
+  assert.equal(pickAlert({ ...p, low: 2, recallKey: 'RIGHT-CLICK' }).hint, 'RIGHT-CLICK');
+  assert.equal(pickAlert({ ...p, body: true, recallKey: 'X' }).hint, 'X');
+  assert.equal(pickAlert({ ...p, low: 2 }).hint, '');
+  assert.equal(pickAlert({ ...p, low: 1, recallKey: 'X' }).hint, undefined);
   assert.equal(pickAlert({ ...p, markers: true, near: at }).at, null, 'no arrow while looking through the drone');
 });
 

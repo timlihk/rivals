@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { withAO } from './materials.js';
 import { boxGeo, cylGeo, rodGeo, place } from './geo.js';
 import { oceanparkGround, pairs } from './oceanpark_ground.js';
+import { parkedCabins } from './oceanpark_station_hall.js';
 import { stationHall } from './oceanpark_station.js';
 import { OP_RIDES as R, OP_STATION as S, OP_FAR } from './oceanpark_config.js';
 import { castsIntoPlay } from './oceanpark_far.js';
@@ -100,10 +101,11 @@ export function buildCableway(b, M, P, hgt, far = b) {
       '#ifdef USE_INSTANCING\nvWPosAO = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWPosAO = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif'
     );
   });
-  const mesh = new THREE.InstancedMesh(cabinGeo(), mat, count);
+  // ... plus the out-of-service cabins standing in the station hall (fixed instances after the moving ones)
+  const parked = parkedCabins(H), mesh = new THREE.InstancedMesh(cabinGeo(), mat, count + parked.length);
   const cTmp = new THREE.Color();
-  for (let k = 0; k < count; k++) {
-    const t = CABIN_TINTS[k % CABIN_TINTS.length];
+  for (let k = 0; k < count + parked.length; k++) {
+    const t = CABIN_TINTS[(k < count ? k : (k - count) * 3) % CABIN_TINTS.length]; // parked: blue, green
     cTmp.setRGB(t[0], t[1], t[2]);
     mesh.setColorAt(k, cTmp);
   }
@@ -124,11 +126,12 @@ export function buildCableway(b, M, P, hgt, far = b) {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false; mesh.castShadow = OP_FAR.gondolaShadow; mesh.matrixAutoUpdate = false;
   place2(0);
+  parked.forEach((c, i) => mesh.setMatrixAt(count + i, m4.compose(pos.set(c.x, c.y, c.z), q.setFromAxisAngle(up3, c.ry), one)));
   // The desktop detail layer (doors, grip, yoke) shares the cabins' matrices and tints; whichever of the
   // two draws in a pass moves both (the clock moves microseconds between them), so they never part.
   const trim = parkTrim(mat);
   trim.userData.noMirror = true; // too small to show in the lagoon's low-resolution reflection
-  const detail = new THREE.InstancedMesh(cabinDetailGeo(), trim, count);
+  const detail = new THREE.InstancedMesh(cabinDetailGeo(), trim, count + parked.length);
   detail.userData.noAO = true; // not drawn again in the screen-space AO normal pass
   detail.instanceMatrix = mesh.instanceMatrix; detail.instanceColor = mesh.instanceColor;
   detail.frustumCulled = false; detail.castShadow = false; detail.matrixAutoUpdate = false;

@@ -473,7 +473,7 @@ export function centralMaterial(M, plain = false) {
       .replace('#include <fog_fragment>', 'if(hkLow>.5)gl_FragColor.rgb/=1.+1.5*dot(gl_FragColor.rgb,vec3(.33)); // low stone in the low sun keeps its face\n#ifdef FOG_EXP2\n{ // Central: the haze lies low. Its density thins with height (scale ' + HAZE + ' m), so the optical depth of a ray that climbs to a tower\'s upper floors is a fraction of the street-level one and the far skyline keeps its structure instead of going flat; at street level this is the scene\'s own FogExp2.\n  float hkY0=max(cameraPosition.y,0.), hkY1=max(vPoint.y,0.), hkDy=hkY1-hkY0;\n  float hkHf=hkDy>.01?' + HAZE + '*(exp(-hkY0/' + HAZE + ')-exp(-hkY1/' + HAZE + '))/hkDy:exp(-hkY0/' + HAZE + ');\n  float hkFd=fogDensity*vFogDepth*mix(1.,hkHf,hkKit);\n  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-hkFd*hkFd));\n}\n#else\n#include <fog_fragment>\n#endif\ngl_FragColor.rgb+=saltAir(normalize(vPoint-cameraPosition),length(vViewPosition));');
     shader.fragmentShader = finiteGuard(shader.fragmentShader); // src/shader_finite.js: a wall seen edge on from above
   };
-  mat.customProgramCacheKey = () => 'central-cladding-33-k' + (claddingUniforms.hkKit.value > .5 ? 1 : 0) + (plain ? '-plain' : '');
+  mat.customProgramCacheKey = () => 'central-cladding-34-k' + (claddingUniforms.hkKit.value > .5 ? 1 : 0) + (plain ? '-plain' : '');
   C.set(M,mat);
   return mat;
 }

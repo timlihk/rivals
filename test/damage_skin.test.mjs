@@ -84,3 +84,17 @@ test('a wall mask keeps a band up to DAMAGE.skin.flatWall proud', () => {
   const mask = maskFor(skinFrom(new Float32Array(p), new Int16Array(m)), rec(0, 1.5, 0.4));
   assert.ok(mask.every((x) => x === 255), 'the proud band is part of the mark');
 });
+
+test('fitting a mark among many large triangles gives the same answer and walks only those that can hold it', () => {
+  const p = [], m = [];
+  quadZ(p, m, -3, 0, 5, 3, 0.05, FINISH_CODE.plaster);
+  // terrain-like sheets far from the mark: each spans many cells (the skin's "big" list)
+  for (let i = 0; i < 400; i++) quadZ(p, m, 100 + i * 300, -200, 380 + i * 300, 200, 0.05 + (i % 5) * 0.01, FINISH_CODE.concrete);
+  const sk = skinFrom(new Float32Array(p), new Int16Array(m));
+  assert.ok(sk.big[4].length >= 800, 'the sheets are in the big list');
+  let walked = 0;
+  const spy = { ...sk, big: sk.big.map((list) => new Proxy(list, { get(t, k) { if (k === Symbol.iterator) walked++; return Reflect.get(t, k); } })) };
+  const a = fitMark(spy, rec(1, 1.5, 0.4));
+  assert.equal(a.z, 0.05); assert.equal(a.c, DAMAGE.classes.render);
+  assert.ok(walked <= 2, `the big list is walked once to narrow it, not once a sample (${walked})`);
+});

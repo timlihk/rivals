@@ -132,12 +132,22 @@ base=mix(vec3(.24,.37,.46),vec3(.30,.42,.50),h1)*(.9+.2*pf(L*1.7))*(1.-.3*exp(-L
 base=mix(base,base*1.5+.05,scr*.35*nwNear);base*=(1.-.75*gap)*(1.-.6*lou)*(1.-.25*dent);
 base=mix(base,vec3(.72,.73,.70),pl);base=mix(base,vec3(.55,.56,.58),hasp);base*=1.-.8*lock;
 nwRough=.42+.2*scr-.1*dent;nwHt=(-.006*dent-.002*lou+.001*pl)*nwNear;}
-else if(pt<9.5){float sy=L.y-.12,row=floor(sy/.48),fy=sy-row*.48,gx=L.x/.036+.3*sin(L.x*29.+row*7.+sd*40.),bi=floor(gx);
-float h1=ph(vec2(bi,row+sd*31.)),h2=ph(vec2(bi*1.7+3.,row*5.+sd*7.)),bh=.21+.13*h2,gapb=step(abs(fract(gx)-.5),.46);
-float bk=step(fy,bh)*step(.03,fy)*step(.07,h1)*step(0.,sy)*step(.03,L.x)*step(L.x,Lw-.03);
+else if(pt<9.5){float sy=L.y-.12,row=floor(sy/.48),fy=sy-row*.48,gx=L.x/.036+.3*sin(L.x*29.+row*7.+sd*40.)+.42*sin(L.x*11.3+row*3.7+sd*17.),bi=floor(gx);
+float h1=ph(vec2(bi,row+sd*31.)),h2=ph(vec2(bi*1.7+3.,row*5.+sd*7.)),h3=ph(vec2(bi*3.1+7.,row*2.+sd*3.)),run=pf(vec2(L.x*1.4+row*5.,row+sd*9.));
+// books of one height stand together in runs, with now and then a gap where some are out and the next ones lean
+float bh=.2+.07*run+.07*h2*h2,gone=step(.80,pf(vec2(L.x*2.3+row*13.+sd*5.,row*3.)))*step(.45,h3),gapb=step(abs(fract(gx)-.5),.46);
+float bk=step(fy,bh)*step(.03,fy)*step(.05,h1)*(1.-gone)*step(0.,sy)*step(.03,L.x)*step(L.x,Lw-.03);
 float rnd=sqrt(max(sin(fract(gx)*3.1416),0.)),cloth=pn(vec2(gx*9.,fy*140.));   // a spine is rounded: lit on its crown, dark in the joint to the next
-vec3 sp=mix(vec3(.30,.23,.17),.27+.19*cos(6.283*(h1*5.+vec3(0.,.25,.5))),.35+.4*step(.55,h2))*(.5+.65*h2)*(.38+.62*rnd)*(.92+.16*cloth)*(.72+.28*smoothstep(.0,.10,bh-fy));
-sp=mix(sp,vec3(.78,.76,.70),step(abs(fy-bh*(.25+.4*h1)),.018)*step(.5,h2)*gapb);
+// library bindings: mostly dark cloth (maroon, navy, bottle green, brown, black), some cream and paper spines, a few bright
+float hq=h1*5.;vec3 dk=hq<1.?vec3(.20,.045,.04):hq<2.?vec3(.045,.07,.17):hq<3.?vec3(.05,.13,.07):hq<4.?vec3(.16,.10,.05):vec3(.06,.06,.065),br=mix(vec3(.4),.34+.2*cos(6.283*(h1*5.+vec3(0.,.25,.5))),.6);
+vec3 sp=h2<.6?dk*(.7+.9*h3):h2<.82?mix(vec3(.50,.45,.36),vec3(.62,.60,.54),h3):br*(.6+.5*h3);
+sp*=(.38+.62*rnd)*(.92+.16*cloth)*(.72+.28*smoothstep(.0,.10,bh-fy));
+// the title down the spine (broken lettering in gilt or black), a rule above and below it on some
+{float tx=abs(fract(gx)-.5),t0=bh*.42,t1=bh*(.78-.12*h3),ink=step(tx,.13)*step(t0,fy)*step(fy,t1)*step(.42,pn(vec2(bi*7.+floor(fy*260.)*.37,row+sd*3.)))*step(.25,h3)*nwNear;
+float rule=step(tx,.4)*(step(abs(fy-bh*.86),.0022)+step(abs(fy-bh*.34),.0022))*step(.55,h1)*nwNear;
+vec3 gilt=dot(sp,vec3(.33))>.22?vec3(.06,.05,.05):vec3(.62,.50,.26);sp=mix(sp,gilt*(.5+.5*rnd),max(ink*.8,rule*.7));}
+// the shelf mark: a white label at the same height on nearly every spine
+sp=mix(sp,vec3(.80,.79,.74)*(.45+.55*rnd)*(1.-.5*step(abs(fy-.0745),.004)*step(abs(fract(gx)-.5),.3)),step(abs(fy-.073),.02)*step(.14,h3)*gapb);
 float shf=step(fy,.03)+step(sy,0.);base=mix(mix(vec3(.05,.045,.04),sp,bk),diffuseColor.rgb*(.7+.4*pf(L*vec2(2.,30.))),min(shf,1.));
 nwRough=.45+.3*h1;nwHt=.006*bk*rnd*nwNear;}
 else if(pt<10.5){float fw=.07;vec2 e=min(L,vec2(Lw,2.4)-L);float fr=step(min(e.x,L.y<.2?9.:e.y),fw),gp=step(abs(min(e.x,e.y+step(L.y,.2))-fw-.004),.004);

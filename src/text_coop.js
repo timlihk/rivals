@@ -8,7 +8,7 @@ export const COOP_TEXT = {
     coopDetail: '1 to 4 players · {rules} rules', coopQuick: 'Survival',
     'coop.lobby': 'Survive together', 'coop.lobbyTitle': 'Survive together', 'coop.lobbyFull': 'Survive together · at most 4 players',
     'coop.enemies': 'Enemies', 'coop.title': 'SURVIVE TOGETHER', 'coop.brief': 'Hold all 10 waves to win · stand next to a fallen friend to lift them up',
-    'coop.wave': 'WAVE {n}', 'coop.ready': 'GET READY', 'coop.next': 'Wave {n} in {s}',
+    'coop.wave': 'WAVE {n}', 'coop.ready': 'GET READY', 'coop.next': 'Wave {n} in {s} sec',
     'coop.left': '{n} left', 'coop.score': 'Score {n}', 'coop.best': 'Best wave {n}', 'coop.noBest': 'First run',
     'coop.w.mixed': 'Soldiers', 'coop.w.rush': 'Rushers', 'coop.w.marks': 'Marksmen', 'coop.w.drones': 'Drones', 'coop.w.leader': 'Leader', 'coop.w.heavy': 'Heavies',
     'coop.d.mixed': 'Stay close together', 'coop.d.rush': 'They run straight at you', 'coop.d.marks': 'Snipers far away · use cover',

@@ -13,8 +13,8 @@ import { numerics, clamp01, clampSym } from './mathx.js';
 
 /** Scope overlay tuning. Fractions of the viewport height unless stated. */
 export const SCOPE_CFG = {
-  radius: 0.445,      // full ADS aperture spans 89% of viewport height
-  reticleScale: { prism3: 2.2, acog: 2.2, dmr: 2, sniper: 2 },
+  radius: 0.48,       // full ADS aperture spans 96% of viewport height; the housing runs off screen
+  reticleScale: { prism3: 3, acog: 3, dmr: 3, sniper: 3 }, // apparent size of the engraving (drop bars stay true)
   edgeSoft: 0.02,     // softness of the lens rim, fraction of the radius
   tubeDark: 0.22,     // internal vignette of the tube toward the rim, 0..1
   shadow: {
@@ -46,11 +46,15 @@ export const SCOPE_CFG = {
   dirt: { scale: 1 / 0.006, threshold: 0.90, tint: [0.84, 0.95, 0.82] },
 };
 
-/** Per quality tier: the lens effects the pass switches on. `low` is a plain tube with no lens maths. */
+/**
+ * Per quality tier: the lens effects the pass switches on. `low` is a plain tube with no lens maths.
+ * In the game (installScopeGrade) `blur` is the radius of the blurred surround, a fraction of the height: 0 on
+ * low and medium (the tablet's tier), where the surround is only dimmed by `peripheryDark`.
+ */
 export const SCOPE_TIERS = {
-  low: { steps: 1, ca: 0, distort: 0, dirt: 0, blur: 0, rim: 0.12, edgeSoft: 0.030, peripheryDark: 0.72, tubeDark: 0.26 },
-  medium: { steps: 1, ca: 0.0016, distort: 0.02, dirt: 0.16, blur: 0, rim: 0.20, edgeSoft: 0.024, peripheryDark: 0.64, tubeDark: 0.24 },
-  high: { steps: 5, ca: 0.0034, distort: 0.055, dirt: 0.22, blur: 0.012, rim: 0.30, edgeSoft: 0.018, peripheryDark: 0.58, tubeDark: 0.22 },
+  low: { steps: 1, ca: 0, distort: 0, dirt: 0, blur: 0, rim: 0.12, edgeSoft: 0.030, peripheryDark: 0.86, tubeDark: 0.26 },
+  medium: { steps: 1, ca: 0.0016, distort: 0.02, dirt: 0.16, blur: 0, rim: 0.20, edgeSoft: 0.024, peripheryDark: 0.84, tubeDark: 0.24 },
+  high: { steps: 5, ca: 0.0034, distort: 0.055, dirt: 0.22, blur: 0.016, rim: 0.30, edgeSoft: 0.018, peripheryDark: 0.74, tubeDark: 0.22 },
 };
 
 export const SCOPE_TIER_IDS = ['low', 'medium', 'high'];

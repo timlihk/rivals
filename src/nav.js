@@ -5,37 +5,9 @@ import { RAY } from './physics.js';
 import { NavStore, LINK_UP, LINK_DROP, LINK_DIAG } from './nav_store.js';
 import { wadeQuery, wadePathCostMul } from './wade.js';
 import { NAV_STEP, addBridges, onStepMiddle, stepBelow, walkRise } from './nav_steps.js';
+import { searchToEnd, findPathSliced, pathBusy, floodReaches } from './nav_search.js';
 
 const _wadeOut = { depth: 0, kind: 'none', surfaceY: 0, mul: 1 };
-
-class Heap {
-  constructor() { this.a = []; this.size = 0; }
-  push(n, f) {
-    const a = this.a;
-    let i = this.size++;
-    const entry = a[i] || (a[i] = {});
-    entry.n = n; entry.f = f;
-    while (i > 0) { const p = (i - 1) >> 1; if (a[p].f <= a[i].f) break; const t = a[p]; a[p] = a[i]; a[i] = t; i = p; }
-  }
-  pop() {
-    const a = this.a;
-    const top = a[0], last = a[--this.size];
-    a[this.size] = top;
-    if (this.size) {
-      a[0] = last;
-      let i = 0;
-      for (;;) {
-        const l = i * 2 + 1, r = l + 1;
-        let m = i;
-        if (l < this.size && a[l].f < a[m].f) m = l;
-        if (r < this.size && a[r].f < a[m].f) m = r;
-        if (m === i) break;
-        const t = a[m]; a[m] = a[i]; a[i] = t; i = m;
-      }
-    }
-    return top;
-  }
-}
 
 // WALK is the body's own step height (PLAYER.stepHeight): a rise the navigation calls walkable is one
 // the legs can step. Anything higher up to JUMP is a jump link, and moveBot (src/bot_move.js follow)
@@ -333,72 +305,47 @@ export class Nav extends NavStore {
     return floors.map((f) => this.node(f.id));
   }
 
-  // A* from one point to another. Returns an array of {x, z, h, jump} or null.
+  // No route from node s to node e (ids), known without a search? Only on the grid as built: once a prop
+  // breaks (NavPatcher.patch) the grid is locally relinked, which can join what was apart, so the
+  // build-time answers go stale for the rest of the round.
+  //   - different weakly-connected components can never join
+  //   - a route s -> e would let the main area reach e whenever it reaches s, and let s reach the main
+  //     area whenever e does (routeExcluded); the spawn code made this test itself, the bots did not, and
+  //     a bot on a ledge it cannot leave flooded everything below it on every failed search
+  noRoute(s, e) {
+    if (this.patched) return false;
+    if (this.comp && this.comp[s] !== this.comp[e]) return true;
+    const fm = this.fromMain, tm = this.toMain;
+    return !!fm && !!((fm[s] && !fm[e]) || (tm[e] && !tm[s]));
+  }
+
+  // A* from one point to another. Returns an array of {x, z, h, jump} or null. (The search: src/nav_search.js)
   findPath(ax, ay, az, bx, by, bz, maxExpand = this.expand, reuse = null) {
     const s = this.nodeIdAt(ax, ay, az), e = this.nodeIdAt(bx, by, bz);
-    if (s < 0 || e < 0) return null;
-    // Different weakly-connected components can never join: answer immediately instead of flooding the
-    // whole start component. After a prop breaks (NavPatcher.patch) the grid is locally relinked, which
-    // can join components, so the build-time ids go stale; skip the early-out for the rest of the round.
-    if (!this.patched && this.comp && this.comp[s] !== this.comp[e]) return null;
-    const g = this.g, from = this.from, stamp = this.stamp, closed = this.closed;
-    const IX = this.nodeIx, IZ = this.nodeIz, NH = this.nodeH, lo = this.linkLo, hi = this.linkHi;
-    const to = this.linkTo, fl = this.linkFlags, cb = this.costBase, w = this.weight, costMul = this.nodeCostMul;
-    const x0 = this.minX, z0 = this.minZ, cell = this.cell;
-    const ex = this.x(e), ez = this.z(e), eh = NH[e];
-    const tick = ++this.tick;
-    const heap = this.heap || (this.heap = new Heap());
-    heap.size = 0;
-    g[s] = 0; from[s] = -1; stamp[s] = tick;
-    heap.push(s, 0);
-    let found = false, expanded = 0;
-    while (heap.size) {
-      const cur = heap.pop().n;
-      if (closed[cur] === tick) continue;
-      closed[cur] = tick;
-      if (++expanded > maxExpand) break; // bounded cost per call (the AI just tries another goal)
-      if (cur === e) { found = true; break; }
-      const gc = g[cur], ch = NH[cur];
-      for (let k = lo[cur], kEnd = hi[cur]; k < kEnd; k++) {
-        const m = to[k];
-        if (closed[m] === tick) continue;
-        const f = fl[k];
-        // the link cost exactly as the object graph stored it (NavStore.linkCost), weighted for wading nodes
-        const baseCost = f & LINK_DROP ? cb[f] + Math.abs(NH[m] - ch) * 0.3 : cb[f];
-        // (a node added by NavPatcher after the water was marked has no entry: dry. Without the guard its cost
-        // was NaN, the heap lost its order and half the routes of a map with rubble ran out of expansions)
-        const ng = gc + (costMul ? baseCost * (costMul[m] || 1) : baseCost);
-        if (stamp[m] !== tick || ng < g[m]) {
-          g[m] = ng; from[m] = cur; stamp[m] = tick;
-          // node position as NavStore.x / z (Math.hypot boxes its result on V8)
-          const hx = x0 + (IX[m] + 0.5) * cell - ex, hz = z0 + (IZ[m] + 0.5) * cell - ez, hh = NH[m] - eh;
-          heap.push(m, ng + w * Math.sqrt(hx * hx + hz * hz + hh * hh));
-        }
-      }
-    }
-    if (!found) return null;
-    const raw = this.raw || (this.raw = []);
-    raw.length = 0;
-    for (let c = e; c !== -1; c = from[c]) raw.push(c);
-    raw.reverse();
-    // string pulling: skip nodes when the straight line stays on walkable ground
-    const path = reuse?.path || [], pool = reuse?.pool || path;
-    let i = 0, count = 0, jump = false;
-    while (true) {
-      const n = raw[i], wp = pool[count] || (pool[count] = {});
-      wp.x = this.x(n); wp.z = this.z(n); wp.h = NH[n]; wp.jump = jump;
-      path[count++] = wp;
-      if (i === raw.length - 1) break;
-      let j = Math.min(raw.length - 1, i + 14);
-      for (; j > i + 1; j--) { if (this._clear(raw[i], raw[j])) break; }
-      // _clear already walked every intermediate height on a skipped segment.
-      // Only an original graph edge can still require a jump.
-      jump = j === i + 1 && NH[raw[j]] - NH[n] > WALK;
-      i = j;
-    }
-    path.length = count;
-    path.goal = this.node(e);
-    return path;
+    if (s < 0 || e < 0 || this.noRoute(s, e)) return null;
+    return searchToEnd(this, this, s, e, maxExpand, reuse);
+  }
+
+  // The same route, found over several frames: PATH_PENDING (src/nav_search.js) until it is known, then
+  // what findPath would have returned for the first call's start. One search at a time per grid, at most
+  // PATH_SLICE expanded nodes a frame; owner is the caller's reuse buffer, frame a counter that grows each frame.
+  // Call pathBusy first: true while another owner's search is under way.
+  findPathSliced(ax, ay, az, bx, by, bz, maxExpand = this.expand, owner, frame) {
+    return findPathSliced(this, ax, ay, az, bx, by, bz, maxExpand === undefined ? this.expand : maxExpand, owner, frame);
+  }
+
+  pathBusy(owner, frame) { return pathBusy(this, owner, frame); }
+
+  // Would findPath find a route between the two points? The same answer, without the route. Where the
+  // expansion cap cannot run out (it is at least the node count: oceanpark) a route is found exactly when
+  // one exists, so the main-area flags or a plain flood answer at a fraction of the cost; elsewhere the
+  // bounded search itself decides, as before.
+  canRoute(ax, ay, az, bx, by, bz) {
+    const s = this.nodeIdAt(ax, ay, az), e = this.nodeIdAt(bx, by, bz);
+    if (s < 0 || e < 0 || this.noRoute(s, e)) return false;
+    if (this.expand < this.count) return !!searchToEnd(this, this, s, e, this.expand, null);
+    if (!this.patched && this.toMain && this.toMain[s] && this.fromMain[e]) return true;
+    return floodReaches(this, this, s, e);
   }
 
   // can a body walk the straight line from node a to node b (ids) over walkable ground?

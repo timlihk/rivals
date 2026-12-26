@@ -17,8 +17,12 @@ import { PEAK_CITY_NIGHT as CN } from './config_night.js';
 // shadeLevel of the light with a blue cast): the far meshes take no shadow map, and a city lit evenly from the
 // street to the roof read as a model in fog. glassDark scales the curtain walls (from above they mirror the
 // darker sky and the streets, not the horizon).
-export const FAR_CITY = Object.freeze({ saturation: 0.66, albedo: 0.8, streetShade: 0.4, streetTop: 95,
-  shadeShare: 0.62, shadeTop: 150, shadeLevel: 0.4, glassDark: 0.62 });
+// Against "small flat-shaded pastel boxes": albedo 0.8 -> 0.6 and glassDark 0.62 -> 0.5 (a city
+// under a midday sun is darker than the sky behind it), larger window openings on the painted towers, and
+// sideShade: the level a wall turned away from the sun falls to, with a blue cast (the far meshes are lit by the
+// same high ambient as the play area, which left a tower's four sides nearly one tone).
+export const FAR_CITY = Object.freeze({ saturation: 0.66, albedo: 0.6, streetShade: 0.4, streetTop: 95,
+  shadeShare: 0.62, shadeTop: 150, shadeLevel: 0.4, glassDark: 0.5, sideShade: 0.5 });
 
 const PULSE = `
 float pkInt(float x,float d){return floor(x)*d+max(fract(x)-(1.-d),0.);}
@@ -50,6 +54,16 @@ const CANOPY = `
   veg*=mix(.7,1.12,smoothstep(.2,.7,mid.g));
   veg=mix(veg,veg*vec3(1.35,1.22,.72),smoothstep(.55,.8,sp.r)*.8);
   veg=mix(veg,veg*vec3(.72,.86,.8),smoothstep(.6,.85,sp.g)*.6);
+  // far slopes (the ridges behind Kowloon, the island's flanks): beyond the crowns' bump the hillside was one flat
+  // tone, a cut-out. Spurs and gullies from the large noise turn the normal, so the sun models them, and the
+  // gullies hold darker, bluer woodland.
+  { float farK=smoothstep(2.5,9.,fp)*(1.-clamp(vPkLand,0.,1.));
+    vec2 q=wp/640.; const float e2=.012;
+    float r0=texture2D(pkNoise,q).g+.5*texture2D(pkNoise,q*2.3+.4).r;
+    float rx=texture2D(pkNoise,q+vec2(e2,0.)).g+.5*texture2D(pkNoise,(q+vec2(e2,0.))*2.3+.4).r;
+    float rz=texture2D(pkNoise,q+vec2(0.,e2)).g+.5*texture2D(pkNoise,(q+vec2(0.,e2))*2.3+.4).r;
+    g+=vec2(r0-rx,r0-rz)/e2*.065*farK;
+    veg*=mix(vec3(1.),mix(vec3(.62,.72,.8),vec3(1.16,1.12,.94),smoothstep(.45,1.05,r0)),farK); }
   float shade=mix(.42,1.18,mix(.62,crown,bumpK*.9+.1));
   veg*=shade;
   float steep=smoothstep(.6,.38,nW.y)*smoothstep(.35,.65,big.g+sp.b*.3);
@@ -129,11 +143,11 @@ const FACADE = `
     glass=pkBox(y/fl+.2,fw.y/fl,mix(.4,.6,bh))*(1.-pkBox(u/colW,fw.x/colW,.07));
   }else if(st<3.){
     colW=2.4;
-    glass=pkBox(y/fl+.1,fw.y/fl,.46)*pkBox(u/colW,fw.x/colW,.56);
+    glass=pkBox(y/fl+.1,fw.y/fl,.56)*pkBox(u/colW,fw.x/colW,.7);
     bay=pkBox(u/10.5,fw.x/10.5,.16);
   }else{
     colW=3.3;
-    glass=pkBox(y/fl+.15,fw.y/fl,.5)*pkBox(u/colW,fw.x/colW,.42);
+    glass=pkBox(y/fl+.15,fw.y/fl,.56)*pkBox(u/colW,fw.x/colW,.52);
   }
   float fine=1.-smoothstep(.25,.9,max(fw.x/colW,fw.y/fl));
   float hsh=pkHash3(vec3(floor(u/colW),floor(y/fl),vPkHk.y));
@@ -162,6 +176,10 @@ const FACADE = `
     float top=(fh-${(1 - FAR_CITY.shadeShare).toFixed(2)})*${(FAR_CITY.shadeTop / FAR_CITY.shadeShare).toFixed(1)};
     float inSh=wall*(1.-smoothstep(top-4.,top+4.,y));
     col*=mix(vec3(1.),vec3(.86,.95,1.16)*${FAR_CITY.shadeLevel.toFixed(2)},inSh); }
+  #if NUM_DIR_LIGHTS > 0
+  { vec3 sunW=normalize((vec4(directionalLights[0].direction,0.)*viewMatrix).xyz);
+    col*=mix(vec3(.86,.95,1.16)*${FAR_CITY.sideShade.toFixed(2)},vec3(1.),mix(1.,smoothstep(-.15,.3,dot(N,sunW)),wall)); }
+  #endif
   diffuseColor.rgb=col;
   pkR=mix(.85,mix(.82,st<1.?mix(.3,.14,mirror):.22,glass),wall);
   pkM=wall*glass*(st<1.?mix(.2,.55,mirror):.25);

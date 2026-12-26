@@ -27,7 +27,7 @@ const EXPECTED = {
   pier:      { lampFit: 8 },
   bridge:    { lampFit: 6 },
   port:      { lampFit: 24, cone: 4 },
-  town:      { bin: 8, pot: 47, crockery: 155, sign: 10, fruitCrate: 12, marketGoods: 18, lampFit: 76 },
+  town:      { bin: 8, pot: 47, crockery: 146, sign: 10, fruitCrate: 12, marketGoods: 18, lampFit: 76 },
   hkcentral: { bin: 7, sign: 12, lampFit: 50 }, // REALGEO: +1 signPost replacing bus shelter that clipped footbridge stair
   namwai:    { bin: 4, sign: 2, lampFit: 10 },
   oceanpark: { bin: 11, sign: 8, lampFit: 52 },
@@ -39,7 +39,7 @@ const EXACT = {
   pier:      { lampFit: 8 },
   bridge:    { lampFit: 6 },
   port:      { lampFit: 24, cone: 4 },
-  town:      { bin: 8, pot: 47, crockery: 155, sign: 10, fruitCrate: 12, marketGoods: 18, lampFit: 76 },
+  town:      { bin: 8, pot: 47, crockery: 146, sign: 10, fruitCrate: 12, marketGoods: 18, lampFit: 76 },
   hkcentral: { bin: 7, sign: 12, lampFit: 102 }, // REALGEO: +1 signPost replacing bus shelter that clipped footbridge stair
   namwai:    { bin: 4, sign: 2, lampFit: 10 },
   oceanpark: { bin: 11, sign: 8, lampFit: 52 },
@@ -57,7 +57,14 @@ const BASELINE_VIS = {
   // hkcentral 171 (was 170): the standing queue beyond the railings (HK_FURNITURE.queue) is one body and one glazing batch, one cell batch went
   // bridge 34 (was 33): the woods on the far banks (src/bridge_banks.js) are one batch
   // bridge 35 (was 34): the signs on the two portals (src/bridge_signs.js) are one batch
-  pier: 35, bridge: 35, port: 30, town: 63, hkcentral: 171, namwai: 80, oceanpark: 45, school: 78, peak: 88,
+  // bridge 48 (was 35): this count is taken with no tier applied, so it holds the High-only and the tablet-only copies
+  // together (src/bridge_tier.js): modelled office fronts (glass, pieces, the plain boxes of the other tiers), the
+  // stepped banks' rock armour, boats and leaf-card vegetation, and the far woods' tablet-only share: 13 batches.
+  // Measured in the game: +16 draw calls on High, +3 on tablet.
+  // port 32 (was 30): the ships' sides and boot-topping are two batches of their own (src/port_wear.js)
+  // town 68 (was 63, and the count stood at 66 with the +4 allowance): the houses' curtain linen (src/town_room_kit.js) and
+  // the dust roads out of town (src/town_horizon.js) are a batch each
+  pier: 35, bridge: 48, port: 32, town: 68, hkcentral: 171, namwai: 80, oceanpark: 45, school: 78, peak: 88,
 };
 
 function makeRealMaterials() {

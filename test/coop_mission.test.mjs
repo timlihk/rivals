@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { COOP, WAVE_KINDS } from '../src/config_coop.js';
 import { DIFFICULTY } from '../src/config.js';
 import { PHASE, createCoop, startWave, clearWave, stepWon, stepMen, over, isLast, manOf } from '../src/coop_rules.js';
-import { waveKind, waveSize, planWave, hasBeacon, leaderBackup, enemyDiff, takenOf } from '../src/coop_waves.js';
+import { waveKind, waveSize, planWave, hasBeacon, beaconMul, leaderBackup, enemyDiff, takenOf } from '../src/coop_waves.js';
 import { stepBeacon, inBeacon, charging, beaconPoints } from '../src/coop_beacon.js';
 import { encode, decode, cleanCoop } from '../src/coop_wire.js';
 import { events } from '../src/coop_announce.js';
@@ -65,11 +65,11 @@ test('clearing the last wave wins: everybody up, a bonus, a moment to cheer, the
   assert.equal(st.won, false, 'the state given in is not changed');
 });
 
-test('beacon waves: a ring where the host put it, more enemies, and none without a place', () => {
+test('beacon waves: a ring where the host put it, its own size, and none without a place', () => {
   for (const n of B.waves) {
     assert.ok(hasBeacon(n) && n < COOP.last && !['leader', 'final'].includes(waveKind(n)), 'wave ' + n);
     assert.ok(planWave(n).beacon);
-    assert.ok(planWave(n).queue.length > waveSize(n, 1, waveKind(n)));
+    assert.equal(planWave(n).queue.length, waveSize(n, 1, waveKind(n), beaconMul(n)), 'its size factor: the first an ordinary wave, the second a big one');
     assert.deepEqual(fighting(n).beacon, { ...SPOT, charge: 0, in: 0, done: false });
     assert.equal(startWave(createCoop(), planWave(n)).beacon, null, 'no open ground found: an ordinary wave');
   }

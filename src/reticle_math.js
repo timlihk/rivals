@@ -16,7 +16,8 @@ import { numerics } from './mathx.js';
 
 /** Projection tuning. */
 export const RETICLE_MATH = {
-  minHalfPx: 0.7, // device px: thinnest a stadia is drawn (a 0.03 mrad etch at 1x is 0.06 px otherwise)
+  minHalfPx: 0.85, // CSS px: thinnest a stadia is drawn (a 0.03 mrad etch at 1x is 0.06 px otherwise); 1.7 px
+                   // wide holds through a tablet's upscale and a 720p frame
   aaPx: 1.0,      // width of the analytic edge ramp, device px
 };
 

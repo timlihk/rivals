@@ -10,6 +10,7 @@ import { dropBomb } from './dronebomb_play.js';
 import { launchPitch } from './touch_drone.js';
 import { DRONE_BOOST_KEY } from './config_drone_sortie.js';
 import { droneTune } from './drone_rules.js';
+import { autoSide } from './drone_autoside.js';
 import { droneNote, sortieHum } from './drone_alerts.js';
 import { noteDown } from './drone_down.js';
 
@@ -124,11 +125,27 @@ export function stepDrone(sp, player, s, input, dt, settings) {
   din.allowDrone = s.factors.canDrone === true;
   din.target = flying && s.drone.phase !== 'diving' ? sp._markTarget(s.drone.pos, sp._lookYaw, sp._lookPitch, sp._id(player)) : null;
   din.empty = !sp.stock.canLaunch(sp._id(player));
+  const was = s.drone.phase;
   const out = droneStep(s.drone, din, dt);
   s.drone = out;
   if (out.events.length) sp.stock.spend(sp._id(player), out.events);
+  sideArm(sp, player, input, was, out);
   if (out.present) sp._keepPose(sp._id(player), out.pos);
   sp._droneEvents(out.events, sp._id(player));
+}
+
+// drone lost or rearming: the sidearm comes up by itself, the controller returns when the drone is ready
+// (src/drone_autoside.js). sp._autoSide.st === 'on' also keeps the "DRONE READY IN" line on the HUD.
+function sideArm(sp, player, input, was, out) {
+  const ars = sp.g.arsenal;
+  if (!ars || !ars.slots) return;
+  const r = autoSide(sp._autoSide, {
+    was, phase: out.phase, cooldown: out.cooldown, canLaunch: sp.stock.canLaunch(sp._id(player)) && sp.allowed(player),
+    current: ars.current, pending: ars.pending, side: ars.slots[1], shots: ars.shots,
+    busy: !!(input.btn && (input.btn[0] || input.btn[2])),
+  });
+  sp._autoSide = r.st;
+  if (r.select && ars.select) ars.select(r.select);
 }
 
 export function droneEvents(sp, events, ownerId) {

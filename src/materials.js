@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { weatherShader } from './weather_surface.js';
 import { surfaceShader, surfaceKey } from './surface_detail.js';
 import { makeWorldMaterials } from './materials_world.js';
+import './three_fixes.js';
 
 // World-position varying shared by the world shaders (GI volume, weather, surface detail). The baked
 // sky-visibility volume this hook once sampled (aoVol, never filled since its bake was replaced by the GI

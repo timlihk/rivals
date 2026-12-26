@@ -15,9 +15,13 @@ import { PEAK_LEVELS as L } from './peak_config.js';
 export function planterBox(b, P, flora, x, y, z, w, d, h = 0.82, tree = 0.9) {
   slab(b, P.paveBand, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, { surface: 'stone' });
   b.box(P.soil, x, y + h - 0.04, z, w - 0.36, 0.06, d - 0.36, { collide: false });
-  if (flora) flora.add('shrub', x, y + h - 0.05, z, Math.min(w, d) * 0.42, Math.abs(x * 3 + z));
+  if (flora) {
+    // low clipped planting over the soil
+    const hx = w / 2 - 0.34, hz = d / 2 - 0.34;
+    flora.hedge(x - hx, x + hx, z - hz, z + hz, y + h - 0.04, y + h + 0.4);
+  }
   // a standard tree in every planter: shade and height on the open paving (the trunk stands inside the box)
-  if (flora && tree) flora.add('broad', x, y + h - 0.1, z, tree, Math.abs(x * 5 + z * 3) + 2);
+  if (flora && tree) flora.add('near', x, y + h - 0.1, z, tree, Math.abs(x * 5 + z * 3) + 2);
 }
 
 export function infoKiosk(b, M, P, x, y, z, signKey = 'info') {
@@ -136,7 +140,7 @@ export function buildCover(b, M, P, flora) {
   for (const [tx, tz, s] of [
     [-98, -28, 0.95], [-98, 4, 0.95], [96, -28, 0.95], [96, 6, 0.95],
   ]) {
-    flora.add('broad', tx, y, tz, s, Math.abs(tx * 2 + tz));
+    flora.add('near', tx, y, tz, s, Math.abs(tx * 2 + tz));
     b.collider(tx - 0.32, y, tz - 0.32, tx + 0.32, y + 2.8, tz + 0.32, { surface: 'wood' });
   }
 }

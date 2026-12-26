@@ -9,7 +9,7 @@ import { oceanparkGround, pairs } from './oceanpark_ground.js';
 import { opSpots } from './oceanpark_spots.js';
 import { opPaint, parkLibrary } from './oceanpark_look.js';
 import { signFace } from './oceanpark_signs.js';
-import { OP_SPAWN, OP_LAGOON as L, OP_FURNITURE as F, OP_PAINT, OP_STEEL, OP_SOFFIT, OP_TREE_PIT, OP_WOOD } from './oceanpark_config.js';
+import { OP_SPAWN, OP_LAGOON as L, OP_FURNITURE as F, OP_PAINT, OP_STEEL, OP_SOFFIT, OP_ROOFLIGHT, OP_TREE_PIT, OP_WOOD } from './oceanpark_config.js';
 import { parkTrim, parkLeanBuild } from './oceanpark_tier.js';
 import { OP_PLAY, OP_A, OP_AREA_KINDS, OP_P, OP_TREES } from '../assets/maps/hk_oceanpark/oceanpark_data.js';
 import { extent, pointInPoly } from './hk_data.js';
@@ -84,26 +84,52 @@ export function shelterPier(b, P, x, z, y, h, onPlinth = true) {
 // Under-canopy lining of either shelter: a pale painted steel deck with its ribs and two lamp fittings,
 // hung just under the roof slab so the canopy does not read as a black void from below. Desktop tiers only;
 // nothing here collides or casts a shadow (src/oceanpark_tier.js).
-export function canopySoffit(b, M, P, cx, cz, yRoof, w, d) {
+export function canopySoffit(b, M, P, cx, cz, yRoof, w, d, lamps = true) {
   const S = OP_SOFFIT, deck = parkTrim(parkLibrary(M).paint(...S.paint)), rib = parkTrim(P.galv), lamp = parkTrim(P.lamp);
   const lw = w - 2 * S.inset, ld = d - 2 * S.inset, y = yRoof - 0.006;
   b.add(deck, place(planeGeo(lw, ld, cx, cz), cx, y, cz, 0, Math.PI));
   const n = Math.max(1, Math.round(ld / S.step));
   for (let k = 0; k <= n; k++) b.box(rib, cx, y - S.rib[1] / 2, cz - ld / 2 + (ld * k) / n, lw, S.rib[1], S.rib[0], { collide: false });
   const reg = registryOf(b);
-  for (const s of [-1, 1]) {
+  for (const s of lamps ? [-1, 1] : []) {
     const draw = () => b.box(lamp, cx + s * lw * 0.25, y - S.rib[1] - S.lamp[1] / 2, cz, S.lamp[0], S.lamp[1], S.lamp[2], { collide: false });
     if (reg) reg.decor('lampFit', reg.capture(draw)); else draw();
   }
 }
 
+// The pavilion's canopy: a painted steel deck with two louvred rooflights (OP_ROOFLIGHT). The deck is built as
+// the strips left round the openings, each with its soffit lining and stone cap; the openings carry a curb and
+// galvanised fins that stripe the sun on the floor. Only the deck strips collide.
+function pavilionRoof(b, M, P, A, yTop) {
+  const R = OP_ROOFLIGHT, paint = opPaint(M, OP_PAINT.canopy, 1);
+  const x0 = A.x0 - 0.6, x1 = A.x1 + 1.2, z0 = A.z0 - 0.7, z1 = A.z1 + 0.7;
+  const ox0 = A.x0 + R.x[0], ox1 = A.x1 - R.x[1], bands = R.z.map(([a, c]) => [A.z0 + a, A.z0 + c]);
+  const edges = [z0, ...bands.flat(), z1], strips = [[x0, z0, ox0, z1, false], [ox1, z0, x1, z1, false]];
+  for (let i = 0; i < edges.length; i += 2) strips.push([ox0, edges[i], ox1, edges[i + 1], i === 2]);
+  for (const [ax, az, bx, bz, lamps] of strips) {
+    const cx = (ax + bx) / 2, cz = (az + bz) / 2, w = bx - ax, d = bz - az;
+    b.box(paint, cx, yTop + 0.14, cz, w, 0.26, d, { surface: 'metal' });
+    canopySoffit(b, M, P, cx, cz, yTop + 0.01, w, d, lamps);
+    b.box(P.kerb, cx, yTop + 0.34, cz, w - 0.3, 0.16, d - 0.3, { collide: false });
+  }
+  const [ft, fd] = R.fin, [cw, ch] = R.curb;
+  for (const [az, bz] of bands) {
+    const cz = (az + bz) / 2, d = bz - az, len = ox1 - ox0, n = Math.round(len / R.step);
+    for (let k = 1; k < n; k++) b.box(P.galv, ox0 + (len * k) / n, yTop + 0.27 - fd / 2, cz, ft, fd, d, { collide: false });
+    for (const s of [-1, 1]) {
+      b.box(P.galv, (ox0 + ox1) / 2, yTop + 0.27 + ch / 2, cz + s * (d / 2 + cw / 2), len + 2 * cw, ch, cw, { collide: false });
+      b.box(P.galv, (ox0 + ox1) / 2 + s * (len / 2 + cw / 2), yTop + 0.27 + ch / 2, cz, cw, ch, d, { collide: false });
+    }
+  }
+}
+
 // The Blue team's entrance pavilion on the west promenade: solid west and south walls behind the spawns,
 // wide open colonnade facing EAST into the sunlit promenade (never staring at a blank concrete wall!),
-// covered by a generous overhanging park canopy roof with fascia trim and bilingual signage.
+// covered by a generous overhanging park canopy with two louvred rooflights (pavilionRoof) and bilingual signage.
 export function buildPavilion(b, M, P) {
   const g = oceanparkGround(), A = OP_SPAWN.A;
   const y = g.yAt((A.x0 + A.x1) / 2, (A.z0 + A.z1) / 2), h = OP_SPAWN.wallH, t = OP_SPAWN.wallT, post = OP_SPAWN.post;
-  const cx = (A.x0 + A.x1) / 2, cz = (A.z0 + A.z1) / 2, W = A.x1 - A.x0, D = A.z1 - A.z0;
+  const cx = (A.x0 + A.x1) / 2, cz = (A.z0 + A.z1) / 2, W = A.x1 - A.x0;
   const wall = (x0, z0, x1, z1) => b.box(P.hall, (x0 + x1) / 2, y + h / 2 - 0.3, (z0 + z1) / 2, x1 - x0, h + 0.6, z1 - z0, { surface: 'concrete' });
   pavilionFloor(b, P, A, y);
   // Solid rear (west) wall + south flank wall; north and east sides are an open colonnade looking into the park!
@@ -114,9 +140,7 @@ export function buildPavilion(b, M, P) {
   shelterPier(b, P, cx, A.z0 + post / 2, y, h, false); // the north-flank column never had a plinth
   // Steel roof beams + overhanging turquoise/blue coastal park canopy roof + decorative fascia
   for (const z of [A.z0 + 0.2, cz, A.z1 - 0.2]) b.box(P.galv, cx, y + h - 0.12, z, W, 0.24, 0.22, { collide: false });
-  b.box(opPaint(M, OP_PAINT.canopy, 1), cx + 0.3, y + h + 0.14, cz, W + 1.8, 0.26, D + 1.4, { surface: 'metal', c: 0.04 });
-  canopySoffit(b, M, P, cx + 0.3, cz, y + h + 0.01, W + 1.8, D + 1.4);
-  b.box(P.kerb, cx + 0.3, y + h + 0.34, cz, W + 1.2, 0.16, D + 0.8, { collide: false });
+  pavilionRoof(b, M, P, A, y + h);
   // Overhead bilingual sign facing both into and out of the promenade
   signFace(b, M, 'exit', A.x1 + 0.8, y + h - 0.35, cz, 2.2, 0.9, Math.PI / 2);
 }
@@ -131,7 +155,8 @@ export function buildRedShelter(b, M, P) {
   const wall = (x0, z0, x1, z1) => b.box(P.hall, (x0 + x1) / 2, y + h / 2 - 0.3, (z0 + z1) / 2, x1 - x0, h + 0.6, z1 - z0, { surface: 'concrete' });
   wall(A.x1 - t, A.z0, A.x1, A.z1);
   wall(A.x0, A.z1 - t, A.x1, A.z1);
-  for (const z of [A.z0 + post / 2, cz - 2.2, cz + 2.2]) shelterPier(b, P, A.x0 + post / 2, z, y, h);
+  // piers stand between the spawn rows (OP_SPAWN.rowsB.z), never straight in front of one
+  for (const z of [A.z0 + post / 2, ...OP_SPAWN.shelterPiersB]) shelterPier(b, P, A.x0 + post / 2, z, y, h);
   for (const z of [A.z0 + 0.2, cz, A.z1 - 0.2]) b.box(P.galv, cx, y + h - 0.12, z, W, 0.24, 0.22, { collide: false });
   b.box(opPaint(M, OP_PAINT.canopy, 0), cx - 0.3, y + h + 0.14, cz, W + 1.6, 0.26, D + 1.2, { surface: 'metal', c: 0.04 });
   canopySoffit(b, M, P, cx - 0.3, cz, y + h + 0.01, W + 1.6, D + 1.2);

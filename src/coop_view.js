@@ -82,7 +82,7 @@ export class CoopView {
       wave: won ? t('coop.won') : rest ? (counting ? t('coop.ready') : t('coop.next', { n: next, s: Math.max(1, Math.ceil(st.clock)) })) : of ? t('coop.waveOf', { n: st.wave, of }) : t('coop.wave', { n: st.wave }),
       kind: won ? '' : rest ? nextKind : t('coop.w.' + st.kind), left: rest || won ? '' : t('coop.left', { n: st.left }), score: t('coop.score', { n: st.score }),
       best: D.best.wave ? t('coop.best', { n: Math.max(D.best.wave, st.wave) }) : t('coop.noBest'),
-      boss: boss ? boss.ent.hp / PLAYER.hp : -1, last: st.stand > 0 ? t('coop.last', { s: Math.ceil(st.stand) }) : '',
+      boss: boss ? boss.ent.hp / PLAYER.hp : -1, last: st.stand > 0 ? t('coop.last', { s: Math.ceil(st.stand) }) : st.again > 0 ? t('coop.againIn', { s: Math.ceil(st.again) }) : '',
       beacon: b ? { charge: b.charge, on: b.in > 0, text: t(inside ? (b.in >= COOP.beacon.rate ? 'coop.bcnTwo' : 'coop.bcnOne') : b.in > 0 ? 'coop.bcnJoin' : 'coop.bcnGo', { p: Math.floor(b.charge * 100) }) } : null,
       won,
     };
@@ -110,6 +110,7 @@ export class CoopView {
     if (!me) return null;
     const m = st.men[me.id];
     if (g.tdm?.dead) {
+      if (st.again > 0) return { title: t('coop.youDown'), sub: t('coop.againIn', { s: Math.ceil(st.again) }), prog: 1 - st.again / COOP.secondChanceAfter, help: true };
       if (m && m.by) return { title: t('coop.youDown'), sub: t('coop.lifting', { name: this._name(m.by) }), prog: m.prog, help: true };
       const bot = g.roster.list.find((c) => c.team === 0 && c.kind === 'bot' && c.ent?.alive);
       return { title: t('coop.youDown'), sub: bot ? t('coop.coming', { name: this._name(bot.id) }) : t('coop.waitMate'), prog: m ? m.prog : 0 };
@@ -174,6 +175,10 @@ export class CoopView {
       g.hud.banner(t('coop.won'), t('coop.wonSub', { n: e.n }), 'cp-won', COOP.winHold);
       sound(g.audio, 'won');
       speak(g.audio, t('coop.sayWon'));
+    } else if (e.ev === 'again') {
+      g.hud.banner(t('coop.again'), t('coop.againSub'), '', COOP.secondChanceAfter);
+      sound(g.audio, 'up');
+      speak(g.audio, t('coop.again'));
     } else if (e.ev === 'clear') {
       const best = D.best.wave > 0 && e.n === D.best.wave + 1; // the wave after the old best has been beaten: said once
       g._coopResupply();

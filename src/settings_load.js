@@ -43,14 +43,16 @@ export function readSettings(defaults, raw) {
   settings.fullscreen = cleanFullscreenMode(settings.fullscreen);
   settings.wxChange = cleanChoice(settings.wxChange); // weather changes during a match (src/weather_change_plan.js)
   settings.wxStartClear = settings.wxStartClear === true;
-  // Temporal AA on High is no longer in the menu (by design): a saved "on" from an earlier build would
-  // leave a player in a state no menu can undo, so it reads as off. Only ?taa=on switches it on (taaFromParams).
-  settings.taa = false;
+  // Temporal AA on High is not in the menu (by design), so a saved value from an earlier build would leave
+  // a player in a state no menu can undo: it is ignored. High runs TAA (4x multisampling cost it 60 fps on a desktop
+  // GPU); only ?taa=off switches back to multisampling (taaFromParams).
+  settings.taa = true;
   return cleanAccessSettings(settings, defaults);
 }
 
-// ?taa=on (or ?taa=1): temporal AA on High for tests and measurement (src/main.js); anything else is off.
+// ?taa=off (or ?taa=0): High with 4x multisampling instead of temporal AA, for A/B pictures and measurement
+// (src/main.js); anything else is on.
 export const taaFromParams = (params) => {
   const v = params && typeof params.get === 'function' ? params.get('taa') : null;
-  return v === 'on' || v === '1';
+  return !(v === 'off' || v === '0');
 };

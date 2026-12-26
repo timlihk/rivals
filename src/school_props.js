@@ -11,6 +11,7 @@ import { registryOf } from './destruct_registry.js';
 import { heavyProp } from './destruct_heavy.js';
 import { SURFACE } from './config_surface.js';
 import { vehicleModel, paneShell } from './vehicle_models.js';
+import { storeRoofEdge, storeService, storeServicePlain } from './school_store.js';
 
 // Raised planter (kerb walls, soil) at ground y; tree: 'broad' | 'palm' | 'shrub' | null.
 export function scPlanter(b, P, foliage, x, y, z, w, d, h = 0.75, tree = 'shrub') {
@@ -106,8 +107,8 @@ export function scStore(b, P, x, y, z, w, d, h = 2.4, faceZ = 1, backed = false)
   const bx = (mat, xa, xb, ya, yb, za, zb) => boxAt(b, mat, Math.min(xa, xb), ya, Math.min(za, zb), Math.max(xa, xb), yb, Math.max(za, zb));
   b.box(B.hi, x, y + h / 2, z, w, h, d, { collide: false });
   bx(P.hi.kerb, x - hw - 0.03, x + hw + 0.03, y, y + 0.3, z - hd - 0.03, z + hd + 0.03);
-  bx(P.hi.metalDark, x - hw - 0.17, x + hw + 0.17, y + h - 0.1, y + h + 0.16, z - hd - 0.17, z + hd + 0.17);
-  flatRect(b, P.hi.roof, x - hw - 0.13, x + hw + 0.13, z - hd - 0.13, z + hd + 0.13, y + h + 0.164);
+  storeRoofEdge(b, P.hi, x, z, w, d, y + h);   // (a 0.26 m dark fascia read as a thick black slab from the spawns)
+  flatRect(b, P.hi.roof, x - hw - 0.13, x + hw + 0.13, z - hd - 0.13, z + hd + 0.13, y + h + 0.139);
   bx(S.hi, x - hw + 0.3, x + hw - 0.3, y + 0.3, y + h - 0.35, z + f - 0.02, z + f + 0.02);
   for (const [xa, xb, ya, yb] of [[x - hw + 0.23, x - hw + 0.3, y + 0.3, y + h - 0.28], [x + hw - 0.3, x + hw - 0.23, y + 0.3, y + h - 0.28], [x - hw + 0.23, x + hw - 0.23, y + h - 0.35, y + h - 0.28]]) bx(P.hi.metalDark, xa, xb, ya, yb, z + f, z + f + faceZ * 0.035);
   bx(P.hi.metalDark, x - 0.16, x + 0.16, y + h - 0.24, y + h - 0.13, z + f, z + f + faceZ * 0.1);
@@ -138,9 +139,8 @@ export function scStore(b, P, x, y, z, w, d, h = 2.4, faceZ = 1, backed = false)
     const dz = z - faceZ * Math.min(hd - 1.1, 1.6);
     scSteelDoor(b, P.hi, 'z', x + sd * hw, sd, dz, y, 1.0, 2.1, 0.05);
     if (d >= 5.6) {
-      const cz = dz + faceZ * 1.05;
-      bx(P.hi.leaf, x + sd * hw, x + sd * (hw + 0.16), y + 1.0, y + 1.75, cz - 0.28, cz + 0.28);
-      bx(P.hi.rail, x + sd * hw, x + sd * (hw + 0.03), y + 1.75, y + h - 0.1, cz - 0.02, cz + 0.02);
+      storeService(b, P.hi, x + sd * hw, sd, z, hd, dz, faceZ, y, h);
+      storeServicePlain(b, F.lo, S.lo, x + sd * hw, sd, dz, faceZ, y);
     }
   }
 }

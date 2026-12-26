@@ -106,6 +106,7 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
   gtao.updateGtaoMaterial({ radius: AO.radius, distanceExponent: 1.4, thickness: 1.2, scale: 1.25, samples: 12, distanceFallOff: 1.0, screenSpaceRadius: false });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1.2, rings: 2, samples: 12 });
   gtao.blendIntensity = AO.strength;
+  gtao.depthNormals = !!RENDER.post.aoDepthNormals;
   const air = new AirVolumePass(scene, camera, lighting); // air and haze in every direction (src/air_volume.js)
   const taa = new TemporalAAPass(camera); // temporal AA of the world (src/taa_pass.js): high, before the weapon
   const reflect = new ReflectCapturePass(camera); // last frame's world for screen-space reflections (src/reflect_capture.js)
@@ -116,10 +117,10 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
   // the tier's reflections: its capture pass, the scene depth it reads and the materials' programs
   const applyReflect = (name) => {
     const on = !!reflect.configure((QUALITY[name] || QUALITY.high).ultra ? null : name), want = on ? name : null;
-    air.needDepth = on;
+    air.needDepth = on || (gtao.enabled && gtao.depthNormals); // the AO reads the scene depth too
     if (GI_FLAGS.reflect !== want) { GI_FLAGS.reflect = want; refreshHooked(scene, vmScene); }
   };
-  let taaSetting = false; // the `taa` setting's default (src/main.js DEFAULTS): High keeps MSAA unless it is switched on
+  let taaSetting = true; // the `taa` setting's default (src/main.js DEFAULTS): High runs TAA unless ?taa=off asks for MSAA
   let taaScan = 0; // frames since the last walk of the scene's materials under TAA
   const vmPass = new ViewmodelPass(vmScene, vmCamera);
   vmPass.whole = new URLSearchParams(globalThis.location?.search).get('vmrect') === '0'; // A/B: the weapon over the whole target
@@ -305,6 +306,9 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
     // the sun shadow cadence: drawn frames between world shadow map redraws, and the redraws so far
     get shadowEvery() { return shadowEvery; },
     get sunPasses() { return sunPasses; },
+    // true when the frame about to be drawn redraws the sun's shadow map on its cadence: a map's own cadenced
+    // redraw (Central's road mirror, src/hk_mirror.js) takes another frame (src/redraw_phase.js)
+    get shadowDue() { return shadowEvery > 1 && frame % shadowEvery === 0; },
     // what is shaded and what is composited, for the debug overlay and the memory / cost probes
     ratios() {
       const cw = Math.round(W * canvasPr), ch = Math.round(H * canvasPr);
@@ -473,7 +477,7 @@ export function createPost(renderer, scene, camera, vmScene, vmCamera, lighting)
       if (ultra.on) { ultra.govern(time); ultra.render(); return; }
       // Batch static world cells for the AO normal pass (same normals, fewer draw calls) on every map,
       // not only Central. Done once per world after the map's static passes exist (main batches them first).
-      if (gtao.enabled) {
+      if (gtao.enabled && !gtao.depthNormals) {
         const world = propRoot();
         if (world && world.parent && !world.userData.showNormalCells) world.userData.showNormalCells = normalCells(world);
       }

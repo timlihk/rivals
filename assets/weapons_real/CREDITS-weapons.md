@@ -27,7 +27,7 @@ In-game credit line (suggested):
 - "Barrett-M82 (Optimized)" by Gintoki1234 (https://sketchfab.com/3d-models/barrett-m82-optimized-af16e974a47e463989311bcda6f51f87), CC BY 4.0, modified.
 - "Shotgun Benelli M4" by drollShark (https://sketchfab.com/3d-models/shotgun-benelli-m4-e0d23db5a8b64ff2980875834b425c4b), CC BY 4.0, modified.
 - "QBU203" by flyinglist1 (https://sketchfab.com/3d-models/qbu203-01ba0025c1e34d75b9fd98eb450160d7), CC BY 4.0, modified.
-- "FN Scar-L Assault Rifle" by Hitansh_3DArtist (https://sketchfab.com/3d-models/fn-scar-l-assault-rifle-ea1823de59684fd596d9f6726382f948), CC BY 4.0, modified.
+- "FN Scar-L Assault Rifle" by Hitansh_3DArtist (https://sketchfab.com/3d-models/fn-scar-l-assault-rifle-ea1823de59684fd596d9f6726382f948), CC BY 4.0, modified (re-scaled, atlased, split into parts; textures repainted two-tone with edge wear by tools/scarl-repaint.py).
 - "Winchester 1300 / Classic Wood & Steel" by Amaranthus_retroflexus (https://sketchfab.com/3d-models/winchester-1300-classic-wood-steel-2f67e0a5360543c0b18dccd5a4f6a5f3), CC BY 4.0, modified.
 - "Sniper Rifle | Remington 700 | High Poly | PBR" by steingames (https://sketchfab.com/3d-models/sniper-rifle-remington-700-high-poly-pbr-2f5fc02a48e74d6488cdc9034966fdf3), CC BY 4.0, modified.
 - "GameReady: Colt Python Revolver" by HYQQM (https://sketchfab.com/3d-models/gameready-colt-python-revolver-3def6e3980e64dfa832f298004ce1b94), CC BY 4.0, modified.

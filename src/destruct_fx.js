@@ -1,10 +1,10 @@
-// What breaking looks like (pooled, one draw call each): crack stars on glass (a ring of instanced quads,
-// newest replaces oldest), shattered panes (an instanced quad over each broken window: a dark room behind
-// shards stuck in the frame), low rubble where a crate or pallet broke (instanced planks), and the
-// flying shards and splinters, which go through the shared debris pool of src/fx.js (addDebris).
+// What breaking looks like (pooled, one draw call each): glass (cracks, what a broken pane leaves in its frame
+// and its falling pieces: src/destruct_glass_fx.js), low rubble where a crate or pallet broke (instanced
+// planks), and the flying splinters and glassware shards, which go through the shared debris pool of
+// src/fx.js (addDebris).
 import * as THREE from 'three';
 import { DESTRUCT as D, DEBRIS_MATERIALS } from './config_world.js';
-import { crackTexture, shatteredTexture } from './destruct_tex.js';
+import { GlassFx } from './destruct_glass_fx.js';
 import { tierCap, tierValue, FX_TABLET } from './config_fx_tablet.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3();
@@ -113,22 +113,16 @@ export class DxVisuals {
     this.group = new THREE.Group();
     this.group.name = 'destruct';
     game.scene.add(this.group);
-    const crackMat = new THREE.MeshStandardMaterial({ map: crackTexture(), color: 0xe8f0f4, transparent: true, depthWrite: false, roughness: 0.25, metalness: 0,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    this.cracks = instanced(new THREE.PlaneGeometry(1, 1), crackMat, D.crackDecals, 'cracks');
-    this.cracks.count = D.crackDecals;
-    for (let i = 0; i < D.crackDecals; i++) this.cracks.setMatrixAt(i, ZERO);
-    this.crackOwner = new Int32Array(D.crackDecals).fill(-1);
-    this.crackNext = 0;
-    this.group.add(this.cracks);
-    this.paneMat = new THREE.MeshStandardMaterial({ map: shatteredTexture(), roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.panes = null; this.rubble = null;
+    this.glass = new GlassFx(game, this.group); // cracks, remnants and falling pieces (src/destruct_glass_fx.js)
+    this.rubble = null;
   }
+  // kept for the tools and tests that look at the pools
+  get cracks() { return this.glass.cracks; }
+  get panes() { return this.glass.room; }
 
   // per map: room for every pane (two faces each) and the rubble of every breakable prop
-  onMap(nPanes, nProps) {
-    for (const k of ['panes', 'rubble']) if (this[k]) { this.group.remove(this[k]); this[k].geometry.dispose(); if (k === 'rubble') this[k].material.dispose(); this[k].dispose(); }
-    this.panes = instanced(new THREE.PlaneGeometry(1, 1), this.paneMat, nPanes * 2, 'shattered');
+  onMap(nPanes, nProps, defs = []) {
+    if (this.rubble) { this.group.remove(this.rubble); this.rubble.geometry.dispose(); this.rubble.material.dispose(); this.rubble.dispose(); }
     const M = this.game.M || {}, wood = M.wood || {};
     const cap = Math.max(1, nProps * D.rubblePerProp);
     const rgeo = new THREE.BoxGeometry(1, 1, 1);
@@ -141,82 +135,38 @@ export class DxVisuals {
     this.rubble.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
     this.rubble.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.rubble.castShadow = false; this.rubble.receiveShadow = true;
-    this.group.add(this.panes, this.rubble);
+    this.group.add(this.rubble);
+    this.glass.onMap(nPanes, defs);
     this.reset();
   }
 
   setWarmVisible(on) {
     if (!on) { this.reset(); return; }
-    this.cracks.visible = true;
-    for (const k of ['panes', 'rubble']) if (this[k]) {
-      this[k].visible = true;
-      this[k].count = Math.max(1, this[k].count);
-      this[k].setMatrixAt(0, ZERO);
-      this[k].instanceMatrix.needsUpdate = true;
+    this.glass.warm(true);
+    if (this.rubble) {
+      this.rubble.visible = true;
+      this.rubble.count = Math.max(1, this.rubble.count);
+      this.rubble.setMatrixAt(0, ZERO);
+      this.rubble.instanceMatrix.needsUpdate = true;
     }
   }
 
   reset() {
-    for (let i = 0; i < this.crackOwner.length; i++) { this.crackOwner[i] = -1; this.cracks.setMatrixAt(i, ZERO); }
-    this.cracks.instanceMatrix.needsUpdate = true;
-    this.crackNext = 0; // a new round starts its ring at the same slot, so a replay looks the same
     // nothing broken: nothing drawn (no draw calls until the first hit)
-    this.cracks.visible = false;
-    if (this.panes) { this.panes.count = 0; this.panes.visible = false; }
+    this.glass.reset();
     if (this.rubble) { this.rubble.count = 0; this.rubble.visible = false; }
   }
+  update(dt) { this.glass.update(dt); }
 
-  // a crack star of `size` m on a surface at pos facing n, belonging to object id
-  crack(id, pos, n, size, spin, bounds = null) {
-    const i = this.crackNext;
-    this.crackNext = (i + 1) % this.crackOwner.length;
-    this.crackOwner[i] = id;
-    _n.set(n.x, n.y, n.z).normalize();
-    _q.setFromUnitVectors(ZAX, _n);
-    _q.multiply(_spin.setFromAxisAngle(ZAX, spin));
-    _p.set(pos.x + _n.x * 0.004, pos.y + _n.y * 0.004, pos.z + _n.z * 0.004);
-    if (bounds && bounds.c && bounds.u && bounds.v) {
-      // keep the star inside the pane: clamp in the pane's own frame (u along, v up it)
-      const hw = bounds.w * 0.5, hh = bounds.h * 0.5, c = bounds.c, U = bounds.u, V = bounds.v;
-      const rx = _p.x - c[0], ry = _p.y - c[1], rz = _p.z - c[2];
-      let pu = rx * U[0] + ry * U[1] + rz * U[2], pv = rx * V[0] + ry * V[1] + rz * V[2];
-      pu = Math.max(-hw, Math.min(hw, pu)); pv = Math.max(-hh, Math.min(hh, pv));
-      const edgeDist = Math.min(hw - Math.abs(pu), hh - Math.abs(pv));
-      const minSize = Math.min(size, bounds.w, bounds.h, 0.18);
-      size = Math.min(size, Math.max(minSize, edgeDist * 2));
-      const half = size * 0.5;
-      const cu = Math.max(-hw + half, Math.min(hw - half, pu)), cv = Math.max(-hh + half, Math.min(hh - half, pv));
-      const along = rx * _n.x + ry * _n.y + rz * _n.z; // keep the height off the surface
-      _p.set(c[0] + U[0] * cu + V[0] * cv + _n.x * along, c[1] + U[1] * cu + V[1] * cv + _n.y * along, c[2] + U[2] * cu + V[2] * cv + _n.z * along);
-    }
-    this.cracks.setMatrixAt(i, _m.compose(_p, _q, _s.set(size, size, 1)));
-    this.cracks.instanceMatrix.needsUpdate = true;
-    this.cracks.visible = true;
-  }
-  clearCracks(id) {
-    let any = false;
-    for (let i = 0; i < this.crackOwner.length; i++) if (this.crackOwner[i] === id) { this.crackOwner[i] = -1; this.cracks.setMatrixAt(i, ZERO); any = true; }
-    if (any) this.cracks.instanceMatrix.needsUpdate = true;
-  }
-
-  // the shattered look over a pane, on each face in `faces` (+1 / -1 along the pane's normal def.n)
-  shatterPane(def, faces) {
-    if (!this.panes) return;
-    const [x, y, z] = def.c, t = def.t, N = def.n, U = def.u;
-    for (const f of faces) {
-      if (this.panes.count >= this.panes.instanceMatrix.count) return;
-      // the card's x along the pane's u, its z out of face f
-      _n.set(N[0] * f, N[1] * f, N[2] * f);
-      _v.set(U[0] * f, U[1] * f, U[2] * f);
-      _sz.crossVectors(_n, _v);
-      _m.makeBasis(_v, _sz, _n);
-      _q.setFromRotationMatrix(_m);
-      _p.set(x + _n.x * (t + 0.004), y + _n.y * (t + 0.004), z + _n.z * (t + 0.004));
-      this.panes.visible = true;
-      this.panes.setMatrixAt(this.panes.count++, _m.compose(_p, _q, _s.set(def.w * (def.card || 1), def.h * (def.card || 1), 1)));
-    }
-    this.panes.instanceMatrix.needsUpdate = true;
-  }
+  // glass: see src/destruct_glass_fx.js
+  crack(id, pos, n, size, spin, bounds = null) { return this.glass.crack(id, pos, n, size, spin, bounds); }
+  clearCracks(id) { this.glass.clearCracks(id); }
+  shatterPane(def, faces, id = -1, p = null) { this.glass.shatter(def, faces, id, p); }
+  remnant(def, id = -1, p = null) { this.glass.shatter(def, null, id, p); }
+  isPane(solid) { return this.glass.isPane(solid); }
+  glassHit(solid, pos, n) { return this.glass.hit(solid, pos, n); }
+  glassVeiled(pos) { return this.glass.veiled(pos); }
+  blastAt(pos, radius) { this.glass.blastAt(pos, radius); }
 
   _available(fx) {
     // the tablet has its own debris budget; a preset with no entry in the table must never buy the high one
@@ -227,7 +177,10 @@ export class DxVisuals {
   // or null: a small cloud around c),
   // most of them carried along the bullet's direction (dir, may be null). seed: see dxSeed; two clients
   // with the same message and the same budget lay the same pieces in the same places.
-  shards(c, axis, w, h, dir, seed = 0, contact = null) {
+  shards(c, axis, w, h, dir, seed = 0, contact = null, opts = null) {
+    // a pane falls as its own pieces, and tempered glass as cubes (src/destruct_glass_fx.js)
+    if (axis && axis.c && axis.w && axis.u) { this.glass.burst(axis, dir, seed, contact); return; }
+    if (opts && opts.tempered) { this.glass.cloud(c, w, h, dir, seed); return; }
     const fx = this.game.fx;
     if (!fx || !fx.addDebris) return;
     const F = frameOf(axis);

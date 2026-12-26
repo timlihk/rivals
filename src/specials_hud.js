@@ -1,4 +1,5 @@
 import {SHRINK, DRONE_GUN} from './config_specials.js';
+import {PILOT_VIEW} from './config_drone_sortie.js';
 import {t, getLang} from './menu_text.js';
 
 // The drone gun's crosshair gap in px: the cone of the next round at the camera's vertical field of view.
@@ -37,6 +38,8 @@ const css = `
 #specAmmo u{display:block;height:4px;background:linear-gradient(90deg,#83ffcf var(--left),#23403d 0);text-decoration:none}
 #specAmmo.low{border-left-color:#ff9e83;color:#ffd2c4}#specAmmo.low u{background:linear-gradient(90deg,#ff9e83 var(--left),#3f2a26 0)}
 #specFeed[hidden],#specTimer[hidden]{display:none}
+/* a narrow desktop window: the key line (longer since it names recall) sits above the gun plate, not on it */
+@media (max-width:1180px){body:not(.touch) #specAlt{bottom:calc(9% + 62px)}}
 #specRadio.low1{border-left-color:#ffc94a;color:#ffe9b8}#specRadio.low2{border-left-color:#ff5a4a;color:#ffd2c4}
 body.specFlying :is(#hud,#tmTop,#tmProtect,#tmShimmer,.tb.swap,.tb.score){visibility:hidden}
 /* the pilot still follows the match: a duel's clock, round wins and both health bars, a team match's score, a
@@ -53,8 +56,29 @@ body.touch.specFlying.droneSortie #touch .tb.swap{visibility:visible;opacity:1;b
 body.touch.specFlying.droneSortie.droneBoostWait #touch .tb.swap{opacity:.42;border-style:dashed}
 .specMark[data-team="0"],.specMark[data-team="1"]{transform:translate(10px,-150%);padding:2px 5px;background:#0b1c23c9;border-left:2px solid currentColor;letter-spacing:.06em}
 .specMark[data-team="0"]{color:#8cdfff}.specMark[data-team="1"]{color:#ff9e83}
-.specMark{color:#ffdf83;font-size:11px;transform:translate(-50%,-100%)}
+.specMark{color:#ffdf83;font-size:13px;transform:translate(-50%,-100%)}
+/* the pilot's view: no text under 13 px, larger on a touch screen (an iPad at arm's length) */
+body.touch :is(#specFeed,.specMark){font-size:clamp(14px,1.45vw,18px)}
+/* the corner map stays up in flight (src/hud_minimap.js centres it on the drone); the plate of its corner moves under it */
+body.specFlying.pilotMap #minimap{visibility:visible}
+body.specFlying.pilotMap.mm-on:not(.mm-mirror) #specCall{top:calc(var(--mm-bottom,148px) + 10px)}
+body.specFlying.pilotMap.mm-on.mm-mirror #specFeed #specRadio{top:calc(var(--mm-bottom,148px) + 10px)}
+body.specFlying.pilotMap.mm-on:not(.mm-mirror) #banner.show.result{top:max(27%,calc(var(--mm-bottom,148px) + 64px))}
+/* the pilot's own body: on it when in view, else on the screen edge with an arrow that points the way */
+#specBody{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:3px 8px;background:#081c20d9;border:1px solid #8cdfffb3;border-radius:3px;color:#d8f4ff;letter-spacing:.06em;white-space:nowrap;pointer-events:none;transform:translate(-50%,-135%)}
+#specBody[hidden]{display:none}
+#specBody.edge{transform:translate(-50%,-50%)}
+#specBody svg{width:14px;height:14px;flex:none;transform:rotate(var(--turn,180deg))}
+#specBody:not(.edge)::after{content:'';position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#8cdfff}
+/* an enemy the camera sees: thin corners, nothing else */
+.specSpot{position:absolute;left:0;top:0;box-sizing:border-box;pointer-events:none;transform:translate(-50%,-50%);opacity:.85;--c:#ffb29c;--l:7px;background:
+linear-gradient(var(--c),var(--c)) left top/var(--l) 2px no-repeat,linear-gradient(var(--c),var(--c)) left top/2px var(--l) no-repeat,
+linear-gradient(var(--c),var(--c)) right top/var(--l) 2px no-repeat,linear-gradient(var(--c),var(--c)) right top/2px var(--l) no-repeat,
+linear-gradient(var(--c),var(--c)) left bottom/var(--l) 2px no-repeat,linear-gradient(var(--c),var(--c)) left bottom/2px var(--l) no-repeat,
+linear-gradient(var(--c),var(--c)) right bottom/var(--l) 2px no-repeat,linear-gradient(var(--c),var(--c)) right bottom/2px var(--l) no-repeat;filter:drop-shadow(0 0 1px #071d20)}
+.specSpot[hidden]{display:none}
 `;
+const ARROW = '<path d="M12 3 20 20 12 15.5 4 20Z" fill="currentColor"/>';
 export function createSpecialsHud(doc) {
   if (!doc?.body) return {sync() {}};
   const node = (tag, id, parent) => {
@@ -76,6 +100,34 @@ export function createSpecialsHud(doc) {
   const ammo = node('div', 'specAmmo', feed), ammoText = node('span', '', ammo), ammoBar = node('u', '', ammo);
   ammo.className = 'specPlate';
   let lastGap = -1, lastAmmo = -1;
+  // the pilot's aids (src/pilot_view.js): the marker of the pilot's own body and the brackets on soldiers in view
+  const body = node('div', 'specBody', feed), bodyArrow = doc.createElementNS ? doc.createElementNS('http://www.w3.org/2000/svg', 'svg') : node('i', '', body);
+  if (bodyArrow.setAttribute) { bodyArrow.setAttribute('viewBox', '0 0 24 24'); bodyArrow.innerHTML = ARROW; }
+  if (bodyArrow.parentNode !== body) body.appendChild(bodyArrow);
+  const bodyText = node('span', '', body), spotEls = [];
+  body.hidden = true;
+  let bodyKey = '', turn = null;
+  const place = (el, x, y) => { el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; };
+  function aids(info) {
+    const m = info.body || null;
+    if (body.hidden === !!m) body.hidden = !m;
+    if (m) {
+      place(body, m.x, m.y);
+      const key = Math.round(m.dist) + getLang();
+      if (key !== bodyKey) { bodyKey = key; write(bodyText, t('pilotBody', { n: Math.round(m.dist) })); }
+      body.classList.toggle('edge', !!m.edge);
+      const deg = m.edge ? Math.round(m.angle * 180 / Math.PI / 5) * 5 : null;
+      if (deg !== turn) { turn = deg; if (bodyArrow.style) { bodyArrow.style.display = deg == null ? 'none' : ''; body.style.setProperty('--turn', (deg || 0) + 'deg'); } }
+    }
+    const spots = info.spots || [];
+    for (let i = 0; i < Math.max(spotEls.length, spots.length); i++) {
+      const el = spotEls[i] || (spotEls[i] = Object.assign(node('div', '', feed), { className: 'specSpot' })), s = spots[i];
+      if (el.hidden === !!s) el.hidden = !s;
+      if (!s) continue;
+      place(el, s.x, s.y);
+      el.style.width = Math.round(s.w) + 'px'; el.style.height = Math.round(s.h) + 'px';
+    }
+  }
   const root = node('div', 'specHud', doc.body), ring = node('div', 'specTimer', root),
         seconds = node('b', '', ring);
   ring.hidden = true;
@@ -91,7 +143,9 @@ export function createSpecialsHud(doc) {
         feed.hidden = !flying;
         doc.body.classList.toggle('specFlying', flying);
         doc.body.classList.toggle('droneSortie', flying && !!info.sortie);
+        doc.body.classList.toggle('pilotMap', flying && PILOT_VIEW.minimap);
       }
+      if (flying) aids(info);
       if (flying) {
         write(call, '●  ' + t('drone.cam') + '  /  ' + t(d.diving ? 'drone.dive' : 'drone.live'));
         write(radio, t('drone.bat') + ' ' + Math.ceil(d.batteryS) + 's   ·   ' + (info.sortie
@@ -104,7 +158,8 @@ export function createSpecialsHud(doc) {
         const dive = fire + '  ·  ' + t('drone.keyDive', { key: info.diveKey || 'E' }) + (info.bombHint ? '  ·  ' + info.bombHint : '') +
           (info.sortie && !info.touch ? '  ·  ' + boostHint(d, info) : '');
         const climb = t('drone.keysFly', { up: info.climbKey || t('drone.space'), down: info.descendKey || 'C' });
-        const keys = info.touch ? dive : dive + '  ·  ' + climb;
+        // the way home is named on the line too: the warnings say RECALL, and only the Help sheet said how (B2)
+        const keys = info.touch ? dive : dive + '  ·  ' + climb + (info.recallKey ? '  ·  ' + t('droneRecallKey', { key: info.recallKey }) : '');
         write(alt, t('drone.alt') + ' ' + (info.altitude || 0).toFixed(1) + ' m   /   ' + (d.diving ? t('drone.diving') : keys));
         const gap = Math.round(aimGap(d.spread || DRONE_GUN.spread, info.fov, doc.defaultView?.innerHeight || 0));
         if (gap !== lastGap) { lastGap = gap; aim.style.setProperty('--gap', gap + 'px'); }

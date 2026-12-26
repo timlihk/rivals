@@ -1,8 +1,10 @@
 // The support hand's reload work and the long guns' carry (src/viewmodel_load.js, src/viewmodel_seat.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPath, loadPort, magPath, workPath } from '../src/viewmodel_load.js';
-import { carried, carryHands, carryHip, carryRot, supportZ, viewFov } from '../src/viewmodel_seat.js';
+import { heldShape, loadPath, loadPort, magPath, partShape, workPath } from '../src/viewmodel_load.js';
+import { carried, carryHands, carryHip, carryRot, reachHip, supportZ, viewFov } from '../src/viewmodel_seat.js';
+import { HAND, fitGrip, itemOcc } from '../src/viewmodel_hand_pose.js';
+import { FP_HAND, FP_SWITCH, FP_ARM, FP_ELBOW } from '../src/viewmodel_config.js';
 import { FP_CARRY, FP_LOAD, FP_RELOAD, FP_SPRINT, FP_VIEW, FP_WORK } from '../src/viewmodel_config.js';
 
 const MD = [0, -0.24, 0.035];
@@ -141,4 +143,74 @@ test('workPath: the hand leaves the fore-end, comes up from the belt onto the pa
       last = p.slice();
     }
   }
+});
+
+test('reachHip: a carry is brought back until both hands are within reach, and never nearer than the trigger hand may be', () => {
+  const D = FP_CARRY.depth, at = (z) => [0, 0, z, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const near = [0.1, -0.1, -0.4], hands = { r: at(0.08), l: at(-0.2) };
+  assert.equal(reachHip(near, hands), near, 'both hands in reach: not moved');
+  // a gun held at arm's length (the minigun: hip 0.73 m out)
+  const far = reachHip([0.16, -0.08, -0.73], { r: at(0.138), l: at(-0.064) });
+  assert.ok(Math.abs(far[2] + 0.138 - D.trigger) < 1e-9, 'the trigger hand is brought back to its depth');
+  assert.equal(far[0], 0.16); assert.equal(far[1], -0.08);
+  // a pump far down the barrel: the gun comes back for the support hand, but the trigger hand stays in front of the eye
+  const pump = reachHip([0.11, -0.1, -0.46], { r: at(0.13), l: at(-0.45) });
+  assert.ok(pump[2] + 0.13 <= D.near + 1e-9 && pump[2] > -0.46);
+  assert.ok(Math.abs(pump[2] + 0.13 - D.near) < 1e-9, 'as far back as the trigger hand allows');
+  assert.equal(reachHip(near, {}), near);
+});
+
+test('the working hand closes round what it brings: the fingers wrap a round, the thumb comes over it, and it lies down the gun', () => {
+  const shape = heldShape(FP_WORK.pose, 0.021, 0.05);
+  assert.ok(Math.abs(Math.hypot(...shape.dir) - 1) < 1e-9);
+  assert.ok(Math.abs(shape.dir[0]) > 0.75, 'across the palm, so the fingers can close round it');
+  const occ = itemOcc(shape);
+  assert.equal(occ(0, 0, 0), true);
+  assert.equal(occ(shape.dir[0] * 0.04, shape.dir[1] * 0.04, 0.015), true);
+  assert.equal(occ(shape.dir[0] * 0.06, shape.dir[1] * 0.06, 0), false, 'past its end');
+  assert.equal(occ(-shape.dir[1] * 0.03, shape.dir[0] * 0.03, 0), false, 'beside it');
+  const fit = fitGrip(HAND, -1, { ...FP_HAND.styles.hold, item: shape }, () => false, false);
+  // closed on the round: further than the relaxed open hand, and nowhere near a fist
+  const cup = FP_HAND.styles.cup.fixed, sum = (c) => c[0] + c[1] + c[2];
+  const closed = fit.fingers.filter((c, i) => sum(c) > sum(cup[i]) && sum(c) < 3.2).length;
+  assert.ok(closed >= 2, `fingers on the round: ${JSON.stringify(fit.fingers)}`);
+  assert.ok(fit.seat > 0.02 && fit.seat < 0.07, `the palm rests on it: ${fit.seat}`);
+  assert.ok(fit.thumb.dir[2] < -0.5, 'the thumb goes down the near side of it');
+});
+
+test('a plate is held as a plate: as wide as it is, and only as thick as it is', () => {
+  const disc = partShape(FP_WORK.pose, 0.095, 0.0135, 0.095), rod = partShape(FP_WORK.pose, 0.004, 0.004, 0.2);
+  assert.ok(disc.flat > 0.09 && disc.r < 0.02);
+  assert.equal(rod.flat, 0);
+  assert.equal(rod.r, FP_WORK.part[0]);
+  const occ = itemOcc(disc);
+  assert.equal(occ(-disc.dir[1] * 0.08, disc.dir[0] * 0.08, 0), true);
+  assert.equal(occ(0, 0, 0.03), false);
+});
+
+test('the relaxed open hand is never flat: every finger is bent, each further than the one before, and they stand apart', () => {
+  const { fixed, lean } = FP_HAND.styles.cup;
+  for (let i = 0; i < 4; i++) {
+    assert.ok(fixed[i][0] >= 0.35 && fixed[i][1] >= 0.5, `finger ${i} bent`);
+    if (i) { assert.ok(fixed[i][0] > fixed[i - 1][0] && fixed[i][1] > fixed[i - 1][1], 'staggered'); assert.ok(lean[i] < lean[i - 1], 'spread'); }
+  }
+  assert.ok(FP_HAND.styles.cup.thumb.fixed[2] < -0.4, 'the thumb is in front of the palm');
+  assert.equal(FP_HAND.styles.open, undefined);
+});
+
+test('devices on a pistol grip are carried nearer, lower and toward the middle, with the support elbow out to the left', () => {
+  const hands = { r: [0, -0.05, 0.08, 0.17, -0.34, 0.36, 0, -0.95, 0.3, 1, 0, 0.3] };
+  for (const id of ['grapple', 'shrink', 'minigun']) {
+    const base = { hip: [0.14, -0.1, -0.3], hands, grip: { r: 'pistol' } };
+    const plain = carryHip({ ...base, holdId: 'none' }), own = carryHip({ ...base, holdId: id });
+    assert.ok(own[0] < plain[0] && own[1] < plain[1] && own[2] > plain[2], id);
+    assert.ok(FP_ELBOW.weapons[id].l[0] < FP_ELBOW.base.l[0] - 0.05, id + ': the forearms converge on the device');
+  }
+});
+
+test('a reload brings the gun in, a long gun goes down level on a switch, the wrist has a cuff', () => {
+  assert.ok(FP_RELOAD.out > 0 && FP_RELOAD.out <= 0.08);
+  assert.ok(Math.abs(FP_SWITCH.long.pitch) < Math.abs(FP_SWITCH.pitch) / 2, 'not butt-first');
+  assert.ok(FP_SWITCH.long.drop > FP_SWITCH.drop, 'far enough down that a long gun leaves the picture');
+  assert.equal(FP_ARM.cuffShare, 1);
 });

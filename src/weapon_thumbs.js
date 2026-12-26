@@ -29,8 +29,9 @@ const MAX_ZOOM = 1.6;    // a model is magnified at most this much relative to t
 // Model turn per picture: [yaw, tilt] in rad. Yaw turns the muzzle slightly towards the viewer, tilt shows
 // a little of the top. The crossbow's limbs and the grenade read better from further round.
 const VIEW = { default: [-0.32, 0.2], crossbow: [-0.62, 0.42], frag: [-0.6, 0.5], knife: [-0.15, 0.1], sticky: [-0.5, 0.3] };
-const EXPOSURE = 1.25; // a touch brighter than the game: dark guns on a dark menu
-const HALO = [0.62, 0.78, 0.9, 0.38]; // rgb + strength of the light rim drawn just outside the silhouette
+const EXPOSURE = 1.55; // brighter than the game: dark guns on a dark menu
+const LIFT = 0.30;     // how far the darks are opened in the picture (0 = as lit): black furniture keeps its shape
+const HALO = [0.70, 0.84, 0.94, 0.62]; // rgb + strength of the light rim drawn just outside the silhouette
 
 const TONE_FN = {
   [THREE.ACESFilmicToneMapping]: 'ACESFilmicToneMapping', [THREE.AgXToneMapping]: 'AgXToneMapping',
@@ -69,6 +70,7 @@ function compositeMaterial(src, toneMapping) {
       '  vec4 c = texture2D(tSrc, uv);',
       '  float a = clamp(c.a, 0.0, 1.0);',
       '  vec3 col = toSRGB(' + fn + '(a > 0.001 ? c.rgb / a : vec3(0.0)));',
+      '  col = mix(col, sqrt(col), ' + LIFT.toFixed(2) + ');',
       '  float ring = 0.0;',
       '  for (int i = 0; i < 12; i++) { float t = float(i) * 0.5236;',
       '    ring = max(ring, texture2D(tSrc, uv + vec2(cos(t), sin(t)) * texel * 2.2).a);',
@@ -90,7 +92,7 @@ function makeStudio(env) {
   const key = new THREE.DirectionalLight(0xfff4e6, 3.8);
   key.position.set(1, 1.3, 0.8);
   scene.add(key);
-  scene.add(new THREE.HemisphereLight(0xdde7ff, 0x4a443c, 1.5));
+  scene.add(new THREE.HemisphereLight(0xdde7ff, 0x5a544c, 2.3));
   scene.environment = env || null;
   scene.environmentIntensity = 1.2;
   return scene;

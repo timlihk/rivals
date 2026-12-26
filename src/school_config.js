@@ -135,6 +135,8 @@ export const SC_SPAWN_A = [
 ];
 // Closed PE store on each base column of the court terrace [x0, x1, z0, z1, h] (west; mirrored east).
 export const SC_BASE_STORE = [-52.4, -48, 6.5, 15.4, 3.0];
+// Planting and a bench in front of that store's outer wall [planter width, planter z0, z1, bench z] (west; mirrored east).
+export const SC_STORE_FRONT = [1.0, 11.7, 14.8, 7.6];
 // Closed store on the walkway level of each base column [x0, x1, z0, z1, h] (west; mirrored east).
 export const SC_BASE_SHED = [-59.4, -55, -7.6, -4.2, 2.6];
 // Closed pump room on the lower deck of each base column [x0, x1, z0, z1, h] (west; mirrored east).

@@ -36,7 +36,7 @@ export function duelPickFrame(g, dt) {
   const open = !!v._open;
   pointer(g, D.died || open);
   g.hudTeam.respawn({
-    show: true, plain: true, title: t('rs.nextRound'), primary: next(g), thumbs: g.weaponThumbs,
+    show: true, plain: true, title: g.roundNote || t('rs.nextRound'), primary: next(g), thumbs: g.weaponThumbs, // roundNote: how the round went (mode_duel.js endRound); the banner is hidden behind this card
     onPick: (id) => duelPickTake(g, id),
   });
   if (g.mp || !open || g.paused || D.waited >= DUEL_PICK.hold) return false;

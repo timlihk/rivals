@@ -62,14 +62,15 @@ function house(f, paint, glass, trim) {
   f.add(paint, grid(rows, RING + 1, 3, 6, true));
   f.add(trim, grid(rows, RING + 1, 6, 9, true));
 }
-export function harbourLaunch(b, M, x, z, yaw) {
-  const f = fixture(b, x, -1.62, z, yaw), tar = M.paint(.045, .055, .058), boot = M.paint(.33, .13, .08), trim = M.paint(.55, .56, .51);
+// o.y: height of the keel line's datum (the Pier's water by default); a library without tier views draws the detail too
+export function harbourLaunch(b, M, x, z, yaw, o = {}) {
+  const f = fixture(b, x, o.y ?? -1.62, z, yaw), tar = M.paint(.045, .055, .058), boot = M.paint(.33, .13, .08), trim = M.paint(.55, .56, .51);
   hull(f, tar, boot, M.wood);
   house(f, boot, M.glass, trim);
   f.cylinder(tar, -1.1, 4.3, 0, .28, .36, 1.3, 12);
   f.cylinder(trim, -1.1, 4.62, 0, .30, .32, .2, 12);
   // full-tier detail
-  const fine = M.as('fine'), iron = fine.steel, pale = fine.paint(.55, .56, .51);
+  const view = M.as?.('fine'), fine = view?.paint ? view : M, iron = fine.steel, pale = fine.paint(.55, .56, .51);
   for (const s of [-1, 1]) for (let i = 1; i < STATIONS; i++) {
     const xa = -4.9 + 9.8 * (i - 1) / (STATIONS - 1), xb = -4.9 + 9.8 * i / (STATIONS - 1);
     f.pipe(iron, [xa, SHEER(xa) * .62, s * BEAM(xa) * .985], [xb, SHEER(xb) * .62, s * BEAM(xb) * .985], .055, 5);

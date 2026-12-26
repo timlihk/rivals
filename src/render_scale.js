@@ -49,6 +49,9 @@ export function createFrameGate(fpsCap) {
 // Slow intervals step down only while the GPU is not known to have room: with a fresh cost reading under
 // budget * costUnder the frames are slow for another reason (game logic on a slow CPU, a collection, a late
 // compile), fewer pixels would not help, and every step re-creates the whole chain's targets.
+// A late frame in which the main thread itself was busy (busyMs at budget * cpuBusy or over) is the page's own and
+// is not charged to the GPU, with or without a reading; a scale that ran okSecs without a late frame is proven and
+// is returned to after okReturn s of good windows.
 // Frames fed as strict (a countdown: the match is being set up on the CPU, with long single frames between
 // frames that are on time) step down only in a window where at least half of the frames were late, and a
 // costly reading taken then is kept but steps nothing.
@@ -56,41 +59,62 @@ export function createScaleController(cfg = {}) {
   const C = { ...RENDER.scale, ...cfg };
   let scale = Math.min(C.max, Math.max(C.min, C.start));
   let t = 0, n = 0, sum = 0, bad = 0, good = 0, costBad = 0, cool = 0, backoff = 1, changes = 0, cost = null, age = 0, late = 0, lateW = 0, strictW = false;
+  // late frames of the window that were the main thread's own; the proven scale (okScale: the highest one that ran
+  // okSecs without a late frame), s of such windows at the current scale, and the wait before a return to it
+  let cpuW = 0, okScale = 0, okT = 0, okGood = 0, okBackoff = 1, sinceReturn = Infinity;
   const roomy = () => cost !== null && age <= C.costFresh && cost < C.budgetMs * C.costUnder;
+  // the GPU is known to be inside its budget: slow frames have another cause and fewer pixels would not help
+  const gpuUnder = () => cost !== null && age <= C.costFresh && cost < C.budgetMs * Math.max(C.costUnder, C.cpuBound || 0);
   const step = (s, k) => Math.min(C.max, Math.max(C.min, s * k));
   const down = (k) => {
     cool = C.coolDown * backoff;
     backoff = Math.min(C.maxBackoff, backoff * 2);
-    bad = 0; good = 0; costBad = 0;
+    if (sinceReturn < C.okFail) okBackoff = Math.min(C.maxBackoff, okBackoff * 2); // the return to a proven scale failed
+    bad = 0; good = 0; costBad = 0; okT = 0; okGood = 0;
     scale = step(scale, k);
     changes++;
     return scale;
   };
+  const up = (to) => { good = 0; okT = 0; okGood = 0; scale = to; changes++; return scale; };
   return {
     get scale() { return scale; },
     get changes() { return changes; },
     get cooling() { return cool > 0; },
     get cost() { return cost; },
-    reset(s) { scale = Math.min(C.max, Math.max(C.min, s ?? C.start)); t = 0; n = 0; sum = 0; bad = 0; good = 0; costBad = 0; cool = 0; backoff = 1; cost = null; age = 0; late = 0; lateW = 0; strictW = false; },
-    // ms: interval since the previous rendered frame
-    feed(ms, strict = false) {
+    get proven() { return okScale; },
+    reset(s) {
+      scale = Math.min(C.max, Math.max(C.min, s ?? C.start)); t = 0; n = 0; sum = 0; bad = 0; good = 0; costBad = 0; cool = 0; backoff = 1; cost = null; age = 0; late = 0; lateW = 0; strictW = false;
+      cpuW = 0; okScale = 0; okT = 0; okGood = 0; okBackoff = 1; sinceReturn = Infinity;
+    },
+    // ms: interval since the previous rendered frame; busyMs (optional): the main thread's own time in this frame
+    feed(ms, strict = false, busyMs = 0) {
       if (!(ms > 0) || ms > C.hitchMs) return null; // a hitch or a hidden tab says nothing about the GPU
-      t += ms / 1000; n++; sum += ms; age += ms / 1000;
-      if (ms > C.budgetMs * C.lateK) { late++; lateW++; }
+      const s = ms / 1000;
+      t += s; n++; sum += ms; age += s; sinceReturn += s;
+      if (ms > C.budgetMs * C.lateK) {
+        lateW++;
+        if (busyMs >= C.budgetMs * C.cpuBusy) cpuW++; // the page's own work made it late: the GPU is not charged
+        else late++;
+      }
       if (strict) strictW = true;
-      if (cool > 0) cool = Math.max(0, cool - ms / 1000);
+      if (cool > 0) cool = Math.max(0, cool - s);
       if (t < C.window) return null;
-      const mean = sum / n, hitchy = strictW && lateW * 2 < n;
-      t = 0; n = 0; sum = 0; lateW = 0; strictW = false;
+      const mean = sum / n, hitchy = strictW && lateW * 2 < n, span = t, clean = lateW === 0, cpuOwn = cpuW * 2 > lateW;
+      t = 0; n = 0; sum = 0; lateW = 0; cpuW = 0; strictW = false;
       if (hitchy) { bad = 0; return null; } // neither a slow window nor a good one
       if (mean > C.budgetMs * C.over) {
-        good = 0;
-        if (roomy()) bad = 0;
+        good = 0; okGood = 0;
+        if (roomy() || gpuUnder() || cpuOwn) bad = 0;
         else if (++bad >= C.dropWindows && scale > C.min) return down(mean > C.budgetMs * C.over * C.farK ? C.step * C.step : C.step);
       } else {
         bad = 0;
+        // a scale that runs okSecs without one late frame is proven; after a step down the way back to it needs
+        // only good windows, not a reading (the probes over-read on some browsers and would never allow it)
+        if (clean) { okT += span; okGood += span; if (okT >= C.okSecs && scale > okScale) okScale = scale; } else { okT = 0; okGood = 0; }
+        if (scale >= okScale - 1e-4 && sinceReturn >= C.okFail && sinceReturn - span < C.okFail) okBackoff = Math.max(1, okBackoff / 2); // back at the proven scale and it held
         // every window inside the budget counts; whether there is room to grow is the cost probe's call
-        if (++good >= C.raiseWindows && cool <= 0 && scale < C.max - 1e-4 && cost !== null && cost < C.budgetMs * C.costUnder) { good = 0; scale = step(scale, 1 / C.step); changes++; return scale; }
+        if (++good >= C.raiseWindows && cool <= 0 && scale < C.max - 1e-4 && cost !== null && cost < C.budgetMs * C.costUnder) return up(step(scale, 1 / C.step));
+        if (cool <= 0 && scale < okScale - 1e-4 && okGood >= C.okReturn * okBackoff) { sinceReturn = 0; return up(Math.min(okScale, step(scale, 1 / C.step))); }
       }
       return null;
     },

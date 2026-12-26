@@ -28,7 +28,8 @@ import { tintFamilies } from './town_tint.js';
 import { townCar } from './town_cars.js';
 import { archedGate, GATE_PAINT } from './town_gates.js';
 import { facade } from './town_shapes.js';
-import { townGeoFinish } from './town_geo.js';
+import { townGeoFinish, geoRich } from './town_geo.js';
+import { spawnWalls } from './town_spawn_walls.js';
 import { flushTownFlora } from './town_trees.js';
 import { townModels } from './town_models.js';
 import { paneShell } from './vehicle_models.js';
@@ -150,6 +151,7 @@ function spawnDepot(b, M, m) {
   crate(b, M, -62.5 * m, 0.8 * m, 1.2); crate(b, M, -62.6 * m, -0.6 * m, 1.0, { ry: 0.3 });
   tyreStack(b, M, -57.6 * m, 40 * m, 3); pallet(b, M, -62 * m, -40 * m, 0, 0.2);
   fence(b, M, -64.6 * m, -44, -64.6 * m, 44, 2.4);
+  spawnWalls(b, M, m, geoRich());
 }
 
 // courtyards and gardens of the outer houses, plus the lane by the depot wall
