@@ -236,6 +236,11 @@ export const TEAMS = {
   // widens back to the distance bands); tape = albedo scale of the dyed tape against the distance dye.
   // nightRim: share of the night rim light (weather NIGHT preset) kept up close; all of it from nearK on.
   near: { nearK: '0.35', markGrow: '0.30', tape: '0.55', nightRim: '0.3' },
+  // The same marks as cloth, inside about 12 m (all gone by nearK): grey = share of the dye's own grey mixed in
+  // (dyed nylon is never pure colour); shade = [floor, slope] of its brightness over the camouflage's value under
+  // it, so folds, seams and the print show through. The paint it replaces was .46 + 1.4 x value: the same at a
+  // mid value (.16), darker in the folds, brighter on the pale print. A slope of 3 hid the red at 10 m in shade.
+  cloth: { grey: 0.15, shade: [0.3, 2.4] },
   blueGreen: .06, // green added to the blue dye so it reads as blue, not navy, in cool shade
 };
 

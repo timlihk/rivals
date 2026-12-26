@@ -13,7 +13,8 @@
 <title>RIVALS — 1v1 Duel</title>
 <link rel="icon" href="data:,">
 <style>
-:root { --you: #62d6ff; --foe: #ff5b3a; --ink: #e9eef2; --dim: #93a0aa; --panel: rgba(9, 13, 17, 0.78); --line: rgba(255, 255, 255, 0.14); }
+:root { --you: #62d6ff; --foe: #ff5b3a; --ink: #e9eef2; --dim: #93a0aa; --panel: rgba(9, 13, 17, 0.78); --line: rgba(255, 255, 255, 0.14); --hud-min: clamp(13px, 1.5vh, 16px); }
+/* --hud-min: the smallest text of the match HUD (13 px at 720p, growing with the window height) */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; color: var(--ink);
   /* Latin first; Chinese falls through to the system's CJK face (macOS / iPadOS, Windows, Android); the design notes */
@@ -124,7 +125,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes pop { 0% { opacity: 0; transform: scale(1.7); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(0.9); } }
 #bl { position: absolute; left: 34px; bottom: 30px; }
 #hpnum { font-size: 58px; font-weight: 700; line-height: 0.9; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
-#bl .lbl { font-size: 12px; letter-spacing: 0.3em; color: var(--dim); margin-bottom: 8px; }
+#bl .lbl { font-size: var(--hud-min, 13px); letter-spacing: 0.3em; color: var(--dim); margin-bottom: 8px; }
 #hpbar { width: 250px; height: 8px; margin-top: 10px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); transform: skewX(-18deg); overflow: hidden; }
 #hpbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #e9eef2, #fff); transition: width 0.15s; }
 #hpbar.low i { background: linear-gradient(90deg, #ff5b3a, #ff8a5a); }
@@ -134,12 +135,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #stbar.out i { background: linear-gradient(90deg, #ff9a3a, #ffc06a); }
 body.touch #stbar { width: 170px; }
 #br { position: absolute; right: 34px; bottom: 30px; text-align: right; }
-#wname { font-size: 13px; letter-spacing: 0.3em; color: var(--dim); }
+#wname { font-size: var(--hud-min, 13px); letter-spacing: 0.3em; color: var(--dim); }
 #ammo { font-size: 58px; font-weight: 700; line-height: 0.95; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
 #ammo small { font-size: 24px; color: var(--dim); font-weight: 400; margin-left: 6px; }
 #ammo.low span { color: #ff5b3a; }
 #slots { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
-#slots div { padding: 5px 10px; font-size: 12px; letter-spacing: 0.14em; background: rgba(0,0,0,0.5); border: 1px solid var(--line); color: var(--dim); }
+#slots div { padding: 5px 10px; font-size: var(--hud-min, 13px); letter-spacing: 0.12em; background: rgba(0,0,0,0.5); border: 1px solid var(--line); color: var(--dim); }
 #slots div b { color: var(--ink); margin-right: 6px; font-weight: 600; }
 #slots div.on { border-color: var(--you); color: #fff; background: rgba(98,214,255,0.16); }
 #slots div.pic { display: flex; align-items: center; padding: 3px 10px 3px 8px; }
@@ -148,7 +149,7 @@ body.touch #stbar { width: 170px; }
 /* a narrow desktop window: the slot row ran over the health number (no gun pictures under 900, a column under 640) */
 @media (max-width: 900px) { body:not(.touch) #slots div img { display: none; } }
 @media (max-width: 640px) { body:not(.touch) #slots { flex-direction: column; align-items: flex-end; } }
-#nade { margin-top: 8px; font-size: 12px; letter-spacing: 0.24em; color: var(--dim); }
+#nade { margin-top: 8px; font-size: var(--hud-min, 13px); letter-spacing: 0.22em; color: var(--dim); }
 #nade b { color: var(--ink); }
 #reload { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 13px; letter-spacing: 0.4em; color: #fff; opacity: 0; text-shadow: 0 1px 4px #000; }
 #nums { position: absolute; inset: 0; }
@@ -383,12 +384,12 @@ body.touch #hud:has(> #tmBoard:not(.hidden)) { z-index:13; }
 .lp .lp-stats > span[aria-label] { display:flex; align-items:center; gap:4px; font-size:12px; text-transform:none; }
 .lp .lp-stats { grid-template-columns:auto minmax(50px,1fr); }
 body.touch .lp-chip .lp-key { display:none; }
-body.touch #top .side .nm,body.touch #bl .lbl,body.touch .tt-side small { font-size:12px; }
+body.touch #top .side .nm,body.touch #bl .lbl,body.touch .tt-side small { font-size:13px; }
 body.touch #hud #tmBoard { left:calc(var(--ui-left) + 8px); right:calc(var(--ui-right) + 8px); top:52%; max-width:850px; margin:auto;
   max-height:calc(100dvh - var(--ui-bottom) - 104px); background:#101920; }
 body.touch #hud #tmBoard .tb-cols { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 #tmBoard .tm-table col.c { width:2em; } #tmBoard .tm-table col.p { width:2.6em; }
-#tmBoard .tm-table :is(th,.bt),#tmEnd .tm-table :is(th,.bt),#top b[data-touch-preset]::after,#tmBoard td[data-touch-preset]::after { font-size:12px; }
+#tmBoard .tm-table :is(th,.bt),#tmEnd .tm-table :is(th,.bt),#top b[data-touch-preset]::after,#tmBoard td[data-touch-preset]::after { font-size:var(--hud-min, 13px); }
 #tmBoard .tm-table td:first-child { overflow-wrap:anywhere; white-space:normal; }
 #tmBoard .tm-table tr.dead td { color:#a4b0bb; }
 #tmRespawn .rs-pick { overscroll-behavior:contain; }

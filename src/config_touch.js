@@ -100,6 +100,7 @@ export const TOUCH = {
     breath: { label: 'HOLD', kind: 'hold', vkey: 'ShiftLeft', enabled: true },
     optic: { label: 'MODE', kind: 'tap', enabled: false },
     streak: { label: 'REWARD', kind: 'tap', enabled: false }, // kill-streak reward (src/streaks_local.js); shown while one is held
+    ping: { label: 'PING', kind: 'tap', enabled: false }, // the team ping (src/ping_play.js); shown in team play
     vault: { label: null, kind: 'hint', enabled: false }, // JUMP is the control: input.setVaultHint lights it
   },
 };

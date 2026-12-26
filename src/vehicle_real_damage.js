@@ -14,10 +14,11 @@ const BREAK = `if(vRealHit.w<0.0)discard;if(vRealHit.w>0.0)vCraze=max(vCraze,vRe
 const EXACT_DX = DX_GLASS_FS.replace('if (dxBit(dw))', 'if(vRealId>0){const int b[7]=int[7](0,0,1,2,5,3,6);dw=b[vRealId];if(vRealId>=5){if(vDx.y<-90.0)dw-=1;else if(vDxLoc.x<vDx.z)dw+=1;}}if (dxBit(dw))');
 
 function hook(s, tex, glass, active) {
+  // (in every variant, read or not: three keeps the uniforms of a material's last compile for all of its programs)
+  s.uniforms.realDamage = { value: tex };
   if (!active && !glass) return;
   let d = 'attribute float realPart;', v = 'vRealId=int(realPart+0.5);', vy = 'flat varying int vRealId;', dx = EXACT_DX;
   if (active) {
-    s.uniforms.realDamage = { value: tex };
     d += '\n' + DECL + (glass ? '' : '\nattribute float realRestY;');
     v = glass ? GLASS : WHEELS;
     if (glass) { vy = VARY; dx += BREAK; }
@@ -40,18 +41,36 @@ function batchState(mesh, glass) {
   mat.onBeforeCompile = (s, r) => { c(s, r); hook(s, tex, glass, active); };
   mat.customProgramCacheKey = () => k() + (active ? '|real-damage' : glass ? '|real-pane-id' : '');
   mesh.material = mat;
-  g.addEventListener('dispose', () => { tex.dispose(); mat.dispose(); depth?.dispose(); });
-  return { ids, rest, tex, glass, activate() {
-    if (active) return;
-    active = true; mat.needsUpdate = true;
-    if (!glass) {
+  let warming = null;
+  const set = (on) => {
+    if (active === on) return;
+    active = on; mat.needsUpdate = true;
+    if (glass) return;
+    if (on && !depth) {
       depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
       depth.onBeforeCompile = s => hook(s, tex, false, true);
       depth.customProgramCacheKey = () => 'real-tyre-depth';
-      mesh.customDepthMaterial = depth;
     }
-  } };
+    if (on) mesh.customDepthMaterial = depth; else delete mesh.customDepthMaterial;
+  };
+  const state = { ids, rest, tex, glass,
+    activate() { warming = null; set(true); },
+    // The damaged variant is a program of its own (and the tyres' shadow another): the first cracked pane or flat
+    // tyre of a match linked them in play (388 and 157 ms measured on Central). warm(true) shows the batch in
+    // that variant for the frame the destruction materials are drawn in behind the loading veil, warm(false)
+    // puts it back; the programs stay with the material, so the real first damage finds them made.
+    warm(on) {
+      if (on && !active) { warming = { visible: mesh.visible, culled: mesh.frustumCulled }; mesh.visible = true; mesh.frustumCulled = false; set(true); }
+      else if (!on && warming) { mesh.visible = warming.visible; mesh.frustumCulled = warming.culled; warming = null; set(false); }
+    } };
+  states.add(state);
+  g.addEventListener('dispose', () => { states.delete(state); tex.dispose(); mat.dispose(); depth?.dispose(); });
+  return state;
 }
+
+// every damage state of the vehicles now built (src/destruct.js shows them in the warm frame)
+const states = new Set();
+export function warmRealDamage(on) { for (const st of states) st.warm(!!on); }
 
 const paneId = (m, k) => { const id = typeof k === 'number' ? k : m.meta.ids.glass[k] ?? PANE_KEYS.indexOf(k); return m.panes.has(id) ? id : -1; };
 

@@ -5,8 +5,10 @@
 //   starsFor(run)                 -> { parts: [{ id, n }], total }   the stars of one match, line by line
 //   rankOf(stars)                 -> { index, id, at, next, frac, last }
 //   applyMatch(career, run)       -> { career, gained, rank, rankUp, stickers: [new ids] }
-//   STICKERS                      the sticker book in order: { id, has(career, run) }
-import { CAREER, CAREER_MODES, CAREER_MAPS as MAP_ORDER } from './config_career.js';
+//   applyDrill(career, id)        -> { career, fresh, stickers }   a practice drill done (no stars, not a match)
+//   STICKERS                      the sticker book in order: { id, has(career, run) }; yard: earned in practice only
+import { CAREER, CAREER_MODES, CAREER_CLASSES, CAREER_MAPS as MAP_ORDER } from './config_career.js';
+import { DRILL_IDS } from './practice_yard.js';
 
 const S = CAREER.stars, K = CAREER.sticker;
 const own = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
@@ -19,6 +21,9 @@ export const MEDAL_IDS = Object.freeze(['FIRST_BLOOD', 'COMEBACK', 'MULTI', 'TRI
 const TOTALS = Object.freeze(['kills', 'heads', 'assists', 'waves', 'revives', 'bosses', 'goals']);
 
 const any = (run, ...ids) => ids.some((id) => run.medals[id] > 0);
+const friends = (r) => r.mode === 'coop' && r.humans >= 2;
+export const classSticker = (k) => 'gun' + k[0].toUpperCase() + k.slice(1);
+const counts = (raw, hi) => Object.fromEntries(CAREER_CLASSES.map((k) => [k, int(obj(raw)[k], hi)]));
 
 // The sticker book, in the order it is shown. has(career, run): career already holds this match's totals.
 export const STICKERS = Object.freeze([
@@ -43,11 +48,16 @@ export const STICKERS = Object.freeze([
   { id: 'collector', has: (c) => Object.keys(c.medals).length >= K.medalKinds },
   { id: 'regular', has: (c) => c.matches >= K.matches },
   { id: 'bigStar', has: (c) => c.stars >= K.starsBig },
+  ...CAREER_CLASSES.map((k) => ({ id: classSticker(k), has: (c) => c.classes[k] >= K.classKills })),
+  { id: 'liftEach', has: (c, r) => friends(r) && r.lifts >= K.friendLifts },
+  { id: 'waveTogether', has: (c, r) => friends(r) && r.wave >= K.friendWave },
+  { id: 'drill1', yard: true, has: (c) => Object.keys(c.drills).length >= 1 },
+  { id: 'drillAll', yard: true, has: (c) => DRILL_IDS.every((id) => c.drills[id]) },
 ].map(Object.freeze));
 const STICKER_IDS = Object.freeze(STICKERS.map((s) => s.id));
 
 export function emptyCareer() {
-  return { v: CAREER.version, stars: 0, matches: 0, wins: 0, bestWave: 0, totals: Object.fromEntries(TOTALS.map((k) => [k, 0])), stickers: {}, maps: {}, modes: {}, medals: {} };
+  return { v: CAREER.version, stars: 0, matches: 0, wins: 0, bestWave: 0, totals: Object.fromEntries(TOTALS.map((k) => [k, 0])), stickers: {}, maps: {}, modes: {}, medals: {}, classes: counts(null), drills: {} };
 }
 
 export function cleanCareer(raw) {
@@ -59,6 +69,7 @@ export function cleanCareer(raw) {
     v: CAREER.version, stars: int(o.stars, CAREER.starsMax), matches, wins: Math.min(matches, int(o.wins)), bestWave: int(o.bestWave, CAREER.goal.waveMax * 40),
     totals: Object.fromEntries(TOTALS.map((k) => [k, int(obj(o.totals)[k])])),
     stickers: flags(o.stickers, STICKER_IDS), maps: flags(o.maps, MAP_ORDER), modes: flags(o.modes, CAREER_MODES), medals: flags(o.medals, MEDAL_IDS),
+    classes: counts(o.classes), drills: flags(o.drills, DRILL_IDS), // absent in a profile stored before 2026-12-27: nothing yet
   };
 }
 
@@ -70,6 +81,7 @@ export function cleanRun(raw) {
     kills: int(r.kills, 999), heads: int(r.heads, 999), assists: int(r.assists, 999), shots, hits: Math.min(shots, int(r.hits)), bestStreak: int(r.bestStreak, 999),
     medals, wave: int(r.wave, 999), cleared: int(r.cleared, 999), revives: int(r.revives, 99), bosses: int(r.bosses, 99), humans: int(r.humans, 16),
     goal: { id: typeof goal.id === 'string' ? goal.id : '', done: !!goal.done },
+    classes: counts(r.classes, 999), lifts: int(r.lifts, 99), // enemies beaten by weapon class; lifts by anyone on the team
   };
 }
 
@@ -113,9 +125,19 @@ export function applyMatch(career0, raw) {
     bestWave: r.mode === 'coop' ? Math.max(c0.bestWave, r.wave) : c0.bestWave, totals,
     maps: r.map ? { ...c0.maps, [r.map]: 1 } : c0.maps, modes: { ...c0.modes, [r.mode]: 1 },
     medals: { ...c0.medals, ...Object.fromEntries(Object.keys(r.medals).map((id) => [id, 1])) },
+    classes: Object.fromEntries(CAREER_CLASSES.map((k) => [k, int(c0.classes[k] + r.classes[k])])),
   };
-  const fresh = STICKERS.filter((s) => !base.stickers[s.id] && s.has(base, r)).map((s) => s.id);
+  const fresh = STICKERS.filter((s) => !s.yard && !base.stickers[s.id] && s.has(base, r)).map((s) => s.id);
   const career = { ...base, stickers: { ...base.stickers, ...Object.fromEntries(fresh.map((id) => [id, 1])) } };
   const before = rankOf(c0.stars), rank = rankOf(career.stars);
   return { career, gained, before, rank, rankUp: rank.index > before.index, stickers: fresh };
+}
+
+// A practice drill done in the yard (src/practice_yard.js): kept once. No stars, no match counted.
+export function applyDrill(career0, id) {
+  const c0 = cleanCareer(career0);
+  if (!DRILL_IDS.includes(id) || c0.drills[id]) return { career: c0, fresh: false, stickers: [] };
+  const base = { ...c0, drills: { ...c0.drills, [id]: 1 } };
+  const stickers = STICKERS.filter((s) => s.yard && !base.stickers[s.id] && s.has(base)).map((s) => s.id);
+  return { career: { ...base, stickers: { ...base.stickers, ...Object.fromEntries(stickers.map((k) => [k, 1])) } }, fresh: true, stickers };
 }

@@ -4,6 +4,7 @@
 export const CAREER = Object.freeze({
   on: true,                    // false: no goal, no stars, no sticker book; nothing is read or written
   storageKey: 'rivals.career.v1',
+  nextOnHome: true,            // the start screen names the next match's goal under its summary line (false: it does not)
   version: 1,
   // ---- stars for one match (whole numbers; `cap` is the most that line can give) ----
   stars: Object.freeze({
@@ -36,19 +37,27 @@ export const CAREER = Object.freeze({
   // ---- the goal of a match (src/career_goals.js): how many, by mode ----
   goal: Object.freeze({
     kills: Object.freeze({ duel: 3, tdm: 6, hold: 5, ctf: 5, coop: 10 }),
+    hits: Object.freeze({ duel: 10, tdm: 15, hold: 15, ctf: 15, coop: 25 }), // shots that hit: the easy one, it moves with every hit
     heads: Object.freeze({ duel: 2, tdm: 3, hold: 3, ctf: 3, coop: 4 }),
     streak: 3,                 // enemies in a row without falling
     accuracy: 30, accuracyShots: 10, // % of shots that hit, counted from this many shots
     waveMin: 3, waveMax: 10,   // co-op "reach wave N": N = the best wave so far + 1, inside these (the mission has 10: COOP.last)
     bossFrom: 4,               // co-op "beat the leader" is offered once wave 4 has been reached
+    // with a friend (two or more people in a co-op mission): "lift each other up" and "reach wave N together"
+    friendLifts: 2,            // lifts by anyone on the team, in either direction
+    friendWaveMin: 4, friendWave: 6, // N = the best wave so far + 1, inside these
     showS: 9,                  // s the goal stays on screen at the start of a match
     noteS: 3,                  // s it comes back when its count moves
     doneS: 5,                  // s it stays when it is reached
   }),
   // ---- sticker thresholds ----
-  sticker: Object.freeze({ waves: Object.freeze([3, 5, 8]) /* the fourth, 'wave12', became 'mission' when a run got an end */, heads: 5, assists: 3, matches: 25, medalKinds: 8, starsBig: 1000 }),
+  sticker: Object.freeze({ waves: Object.freeze([3, 5, 8]) /* the fourth, 'wave12', became 'mission' when a run got an end */, heads: 5, assists: 3, matches: 25, medalKinds: 8, starsBig: 1000,
+    classKills: 10,            // enemies beaten with one weapon class, over all matches, for that class's sticker
+    friendLifts: 2, friendWave: 6 }), // in one co-op mission with a friend
 });
 
+// the weapon classes a sticker counts: the tabs of the weapon picker (WEAPONS[id].cat)
+export const CAREER_CLASSES = Object.freeze(['rifle', 'service', 'heavy', 'special', 'specials']);
 // every map and mode a sticker counts (ids as the game uses them)
 export const CAREER_MODES = Object.freeze(['duel', 'tdm', 'hold', 'ctf', 'coop']);
 // the maps of src/maps.js MAP_ORDER (kept here so the rules stay free of the map builders; test/career.test.mjs compares)

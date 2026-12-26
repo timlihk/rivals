@@ -3,7 +3,7 @@ export const TOUCH_TEXT = {
   en: {
     'tb.fire': 'FIRE', 'tb.fire2': 'Second FIRE', 'tb.ads': 'AIM', 'tb.jump': 'JUMP', 'tb.crouch': 'CROUCH', 'tb.reload': 'RELOAD',
     'tb.nade': 'FRAG', 'tb.swap': 'SWAP', 'tb.score': 'SCORE', 'tb.detonate': 'DETONATE', 'tb.recall': 'RECALL', 'tb.dive': 'DIVE',
-    'tb.up': 'UP', 'tb.down': 'DOWN', 'tb.slide': 'SLIDE', 'tb.leanL': 'LEAN L', 'tb.leanR': 'LEAN R', 'tb.breath': 'HOLD', 'tb.optic': 'MODE',
+    'tb.up': 'UP', 'tb.down': 'DOWN', 'tb.slide': 'SLIDE', 'tb.leanL': 'LEAN L', 'tb.leanR': 'LEAN R', 'tb.breath': 'HOLD', 'tb.optic': 'MODE', 'tb.ping': 'PING',
     toastMotion: 'Motion unavailable', 'tb.fireCoach': 'Hold FIRE and drag to aim',
     'ts.standard': 'Standard', 'ts.assisted': 'Assisted', 'ts.pro': 'Pro', 'ts.badgeS': 'S', 'ts.badgeA': 'A', 'ts.badgeP': 'P',
     'ts.standardDesc': 'Hold FIRE to shoot and drag to aim with a little help.',
@@ -23,7 +23,7 @@ export const TOUCH_TEXT = {
   zh: {
     'tb.fire': '开火', 'tb.fire2': '第二开火键', 'tb.ads': '瞄准', 'tb.jump': '跳', 'tb.crouch': '蹲', 'tb.reload': '换弹',
     'tb.nade': '手雷', 'tb.swap': '切枪', 'tb.score': '比分', 'tb.detonate': '引爆', 'tb.recall': '召回', 'tb.dive': '俯冲',
-    'tb.up': '上升', 'tb.down': '下降', 'tb.slide': '滑铲', 'tb.leanL': '左探', 'tb.leanR': '右探', 'tb.breath': '屏息', 'tb.optic': '模式',
+    'tb.up': '上升', 'tb.down': '下降', 'tb.slide': '滑铲', 'tb.leanL': '左探', 'tb.leanR': '右探', 'tb.breath': '屏息', 'tb.optic': '模式', 'tb.ping': '标记',
     toastMotion: '无法使用体感', 'tb.fireCoach': '按住开火并拖动瞄准',
     'ts.standard': '标准', 'ts.assisted': '辅助', 'ts.pro': '专业', 'ts.badgeS': '标', 'ts.badgeA': '辅', 'ts.badgeP': '专',
     'ts.standardDesc': '按住开火键射击，拖动瞄准，有一点辅助。',

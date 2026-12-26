@@ -16,7 +16,7 @@ const scaled = (triple, k) => px(clamp(triple[0] * k, triple[1], triple[2]));
 // Rows of the right-hand cluster, each filled from the right edge. An optional button keeps its slot, so a
 // button that appears while aiming (zoom, hold breath) never moves.
 const ROW_A = ['fire', 'ads', 'reload'];
-const ROW_B = ['jump', 'crouch', 'nade', 'swap', 'leanR', 'leanL'];
+const ROW_B = ['jump', 'crouch', 'nade', 'swap', 'ping', 'leanR', 'leanL'];
 const ROW_C = ['zoomIn', 'zoomOut', 'breath', 'optic', 'streak'];
 const CORE = new Set(['fire', 'ads', 'reload', 'jump', 'crouch', 'nade', 'swap']);
 

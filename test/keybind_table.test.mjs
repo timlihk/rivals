@@ -64,11 +64,11 @@ test('context rules: on-foot and drone actions do not conflict; shared foot+dron
 
 test('rebindAction: free key binds immutably without touching other bindings', () => {
   const before = { ...DEFAULT_BINDINGS };
-  const res = rebindAction(before, 'reload', 'KeyV');
+  const res = rebindAction(before, 'reload', 'KeyH');
   assert.equal(res.ok, true);
   assert.equal(res.reason, 'bound');
   assert.equal(res.swapped, null);
-  assert.equal(res.bindings.reload, 'KeyV');
+  assert.equal(res.bindings.reload, 'KeyH');
   assert.equal(before.reload, 'KeyR', 'original bindings object not mutated');
   assert.equal(isModified(res.bindings, 'reload'), true);
   assert.equal(isModified(res.bindings, 'jump'), false);
@@ -84,9 +84,9 @@ test('rebindAction: single conflict swaps cleanly (including keyboard <-> mouse 
   assert.equal(res1.bindings.reload, 'Space');
 
   // Keyboard <-> mouse swap (e.g. fire <-> jump)
-  const res2 = rebindAction(DEFAULT_BINDINGS, 'fire', 'KeyV');
+  const res2 = rebindAction(DEFAULT_BINDINGS, 'fire', 'KeyH');
   assert.equal(res2.ok, true);
-  assert.equal(res2.bindings.fire, 'KeyV');
+  assert.equal(res2.bindings.fire, 'KeyH');
 
   const res3 = rebindAction(DEFAULT_BINDINGS, 'reload', 'Mouse2');
   assert.equal(res3.ok, true);
@@ -125,27 +125,27 @@ test('resetAction restores one action (swapping if its default was taken) and re
   assert.equal(r1.bindings.jump, 'Space');
   assert.equal(r1.bindings.reload, 'KeyR');
 
-  const s2 = rebindAction(rebindAction(DEFAULT_BINDINGS, 'reload', 'KeyV').bindings, 'grenade', 'Mouse3').bindings;
+  const s2 = rebindAction(rebindAction(DEFAULT_BINDINGS, 'reload', 'KeyH').bindings, 'grenade', 'Mouse3').bindings;
   const all = resetAllBindings();
   assert.deepEqual(all, DEFAULT_BINDINGS);
   assert.equal(isModified(all), false);
-  assert.equal(s2.reload, 'KeyV');
+  assert.equal(s2.reload, 'KeyH');
 });
 
 test('validateBindings rejects corrupt/old/prototype data and resolves conflicting stored payloads', () => {
   // Null, garbage JSON, wrong version, legacy flat object without schema version
   assert.deepEqual(validateBindings(null), DEFAULT_BINDINGS);
   assert.deepEqual(validateBindings('{broken json'), DEFAULT_BINDINGS);
-  assert.deepEqual(validateBindings(JSON.stringify({ v: 0, binds: { reload: 'KeyV' } })), DEFAULT_BINDINGS);
-  assert.deepEqual(validateBindings(JSON.stringify({ v: 99, binds: { reload: 'KeyV' } })), DEFAULT_BINDINGS);
-  assert.deepEqual(validateBindings(JSON.stringify({ reload: 'KeyV' })), DEFAULT_BINDINGS);
+  assert.deepEqual(validateBindings(JSON.stringify({ v: 0, binds: { reload: 'KeyH' } })), DEFAULT_BINDINGS);
+  assert.deepEqual(validateBindings(JSON.stringify({ v: 99, binds: { reload: 'KeyH' } })), DEFAULT_BINDINGS);
+  assert.deepEqual(validateBindings(JSON.stringify({ reload: 'KeyH' })), DEFAULT_BINDINGS);
   assert.deepEqual(validateBindings(JSON.stringify([1, 2, 3])), DEFAULT_BINDINGS);
 
   // Valid partial payload + invalid field + unknown action + prototype key
   const partial = validateBindings(JSON.stringify({
     v: KEYBIND_CONFIG.schemaVersion,
     binds: {
-      reload: 'KeyV',
+      reload: 'KeyH',
       grenade: 'Mouse3',
       jump: 'MetaLeft',
       crouch: 999,
@@ -153,16 +153,16 @@ test('validateBindings rejects corrupt/old/prototype data and resolves conflicti
       toString: 'KeyH',
     },
   }));
-  assert.equal(partial.reload, 'KeyV');
+  assert.equal(partial.reload, 'KeyH');
   assert.equal(partial.grenade, 'Mouse3');
   assert.equal(partial.jump, DEFAULT_BINDINGS.jump);
   assert.equal(partial.crouch, DEFAULT_BINDINGS.crouch);
   assert.equal('unknownAction' in partial, false);
 
-  // Hand-edited conflicting storage: jump and reload both set to KeyV -> validated result has ZERO conflicts
+  // Hand-edited conflicting storage: jump and reload both set to KeyH -> validated result has ZERO conflicts
   const dup = validateBindings(JSON.stringify({
     v: KEYBIND_CONFIG.schemaVersion,
-    binds: { jump: 'KeyV', reload: 'KeyV' },
+    binds: { jump: 'KeyH', reload: 'KeyH' },
   }));
   for (const a of KEYBIND_ACTIONS) {
     assert.deepEqual(findConflicts(dup, a.id, dup[a.id]), [], `no conflict left on ${a.id}`);

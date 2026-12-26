@@ -59,6 +59,7 @@ const UI_EN = {
   act_practiceRespawn: 'Practice respawn',
   act_practiceStart: 'Start scoring (host)',
   act_contextAction: 'Action on screen (skip, get in ...)',
+  act_ping: 'Mark a spot for your team',
 };
 
 const UI_ZH = {
@@ -116,6 +117,7 @@ const UI_ZH = {
   act_practiceRespawn: '练习重生',
   act_practiceStart: '开始计分（房主）',
   act_contextAction: '屏幕上的动作（跳过、上车……）',
+  act_ping: '给队友标记位置',
 };
 
 // help screen rows, coach prompts and HUD hints; {k}-style values are key names
@@ -142,6 +144,7 @@ const HUD_EN = {
   helpDroneDive: '{k} while flying',
   helpDroneClimb: '{up} / {down} held while flying',
   helpStreak: '{k} opens it; {fire} uses it; {aim} puts it away',
+  helpPing: '{k}, at most once a second', helpPingMouse: 'Middle mouse or ',
   helpStreakCrate: '{k} again while the air-strike rings are out',
   helpContext: '{k} (the key shown in the hint); some need a hold',
   helpDroneBomb: '{k} while flying (one grenade each flight)',
@@ -193,6 +196,7 @@ const HUD_ZH = {
   helpDroneClimb: '飞行时按住 {up} / {down}',
   helpDroneBomb: '飞行时按 {k}（每次飞行一枚）',
   helpStreak: '{k} 打开；{fire} 使用；{aim} 收起',
+  helpPing: '{k}，每秒最多一次', helpPingMouse: '鼠标中键或 ',
   helpStreakCrate: '空袭圆圈出现时再按 {k}',
   helpContext: '{k}（提示上显示的键）；有些要长按',
   helpPractice: '按 {r} 试一次重生，按 {s} 由房主开始计分',

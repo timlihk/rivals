@@ -69,6 +69,9 @@ export function buildModeSheet(g, opts) {
   const note = document.createElement('p');
   note.className = 'note hidden'; note.id = 'rulesNote'; tx(note, 'rulesHost');
   sheet.body.append(sectionKey('modeAsk'), modeRow, diffSec, diffRow, arcade, rulesSec, rulesRow, ff, dr, lenSec, lenRow, note);
+  g.yardEntry?.(sheet.body); // the solo practice yard's button (src/mode_tdm.js) ...
+  const yardRow = sheet.body.querySelector('#yardRow');
+  if (yardRow) modeRow.after(yardRow); // ... right under the modes, so it shows without scrolling at 1280x720
 
   const syncLength = (mode, guest, hostWins) => {
     const len = guest ? lengthOfWins(hostWins) : g.settings.length === 'quick' ? 'quick' : 'standard';

@@ -7,6 +7,8 @@
 //       clients: the host's 'start' (net_game.js -> _tdmStartMsg, after the soldier pool is ready). A 'start'
 //       carrying sc is a late join: the joiner waits a normal respawn delay before its first spawn.
 //   game.teamStop()  back to the menu; every pooled soldier goes back to the pool.
+//   game.startYard()  the solo practice yard: an offline scoreless session against targets that
+//       never shoot (src/practice_yard_play.js); game.yardEntry(host) puts its button on the Mode sheet.
 // The rest of the mode: spawns (mode_tdm_spawn.js), score / clock / end authority (mode_tdm_score.js), death,
 // respawn and spectating (mode_tdm_life.js), HUD (mode_tdm_hud.js), end screen (mode_tdm_end.js), debug
 // (mode_tdm_debug.js). Duel hooks return early in 'tdm' mode (mode_duel.js).
@@ -17,7 +19,11 @@ import { cleanName } from './names.js';
 import { pickWeather, PRESETS } from './weather_presets.js';
 import { withChange, cleanWc, wireChange } from './weather_change_plan.js';
 import { createPractice } from './shared_practice.js';
-import { openPractice, practiceFrame } from './hud_practice.js';
+import { openPractice, practiceFrame, openYard, yardHudFrame, yardButton } from './hud_practice.js';
+import { YARD } from './config_practice.js';
+import { yardRoster, yardRules, beginYard, endYard, yardFrame } from './practice_yard_play.js';
+import { presentBehindVeil, finishLoading } from './start_present.js';
+import { prepShare } from './load_progress.js';
 import { newMatch, normRules, addPlayer, merge } from './tdm_rules.js';
 import { cleanRules } from './net_validate_lobby.js';
 import { setMatchRules } from './rules.js';
@@ -67,7 +73,8 @@ export class TdmPart {
     const w = o.wx && PRESETS[o.wx] ? { wx: o.wx, ws: o.ws >>> 0, wc: cleanWc(o.wc) } : withChange(pickWeather(o.wx || this.settings.weather || 'clear', (Math.random() * SEED_MAX) >>> 0), this.settings, map);
     const id = remote ? o.id : ++this.mpId;
     const dur = Number.isInteger(o.dur) && o.dur > 0 ? o.dur : rules.mins * 60000;
-    const practice = !!rules.practice;
+    const yard = !remote && !online && !!o.yard; // the solo practice yard: this page only, never on the wire
+    const practice = !!rules.practice || yard;   // no start countdown
     const t0 = remote ? o.t0 : (online ? matchT0(Math.round(net.serverNow()), practice) : 0);
     // 'tdm' (the default), 'hold' (mode_hold.js), 'ctf' (mode_ctf.js) or 'coop' (mode_coop.js). A rematch keeps the mode it was played in.
     const mode = OBJECTIVE.has(o.mode) ? o.mode : o.mode == null && OBJECTIVE.has(this.mode) ? this.mode : 'tdm';
@@ -98,12 +105,43 @@ export class TdmPart {
       this.tdm.practice = createPractice(this);
       openPractice(this);
     }
+    if (yard) { beginYard(this); openYard(this); }
     if (this.isHost) this._tdmSendSc();
     // building soldiers stalls the page: the states queued meanwhile arrive in one burst after it. The puppet
     // buffers know they waited for the page (net_interp.js page stalls), so they do not inflate the delay.
     for (const d of queued) this._onTeamMatchMsg(d);
     return true;
   }
+
+  // Mode sheet -> Practice yard: the soldiers behind the loading overlay, then an offline session on the chosen map
+  async startYard() {
+    if (!YARD.on || this.deploying || this._starting || this._inMatch?.() || (this.net.open && this.net.room)) return false;
+    const map = this.settings.map, w = withChange(pickWeather(this.settings.weather || 'clear', (Math.random() * SEED_MAX) >>> 0), this.settings, map);
+    const roster = yardRoster(cleanName(this.settings.name, 'PLAYER 1'));
+    this.deploying = true;
+    let started = false;
+    try {
+      this._showMenuMapBg?.(false);
+      this.hud.loadingStart('Starting match');
+      await this._paintFrame?.();
+      this.audio.init();
+      await this.prepareMatch({
+        map, weather: w.wx, weatherSeed: w.ws, primary: this.settings.primary, specials: true, poolCount: roster.length - 1, team: true, countdownMs: 0,
+        onProgress: (f, text) => { if (this.deploying) this.hud.loading(prepShare(f), text); },
+      });
+      if (!this.deploying) return false; // left while loading
+      started = this.teamStart({ map, wx: w.wx, ws: w.ws, wc: w.wc, rules: yardRules(), roster, mode: 'tdm', yard: true });
+      if (started) { await presentBehindVeil(this); await finishLoading(this); }
+    } finally {
+      this.deploying = false;
+      this.hud.loadingDone();
+    }
+    if (started && this.tdm?.yard) this.hud.banner(t('yard.banner'), t('yard.bannerSub'), '', 3.2);
+    return started;
+  }
+
+  // the yard's button for the Mode sheet (src/menu_mode.js)
+  yardEntry(host) { if (YARD.on && host) host.append(yardButton(this)); }
 
   teamStop() {
     this._tdmClear();
@@ -135,6 +173,8 @@ export class TdmPart {
   // forget the last match's views and state (the roster is rebuilt by the caller)
   _tdmClear() {
     this.tdm?.practice?.bar?.remove();
+    this.tdm?.yard?.bar?.remove();
+    endYard(this); // the targets get their own update back before the pool takes them
     this.tdm = null;
     if (this.spectate) this.spectate.end();
     const t = this.hudTeam;
@@ -203,6 +243,13 @@ export class TdmPart {
   _modeClock(sdt, dt) {
     if (this.mode === 'duel') { this._roundClock(sdt); return; }
     if (!this.tdm) return;
+    if (this.tdm.yard) { // no countdown, no clock, no end: the targets, the drills and the bar
+      this._tdmLifeFrame(sdt);
+      this._tdmHudFrame(dt);
+      yardFrame(this, sdt);
+      yardHudFrame(this, dt);
+      return;
+    }
     const counting = countdownFrame(this);
     this._tdmPuppets();
     this._tdmLifeFrame(sdt);

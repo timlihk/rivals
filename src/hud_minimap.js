@@ -217,6 +217,12 @@ export function buildMarkers(tr, game, outState, now) {
     const m = outState.markers[outState.markerCount++], b = game.player.body;
     m.kind = MARKER.body; m.x = b.x; m.z = b.z; m.yaw = game.player.yaw || 0; m.team = -1; m.age = 0;
   }
+  // team pings (src/ping_play.js): this page's own team's only; they keep their slots before the soldiers
+  const pings = game.ping ? game.ping.list : null;
+  if (pings) for (let i = 0; i < pings.length && outState.markerCount < outState.markers.length; i++) {
+    const p = pings[i], m = outState.markers[outState.markerCount++];
+    m.kind = MARKER.ping; m.x = p.x; m.z = p.z; m.yaw = 0; m.team = -1; m.age = now - p.at;
+  }
   if (!R || !R.list) return outState;
 
   const list = R.list;

@@ -4,6 +4,7 @@ import { NET_LIMITS as L } from './config_net.js';
 import { resolveMap } from './maps.js';
 import { PRESETS } from './weather_presets.js';
 import { validChange } from './weather_change_plan.js';
+import { pingPlayable } from './ping.js';
 
 const effects = new WeakMap(), starts = new WeakMap();
 
@@ -59,6 +60,8 @@ export function playable(d, game) {
       return WEAPONS[d.w].projectile === d.k && game.proj.list.length < L.remoteObjects && allowEffect(game, d.s);
     case 'nade':
       return (!d.k || WEAPONS[d.k].projectile === 'nade40') && game.nades.list.length < L.remoteObjects && allowEffect(game, d.s);
+    case 'mark': // a team ping (src/ping.js): this match, a team-mate's, inside the map, rate-limited per placer
+      return pingPlayable(d, game, performance.now());
     case 'stk':
       return game.gadgets.stickies.count(d.s) < STICKY.maxOut && allowEffect(game, d.s);
     default:

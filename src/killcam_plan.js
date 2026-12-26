@@ -5,6 +5,11 @@
 //   withKillcam(rules, on)            the lobby setter's new rules (null: no change)
 //   planReplay(o)                     null (no replay) or { lead, tail, slowLast, slowRate, wall } fitted in the wait
 //   clipLead(plan, have)              the plan cut to the recorded history (null: too little)
+//   duelReplayOn(settings)            the duel: the KILLCAM.duel flag and the player's own setting
+//   planDuelReplay(o)                 the duel's plan, with extra: the s the round end grows by (0 .. duelExtraMax)
+//   clipDuel(plan, have, roundEnd)    that plan cut to the recorded history, its extra with it
+//   cleanDuelExtra(x)                 a round end's growth as given or received: 0 unless inside the bound and the flag on
+//   duelGrant(kc, roundEnd)           the host's growth for a guest that asked (kc) to show its replay
 //   replayClock(plan, elapsed)        wall seconds since the start -> replay seconds relative to the fatal hit
 //   lookAngles(dx, dy, dz, out)       the camera yaw / pitch looking along a direction (src/player.js convention)
 //   aimMix(base, target, w, out)      angles blended the short way round
@@ -16,7 +21,7 @@
 //   cutWeight(tRel, cfg)              0 or 1: the close-up as a cut at the zoom's midpoint (reduced motion, a moved camera)
 //   weaponName(id)                    the caption's weapon name (a frag's kills carry the id 'grenade')
 import { KILLCAM } from './config_killcam.js';
-import { WEAPONS, GRENADE } from './config.js';
+import { WEAPONS, GRENADE, RULES } from './config.js';
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -70,6 +75,34 @@ export function clipLead(p, have, cfg = KILLCAM) {
   if (have < cfg.minLead) return null;
   const slowLast = Math.min(p.slowLast, have), extra = slowLast * (1 / p.slowRate - 1);
   return { ...p, lead: have, slowLast, wall: have + p.tail + extra };
+}
+
+// ---- the duel: a short replay inside the round end, which grows by `extra` s at most duelExtraMax
+export const duelReplayOn = (settings, cfg = KILLCAM) => cfg.duel === true && !!settings && settings.killcam !== false;
+
+const duelExtraOf = (wall, roundEnd, cfg) => clamp(wall + cfg.margin - roundEnd, 0, cfg.duelExtraMax);
+
+// o: { on (duelReplayOn), kind (deathKind), killer (id), victim (id), roundEnd (RULES.roundEnd) }
+export function planDuelReplay(o, cfg = KILLCAM) {
+  if (!o || cfg.duel !== true || !finite(o.roundEnd)) return null;
+  const p = planReplay({ ...o, mode: 'duel', wait: o.roundEnd + cfg.duelExtraMax }, { ...cfg, lead: cfg.duelLead, modes: ['duel'] });
+  return p && { ...p, extra: duelExtraOf(p.wall, o.roundEnd, cfg) };
+}
+
+export function clipDuel(p, have, roundEnd, cfg = KILLCAM) {
+  const c = clipLead(p, have, cfg);
+  return !c || c === p ? c : { ...c, extra: duelExtraOf(c.wall, roundEnd, cfg) };
+}
+
+export function cleanDuelExtra(x, cfg = KILLCAM) {
+  return cfg.duel === true && finite(x) && x > 0 && x <= cfg.duelExtraMax ? x : 0;
+}
+
+// the guest's replay is its own page's; the host only grants the time a full one needs
+export function duelGrant(kc, roundEnd = RULES.roundEnd, cfg = KILLCAM) {
+  if (kc !== 1 && kc !== true) return 0;
+  const p = planDuelReplay({ on: true, kind: 'shot', killer: 2, victim: 1, roundEnd }, cfg);
+  return p ? cleanDuelExtra(p.extra, cfg) : 0;
 }
 
 // replay time (s, 0 = the fatal hit, negative before it) after `elapsed` wall seconds

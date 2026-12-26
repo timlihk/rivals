@@ -218,9 +218,15 @@ function buildMedals(medals, lang) {
   return box;
 }
 
+// A room of 2 v 2 or larger: more rows than this and the screen is laid out closer (.me-many, src/matchend_css.js), so the
+// title, every row and Play again fit a 1280x720 window without scrolling.
+export const MANY_ROWS = 3;
+export const manyRows = (model) => !!model && Array.isArray(model.rows) && model.rows.length > MANY_ROWS;
+
 export function renderMatchendView(root, model) {
   if (!root) return;
   root.replaceChildren();
+  root.classList.toggle('me-many', manyRows(model));
   if (!model) return;
   const lang = model.lang || 'en';
   root.append(buildHeader(model));

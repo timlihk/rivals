@@ -201,6 +201,7 @@ export class CoopView {
     } else {
       feed(e.by ? t('coop.lifted', { by: this._name(e.by), name: this._name(e.id) }) : t('coop.up', { name: this._name(e.id) }));
       if (e.by && e.by === me) g.hud.career?.note('revive');
+      if (e.by) g.hud.career?.note('lift'); // anyone lifted anyone: the goal for two
       sound(g.audio, 'up');
     }
   }

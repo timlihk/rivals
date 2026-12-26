@@ -14,6 +14,8 @@ export const NOT_KEY_CODES = Object.freeze({
   Mouse1: 'left mouse button (input.btn[0])',
   Mouse2: 'right mouse button (input.btn[2])',
   MouseWheel: 'the wheel (input.wheel)',
+  MouseMiddle: 'middle mouse button (input.btnPressed[1])',
+  ping: 'the touch PING button: src/ping_play.js reads it as a key edge',
   swap: 'the touch SWAP button: src/input.js adds the virtual action "swap"',
   zoomIn: 'the touch + button: src/aim_controls.js reads it as a key edge',
   zoomOut: 'the touch - button: src/aim_controls.js reads it as a key edge',
@@ -73,6 +75,7 @@ export const HELP_SECTIONS = [
     title: 'Match',
     rows: [
       { label: 'Shared practice', keys: 'J to try a respawn. K starts scoring for the host', codes: ['KeyJ', 'KeyK'], touch: 'Tap Respawn. The host can tap Start scoring', touchActions: [] },
+      { label: 'Mark a spot for your team (team battle and co-op; it shows for 6 seconds, never to the other team)', keys: 'Middle mouse or V, at most once a second', codes: ['MouseMiddle', 'KeyV', 'ping'], touch: 'Tap PING (switched on in team play and co-op)', touchActions: ['ping'] },
       { label: 'Scoreboard (team battle only)', keys: 'Tab held', codes: ['Tab'], touch: 'Tap SCORE to show, tap again to hide', touchActions: [] },
       { label: 'Skip the replay of how you were killed', keys: 'Space or left click', codes: ['Space', 'Mouse1'], touch: 'Tap anywhere on the replay', touchActions: [] },
       { label: 'Watch the next team mate (while dead)', keys: 'Left click', codes: ['Mouse1'], touch: 'Tap the view', touchActions: [] },

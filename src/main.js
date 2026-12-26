@@ -69,6 +69,7 @@ import { Player } from './player.js';
 import { Arsenal } from './weapons.js';
 import { Specials } from './specials_play.js';
 import { Streaks } from './streaks_play.js';
+import { Pings } from './ping_play.js';
 import { Ballistics } from './ballistics.js';
 import { Bot } from './bot.js';
 import { FX } from './fx.js';
@@ -603,6 +604,7 @@ class Game {
       if (this.touchMode) attachAssist(this, this.input, this.touchControls.p, this.touchControls.room);
       this.specials = new Specials(this);
       this.streaks = new Streaks(this);
+      this.ping = this.ping || new Pings(this); // the team ping (src/ping_play.js)
       this.arsenal.setLoadout(this.settings.primary);
       await paintFrame();
       this.bot = new Bot(this);
@@ -683,6 +685,7 @@ class Game {
       if (this.touchMode) attachAssist(this, this.input, this.touchControls.p, this.touchControls.room);
       this.specials = new Specials(this);
       this.streaks = new Streaks(this);
+      this.ping = this.ping || new Pings(this); // the team ping (src/ping_play.js)
       this.arsenal.setLoadout(this.settings.primary);
       this.bot = new Bot(this);
       this.gadgets = new Gadgets(this);
@@ -1251,6 +1254,7 @@ class Game {
     }
     if (this.specials) this.specials.step(sdt);
     this.streaks?.step(sdt); // kill-streak rewards (src/streaks_play.js)
+    this.ping?.step(); // the team ping (src/ping_play.js)
     this.hud.update(dt);
     this.seek.update(sdt);
     if (this.mp && this.state !== 'menu' && this.state !== 'matchEnd') this._netTick(dt);

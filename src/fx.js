@@ -839,7 +839,7 @@ export class FX {
         wxP.splashes.visible = wxSave[2]; wxP.splashes.geometry.instanceCount = wxSave[3];
       }
       this.reset();
-      dx?.reset?.();
+      if (dx?.setWarmVisible) dx.setWarmVisible(false); else dx?.reset?.(); // (everything shown for the warm frame is put away again)
       trails?.reset?.();
     }
   }

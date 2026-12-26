@@ -38,6 +38,7 @@ import { Structures } from './struct.js';
 import { setLightMap } from './struct_light.js';
 import { StructScars } from './struct_scars.js';
 import { StructView } from './struct_view.js';
+import { warmRealDamage } from './vehicle_real_damage.js';
 
 const _a = new THREE.Vector3(), _c = new THREE.Vector3(), _at = new THREE.Vector3(), _n = new THREE.Vector3(), _dir = new THREE.Vector3();
 const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -104,7 +105,7 @@ export class Destructibles {
     if (scars) { scars.view.mesh.name = 'struct scars'; scars.view.mesh.renderOrder = 1; }
     this.struct = new Structures(g, this, scene ? new StructView(g, this.fx.group) : null, scars);
     const fx = this.fx, warm = fx && fx.setWarmVisible;
-    if (warm) fx.setWarmVisible = (on) => { warm.call(fx, on); this.marks.setWarmVisible(on); this.struct.setWarmVisible(on); }; // compiled with the rest (src/fx.js warm)
+    if (warm) fx.setWarmVisible = (on) => { warm.call(fx, on); this.marks.setWarmVisible(on); this.struct.setWarmVisible(on); warmRealDamage(on); }; // compiled with the rest (src/fx.js warm)
   }
   // once a frame from fx.update (src/fx.js): building damage (sends, fading marks, rubble) and the cars' wreck smoke
   update(dt) { this.fx?.update?.(dt); if (this.marks) this.marks.update(dt); this.struct?.update(dt); this.cars?.update?.(dt, this.game.fx); }

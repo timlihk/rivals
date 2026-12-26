@@ -15,6 +15,7 @@ import { TILE } from './fx_atlas.js';
 import { makeRnd, fanCount } from './struct_math.js';
 import { lookOf } from './struct_plan.js';
 import { breakMaterial } from './struct_mat.js';
+import { patchDepth } from './struct_cut.js';
 import { soup, lining, lumpOf, chunkOf, rock, plate, rod, KIND, madeOf } from './struct_geo.js';
 import { WallTints } from './struct_tint.js';
 import { heapHeights } from './struct_heap.js';
@@ -47,6 +48,7 @@ function meshOf(G, mat, out = null) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'struct break';
   mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.customDepthMaterial = patchDepth(); // (the shadow material of everything a break leaves: src/struct_cut.js)
   mesh.matrixAutoUpdate = true;
   Object.assign(mesh.userData, { structOwn: true, noPropCull: true, _sliced: true });
   return mesh;
@@ -77,8 +79,9 @@ export class StructView {
     this.group.add(this.warm);
     this.stats = { pieces: 0, loose: 0, puffs: 0 };
   }
-  // (the warm frame also draws the sun's shadow pass with the break material in it: a two-sided caster takes a
-  // depth program of its own, which would otherwise be linked at the first collapse of the match)
+  // (the warm frame also draws the sun's shadow pass with the warm mesh in it: its depth material, which the
+  // patches of a cut share (src/struct_cut.js patchDepth), has its one program linked there and not at the
+  // first hole or collapse of the match; the chunk pools' likewise, src/struct_chunks.js)
   setWarmVisible(on) {
     this.warm.visible = !!on; this.warm.castShadow = !!on; this.chunks.setWarmVisible(!!on);
     const sm = this.game.renderer && this.game.renderer.shadowMap;

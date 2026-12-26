@@ -52,3 +52,25 @@ test('the flat night light on soldiers is cut without the aids, and whole with t
   assert.match(s.fragmentShader, /mix\(mix\([\d.]+, [\d.]+, rangeFade\), 1\., uEasySee\) \* diffuseColor\.rgb \* wxSolAmb/);
   assert.match(s.fragmentShader, /mix\([\d.]+, 1\., uEasySee\) \* wxRimCol/);
 });
+
+// At 3 m the team marks were flat saturated paint. Inside about 12 m they are dyed
+// cloth; from nearK on the distance colour (which reads at 30 and 80 m) is the one it was.
+test('team marks are dyed cloth up close and the far team colour is unchanged', async () => {
+  const { TEAMS } = await import('../src/soldier_config.js');
+  const s = shader();
+  teamShader(s);
+  const f = s.fragmentShader, C = TEAMS.cloth;
+  assert.ok(C.grey > 0.1 && C.grey < 0.4, 'a little grey, still the team hue');
+  // brightness over the cloth's value: the mean stays where the paint was, the range is wider
+  const old = (v) => 0.46 + 1.4 * v, now = (v) => Math.min(1.1, C.shade[0] + C.shade[1] * v);
+  assert.ok(Math.abs(now(0.16) - old(0.16)) < 0.03, 'same brightness at a mid value');
+  assert.ok(now(0.3) / now(0.05) > 1.3 * (old(0.3) / old(0.05)), 'folds and print show through');
+  assert.ok(now(0.05) > 0.75 * old(0.05), 'a mark in a dark fold stays a mark (10 m, shade)');
+  assert.match(f, /vec3 clothDye = mix\(dye, vec3\(dot\(dye, vec3\(\.213,\.715,\.072\)\)\), [\d.]+\)/);
+  assert.match(f, /vec3 tape = clothDye\*[\d.]+\*min\(1\.1, [\d.]+\+[\d.]+\*value\);/);
+  assert.ok(!/vFigureRange|fwidth/.test(f.slice(f.indexOf('vec3 clothDye'), f.indexOf('float helmetBand'))), 'no range or footprint term in the cloth');
+  // the far look: the same expressions as before the change
+  assert.ok(f.includes('diffuseColor.rgb = mix(diffuseColor.rgb,mix(tape,farDye,nearK),recognition);'));
+  assert.match(f, /vec3 farDye = dye\*mix\([\d.]+\*\(\.7\+\.9\*value\),\.60\+1\.90\*value,uEasySee\);/);
+  assert.match(f, /float nearK = smoothstep\(0\., 0\.35, rangeFade\);/);
+});

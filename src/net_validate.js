@@ -23,6 +23,7 @@ import { cleanDom } from './dom_wire.js';
 import { cleanKs, KU_KINDS } from './streaks_wire.js';
 import { STREAK_WEAPONS as KSW, STRIKE as KS_STRIKE, SENTRY as KS_SENTRY } from './config_streaks.js';
 import { WIRE_KINDS } from './config_voice.js';
+import { KILLCAM } from './config_killcam.js';
 // Capture the Flag's snapshot (src/ctf_wire.js): host-only, 24 integers each in range
 import { cleanCtf, cleanBases } from './ctf_wire.js';
 import { cleanCoop } from './coop_wire.js'; // Co-op Survival's snapshot: host-only, 40 integers each in range
@@ -32,7 +33,7 @@ import { order as TOUCH_ORDER } from './touch_profile.js';
 export const LOBBY_TYPES = new Set(['lobby', 'want', 'ros', 'sc', 'prep', 'prepProg']);
 export const ST_DEFAULTS = { vx: 0, vy: 0, vz: 0, pitch: 0, g: 1, hp: 100, a: 1, fx: 0, mv: NEUTRAL_MOVE };
 const HOST_ONLY = new Set(['start', 'round', 'end', 'S', 'lobby', 'ros', 'sc', 'dom', 'ctf', 'coop', 'opts', 'prep', 'prepProg', 'me', 'ks', 'vo']);
-const SHOOTER = new Set(['fire', 'proj', 'nade', 'stk', 'boom', 'pboom', 'stkb', 'hit', 'pass']);
+const SHOOTER = new Set(['fire', 'proj', 'nade', 'stk', 'boom', 'pboom', 'stkb', 'hit', 'pass', 'mark']); // spoken for combatant s by its owner
 const KINDS = new Set(['rocket', 'bolt', 'arrow', 'homing', 'frost', 'disc']);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const WEAPON_IDS = new Set(Object.keys(WEAPONS));
@@ -80,7 +81,7 @@ const SCHEMA = {
     opt: { q:int(1,L.objId), limb: bit, leg: bit, pressure: pos(1), head: bool, lethal: bool, vt: ts, r: int(0, 1e6), dk: bit }, def: { head: false, lethal: false },
   },
   kill: { req: { v: id, s: id, ts }, opt: { l: int(0, L.life), w: str(L.str), head: bool, lethal: bool, r: int(0, 1e6), info: cleanInfo } },
-  dead: { req: { v: id, s: id, ts }, opt: { l: int(0, L.life), r: int(0, 1e6), info: cleanInfo } },
+  dead: { req: { v: id, s: id, ts }, opt: { l: int(0, L.life), r: int(0, 1e6), info: cleanInfo, kc: bit } }, // kc: the guest can show its kill replay (src/mode_duel.js)
   start: { req: { id: int(0, 1e9), map: str(L.str), ts }, opt: { wx: str(L.str), ws: pos(4294967295), mode: oneOf(new Set(['duel', 'tdm', 'hold', 'ctf', 'coop'])), roster: cleanRoster, t0: ts, dur: pos(1e9), rules: obj, sc: obj, pts: cleanPts, limit: int(1, 255), dom: cleanDomField, bases: cleanBasesField, caps: int(1, 255), ctf: cleanCtfField, coop: cleanCoopField, rp: str(L.str), rff: bool, wn: int(1, 99), noAssist: bool, drone: str(L.str), wc: int(0, 2), wt: pos(1e15) } },
   // Hold mode's rules snapshot: the body is checked byte by byte (dom_wire.js cleanDom)
   dom: { req: { d: cleanDomField, ts } },
@@ -89,7 +90,7 @@ const SCHEMA = {
   // Co-op Survival's snapshot (coop_wire.js cleanCoop)
   coop: { req: { d: cleanCoopField, m: int(0, 1e9), ts } },
   round: { req: { n: int(0, 1e6), flip: bool, ia: int(0, 64), ib: int(0, 64), ts } },
-  end: { req: { w: oneOf(new Set(['host', 'guest', 'draw'])), ts }, opt: { n: int(0, 1e6), timeout: bool, info: cleanInfo } },
+  end: { req: { w: oneOf(new Set(['host', 'guest', 'draw'])), ts }, opt: { n: int(0, 1e6), timeout: bool, info: cleanInfo, x: pos(KILLCAM.duelExtraMax) } }, // x: s the round end grows for a kill replay
   ver: { req: { v: str(L.str), ts }, opt: { q: bit } },
   // a duel host's menu choices, shown read-only to the guest before the match (src/menu_net.js)
   opts: { req: { ts }, opt: { map: str(L.str), wx: str(L.str), rp: str(L.str), wn: int(1, 99), drone: str(L.str) } },
@@ -102,6 +103,7 @@ const SCHEMA = {
   ready: { req: { id: int(0, 1e9), ts } },
   quit: { req: { ts } },
   vo: { req: { s: id, k: int(0, WIRE_KINDS - 1), m: int(0, 1e9), ts }, opt: { p: P } }, // a host bot's callout (src/voice_wire.js)
+  mark: { req: { s: id, p: P, m: int(0, 1e9), ts } }, // a team ping: placer, point, match (src/ping.js; receipt rules in net_validate_play.js)
 };
 
 // a Hold 'dom' snapshot inside a 'start' (a late join): the bytes, or BAD when they are not one

@@ -18,6 +18,13 @@ export const KILLCAM = {
   minLead: 1.2,         // s: a replay shorter than this before the hit is not worth showing (it is left out)
   skipGuard: 0.25,      // s at the start in which a press does not skip (the press that was firing when you died)
 
+  // ---- the duel (src/killcam_plan.js planDuelReplay, src/mode_duel.js endRound)
+  duel: true,           // a round lost to the opponent's kill shows a short replay inside the round end; false: the
+                        // round end exactly as it was (no recording, no wire field, RULES.roundEnd s)
+  duelLead: 1.5,        // s of replay before the fatal hit (team play: lead)
+  duelExtraMax: 0.6,    // s: the most a round end may grow beyond RULES.roundEnd while a replay plays (the replay
+                        // is shortened to fit); the host's number online, refused above this on the wire
+
   // ---- camera (src/killcam_plan.js lockWeight / replayFov / framedFov)
   lockS: 0.9,           // s before the fatal hit over which the view turns onto the victim
   shotBlend: 0.12,      // s either side of each of the killer's shots over which the view takes the shot's exact aim
@@ -55,7 +62,7 @@ export const KILLCAM = {
   sound: true,          // the killer's shots and blasts are heard in the replay
 
   // ---- what plays
-  modes: ['tdm', 'hold', 'ctf'], // team modes with a respawn wait; the duel ends the round on a death and is left out
+  modes: ['tdm', 'hold', 'ctf'], // team modes with a respawn wait; the duel has its own switch (duel, above)
   noReplayKinds: ['fall', 'self'], // death kinds (src/death_report.js deathKind) without a killer to show
   droneWeapons: ['dronegun', 'drone'], // a kill by these is seen from the drone
   // kill-streak rewards (src/config_streaks.js STREAK_WEAPONS): the owner's eye is not where a sentry fired from,

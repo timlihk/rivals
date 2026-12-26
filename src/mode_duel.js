@@ -1,6 +1,7 @@
 // Duel mode: rounds (spawns, mirrored for the guest online), round end, match end and the round timer.
 // Mixed into Game (main.js), so game.nextRound() / endRound() / matchEnd() keep working.
 import { roundHold } from './round_hold.js';
+import { KILLCAM } from './config_killcam.js';
 import { DIFFICULTY, PLAYER, RULES, WEAPONS } from './config.js';
 import { rulesOf } from './rules.js';
 import { roundFacts } from './duel_facts.js';
@@ -10,6 +11,7 @@ import { underdogOf, underdogLine } from './duel_underdog.js';
 import { duelPickShow, duelPickEnd } from './duel_pick.js';
 import { pickDuelSpawns, duelSpawnLists } from './duel_spawn_pick.js';
 import { duelAdaptShow } from './duel_adapt.js';
+import { cleanDuelExtra } from './killcam_plan.js';
 
 // a weapon's name in the page's language (src/text_data.js keys; that module is not imported here, since it
 // reads the map data, whose spawn modules import this one)
@@ -112,11 +114,14 @@ export class DuelPart {
     if (this.state === 'countdown') this._playRoundIntro(intro);
   }
 
-  endRound(winner, info) {
+  // extra: s this round end grows by for the loser's kill replay: the replay's own
+  // number offline and on the host, the host's number on the guest; 0 unless inside KILLCAM.duelExtraMax
+  endRound(winner, info, extra) {
     if (this.state !== 'live') return;
+    const grow = cleanDuelExtra(extra);
     if (this.input?.aimToggle && !this.input.touch && this.input.clearAdsToggle) this.input.clearAdsToggle();
     this.state = 'roundEnd';
-    this.roundEndT = RULES.roundEnd;
+    this.roundEndT = RULES.roundEnd + grow;
     this.timeScale = 0.3;
     const win = winner === 'player';
     if (winner === 'player') this.score[0]++;
@@ -140,7 +145,13 @@ export class DuelPart {
     this._meOnDuelRoundEnd?.(winner, info);
     const wins = this.winsNeeded || RULES.winsNeeded;
     if (this.score[0] < wins && this.score[1] < wins) duelPickShow(this, this.player?.alive === false); // src/duel_pick.js
+    if (KILLCAM.duel !== true) return;
+    if (grow > 0 && winner === 'bot') this.killcam?.duelBegin?.(); // the loser's replay, inside the longer round end
+    else this.killcam?.duelDrop?.();
   }
+
+  // the local player was killed: s the round end would grow by for the replay (0: none to show, or the flag off)
+  _replayExtra(info) { return KILLCAM.duel === true ? cleanDuelExtra(this.killcam?.duelDeath?.(info)) : 0; }
 
   // this round in numbers (src/duel_facts.js): the arsenal's counters are per round (reset in _beginRound)
   _roundFacts(win) {
@@ -184,13 +195,14 @@ export class DuelPart {
     this.hud.medals?.noteDeath(this.lastHurtInfo);
     if (this.input?.aimToggle && !this.input.touch && this.input.clearAdsToggle) this.input.clearAdsToggle();
     if (this.mode !== 'duel') return; // team play: mode_tdm*.js / mode_hold.js
+    const info = this.lastHurtInfo || { weapon: 'gun' }, x = this._replayExtra(info);
     if (this.mp) {
-      const info = this.lastHurtInfo || { weapon: 'gun' };
-      if (this.mp.role === 'host') { this.endRound('bot', info); this.net.send({ t: 'end', w: 'guest', info, n: this.round }); }
-      else this.net.send({ t: 'dead', info, r: this.round, v: this.myId, s: this.bot.id, l: this.player.life });
+      // online the host's number is the round end of both pages: the guest only asks (kc)
+      if (this.mp.role === 'host') { this.endRound('bot', info, x); this.net.send({ t: 'end', w: 'guest', info, n: this.round, ...(x > 0 ? { x } : {}) }); }
+      else this.net.send({ t: 'dead', info, r: this.round, v: this.myId, s: this.bot.id, l: this.player.life, ...(x > 0 ? { kc: 1 } : {}) });
       return;
     }
-    this.endRound('bot', this.lastHurtInfo || { weapon: 'gun' });
+    this.endRound('bot', info, x);
   }
 
   // round timer: a time-out goes to the healthier side (decided by the host online)

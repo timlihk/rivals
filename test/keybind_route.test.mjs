@@ -65,7 +65,7 @@ test('a rebound key drives the action and its old key goes quiet; arrow keys sta
 });
 
 test('keyboard actions on mouse buttons 4 and 5, fire and aim on keys, and no page navigation', () => {
-  const h = harness(bind([['reload', 'Mouse3'], ['grenade', 'Mouse4'], ['fire', 'KeyV'], ['aim', 'KeyZ'], ['jump', 'Mouse1']]));
+  const h = harness(bind([['reload', 'Mouse3'], ['grenade', 'Mouse4'], ['fire', 'KeyH'], ['aim', 'KeyZ'], ['jump', 'Mouse1']]));
   h.md(3);
   assert.equal(h.input.hit('KeyR'), true);
   assert.equal(h.mu(3).prevented, true, 'back button does not navigate away');
@@ -74,10 +74,10 @@ test('keyboard actions on mouse buttons 4 and 5, fire and aim on keys, and no pa
   assert.equal(h.input.down('KeyG'), true);
   h.mu(4);
   assert.equal(h.input.down('KeyG'), false);
-  h.kd('KeyV');
+  h.kd('KeyH');
   assert.equal(h.input.btn[0], true);
   assert.equal(h.input.btnPressed[0], true);
-  h.ku('KeyV');
+  h.ku('KeyH');
   assert.equal(h.input.btn[0], false);
   h.md(0);
   assert.equal(h.input.btn[0], false, 'left button freed from fire');
@@ -108,7 +108,7 @@ test('toggle aim works from a rebound aim key', () => {
 });
 
 test('drone: rebound drone keys drive the drone; on-foot keys moved elsewhere never climb, dive or recall', () => {
-  const h = harness(bind([['jump', 'KeyV'], ['leanLeft', 'KeyZ'], ['leanRight', 'KeyT'], ['droneClimb', 'KeyU'], ['reload', 'KeyY']]));
+  const h = harness(bind([['jump', 'KeyH'], ['leanLeft', 'KeyZ'], ['leanRight', 'KeyT'], ['droneClimb', 'KeyU'], ['reload', 'KeyY']]));
   h.input.setFlyMode(true);
   h.kd('KeyU');
   assert.equal(h.input.keys.has('Space'), true, 'U climbs (the drone reads Space)');
@@ -116,9 +116,9 @@ test('drone: rebound drone keys drive the drone; on-foot keys moved elsewhere ne
   h.kd('Space');
   assert.equal(h.input.keys.has('Space'), false, 'Space was moved to U: no climb');
   h.ku('Space');
-  h.kd('KeyV');
+  h.kd('KeyH');
   assert.equal(h.input.keys.has('Space'), false, 'the jump key does not climb');
-  h.ku('KeyV');
+  h.ku('KeyH');
   h.kd('KeyZ');
   assert.equal(h.input.hit('KeyQ'), false, 'the lean-left key does not recall');
   h.ku('KeyZ');
@@ -134,16 +134,16 @@ test('drone: rebound drone keys drive the drone; on-foot keys moved elsewhere ne
   h.kd('KeyR');
   assert.equal(h.input.hit('KeyR'), false, 'the old reload key stays quiet in the drone too');
   h.input.setFlyMode(false);
-  h.kd('KeyV');
+  h.kd('KeyH');
   assert.equal(h.input.hit('Space'), true, 'back on foot V jumps');
 });
 
 test('a key held across the drone launch is released correctly', () => {
-  const h = harness(bind([['jump', 'KeyV']]));
-  h.kd('KeyV');
+  const h = harness(bind([['jump', 'KeyH']]));
+  h.kd('KeyH');
   h.input.setFlyMode(true);
   h.kd('Space'); // the drone climb key, still Space
-  h.ku('KeyV');
+  h.ku('KeyH');
   assert.equal(h.input.keys.has('Space'), true, 'Space (climb) is still held');
   h.ku('Space');
   assert.equal(h.input.keys.has('Space'), false);
@@ -181,10 +181,10 @@ test('changing bindings releases everything held', () => {
 test('stored bindings: malformed, unknown, reserved or conflicting entries never leave an action unbound', () => {
   const store = (v) => ({ getItem: () => v });
   const cases = [
-    null, '', '{', '[]', 'null', '42', JSON.stringify({ v: 2, binds: { jump: 'KeyV' } }),
+    null, '', '{', '[]', 'null', '42', JSON.stringify({ v: 2, binds: { jump: 'KeyH' } }),
     JSON.stringify({ v: 1, binds: [] }), JSON.stringify({ v: 1, binds: 'x' }),
     JSON.stringify({ v: 1, binds: { jump: 'Escape', fire: 'F5', crouch: 'CapsLock', aim: 'MetaLeft' } }),
-    JSON.stringify({ v: 1, binds: { nope: 'KeyV', __proto__: { jump: 'KeyV' }, constructor: 'KeyV' } }),
+    JSON.stringify({ v: 1, binds: { nope: 'KeyH', __proto__: { jump: 'KeyH' }, constructor: 'KeyH' } }),
     JSON.stringify({ v: 1, binds: { jump: 'KeyW', reload: 'KeyW', grenade: 'KeyW' } }),
     JSON.stringify({ v: 1, binds: { moveForward: 'Space', droneClimb: 'KeyW', jump: 7, fire: { a: 1 } } }),
     JSON.stringify({ v: 1, binds: { scoreboard: 'Mouse5', deploy: 'Mouse-1', slot1: 'Digit1 ' } }),
@@ -212,11 +212,11 @@ test('stored bindings: malformed, unknown, reserved or conflicting entries never
 
 test('stored bindings from an earlier version that use Ctrl fall back to the default; other saved keys stay', () => {
   const raw = JSON.stringify({ v: KEYBIND_CONFIG.schemaVersion,
-    binds: { crouch: 'ControlLeft', lastWeapon: 'ControlRight', jump: 'KeyV', reload: 'Mouse3', slot1: 'KeyZ' } });
+    binds: { crouch: 'ControlLeft', lastWeapon: 'ControlRight', jump: 'KeyH', reload: 'Mouse3', slot1: 'KeyZ' } });
   const b = loadKeybinds({ getItem: () => raw });
   assert.equal(b.crouch, DEFAULT_BINDINGS.crouch, 'Ctrl crouch falls back to its default');
   assert.equal(b.lastWeapon, DEFAULT_BINDINGS.lastWeapon, 'Right Ctrl falls back to its default');
-  assert.equal(b.jump, 'KeyV', 'other saved bindings survive');
+  assert.equal(b.jump, 'KeyH', 'other saved bindings survive');
   assert.equal(b.reload, 'Mouse3');
   assert.equal(b.slot1, 'KeyZ');
   for (const a of KEYBIND_ACTIONS) assert.deepEqual(findConflicts(b, a.id, b[a.id]), [], a.id);

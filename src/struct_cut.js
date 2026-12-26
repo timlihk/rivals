@@ -70,6 +70,19 @@ function upload(s) {
   if (s.ids.length) { s.pos.addUpdateRange(s.lo, s.hi - s.lo + 3); s.pos.needsUpdate = true; }
 }
 
+// The sun-shadow material of the patches and of the broken faces (src/struct_view.js). three draws a caster
+// without one in its shared depth material, whose program it picks again whenever the kind of object changes
+// (batched, instanced, plain), from whatever map and side that caster's own material happens to have: the first
+// patch of a match then linked a new program in play (72 to 124 ms measured). One material used by nothing but
+// plain meshes keeps one program, and the structure view draws it once behind the loading veil.
+let depth = null;
+export function patchDepth() {
+  if (!depth) { depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.name = 'struct patch depth'; }
+  return depth;
+}
+// a material whose shadow three has to draw from the material itself (a cut-out, a displaced or a clipped surface)
+export const ownShadow = (m) => !!m && ((m.alphaTest > 0 && !!(m.map || m.alphaMap)) || (!!m.displacementMap && m.displacementScale !== 0) || m.clipShadows === true);
+
 function patchMesh(real, names, stride, polys) {
   const src = real.geometry, tris = fanCount(polys), arrays = names.map((n) => new Float32Array(tris * 3 * src.attributes[n].itemSize));
   let v = 0;
@@ -88,6 +101,7 @@ function patchMesh(real, names, stride, polys) {
   mesh.receiveShadow = real.receiveShadow;
   mesh.layers.mask = real.layers.mask;
   if (real.customDepthMaterial) mesh.customDepthMaterial = real.customDepthMaterial;
+  else if (mesh.castShadow && !ownShadow(real.material)) mesh.customDepthMaterial = patchDepth();
   // An ordinary moving-object mesh as far as the render passes go: matrixAutoUpdate keeps it out of the static
   // batches and the AO-normal cells, _sliced out of the shadow-caster chunks, noPropCull out of the distance cull.
   mesh.matrixAutoUpdate = true;

@@ -28,7 +28,7 @@ body.kc-on #hitmarker, body.kc-on #dmgdir, body.kc-on #nums, body.kc-on #bl, bod
 body.kc-on #fragCue, body.kc-on #reload, body.kc-on #tmFeed, body.kc-on #tmTop, body.kc-on #medalBanner, body.kc-on #holdCall,
 body.kc-on #holdHud, body.kc-on #holdBadges, body.kc-on #teamStatus, body.kc-on #tmProtect, body.kc-on #voCap, body.kc-on #ctfHud,
 body.kc-on #ctfFlags, body.kc-on #ctfWave, body.kc-on #ctfCarry, body.kc-on #ctfCall, body.kc-on #ksHud, body.kc-on #ksWarn,
-body.kc-on #ksHint, body.kc-on #ksNote { visibility: hidden !important; }
+body.kc-on #ksHint, body.kc-on #ksNote, body.kc-on #top, body.kc-on #deathCard, body.kc-on #specHud { visibility: hidden !important; } /* #top, #deathCard: the duel's score bar and death card; #specHud: the victim's own gadget status (SMALL 8s) */
 @media (max-height: 560px) {
   #kcView .kc-label { font-size: 15px; } #kcView .kc-by { font-size: 15px; } #kcView .kc-what { font-size: 12px; }
   #kcView .kc-skip { font-size: 12px; padding: 6px 10px; }
@@ -75,13 +75,13 @@ export class KillcamHud {
     this.el = el;
   }
 
-  // o: { name, weapon (shown name), dist (m or null), touch, key (the jump key's name: the skip) }
+  // o: { name, weapon (shown name), dist (m or null), touch, key (the jump key's name: the skip), any (any key skips) }
   show(o) {
     if (typeof document === 'undefined') return;
     if (!this.el) this._build();
     this.by.textContent = t('kcBy', { name: o.name || '?' });
     this.what.textContent = [o.weapon, Number.isFinite(o.dist) ? t('kcDist', { n: Math.round(o.dist) }) : ''].filter(Boolean).join('  ·  ');
-    this.skip.textContent = o.touch ? t('kcSkipTouch') : t('kcSkip', { k: o.key || 'Space' });
+    this.skip.textContent = o.touch ? t('kcSkipTouch') : o.any ? t('kcSkipAny') : t('kcSkip', { k: o.key || 'Space' }); // any: the duel's replay, any key skips
     this.el.classList.remove('hidden');
     document.body.classList.add('kc-on');
     this.shown = true;

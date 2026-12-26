@@ -29,6 +29,7 @@ import { cleanDroneId } from './drone_rules.js';
 import { NET_LIMITS } from './config_net.js';
 import { t } from './menu_text.js';
 import { onRestartMsg } from './duel_restart.js';
+import { duelGrant } from './killcam_plan.js';
 
 const _dir = new THREE.Vector3(), _aim = new THREE.Vector3(), _from = new THREE.Vector3(), _to = new THREE.Vector3(), _muz = new THREE.Vector3();
 const BEAM_A = new THREE.Color(1.3, 2.2, 6.0), BEAM_B = new THREE.Color(0.25, 0.45, 1.6);
@@ -74,6 +75,7 @@ export class NetGamePart {
       case 'proj': case 'nade': case 'boom': case 'stk': case 'stkb': case 'pboom': onNetSpecial(this, d, this.net.stalePresentation(d.ts)); break;
       case 'ver': this._duelVer(d, f); break;
       case 'opts': receiveOpts(this, d); break;
+      case 'mark': this.ping?.onNet(d); break; // a team-mate's ping (src/ping_play.js); an enemy's never passes playable()
       case 'vo': if (this.mode !== 'duel') this.callouts?.onNet(d, f); break; // a host bot's callout (src/voice_wire.js)
       case 'rest': {
         const bot = this.roster.get(d.v)?.ent;
@@ -209,15 +211,16 @@ export class NetGamePart {
     const hostWon = d.t === 'dead';
     // the host's own health decides its death (mode_duel.js onPlayerDeath): a guest's claim never kills it
     if (!hostWon && this.player?.alive !== false) return;
-    this.endRound(hostWon ? 'player' : 'bot', info);
-    this.net.send({ t: 'end', w: hostWon ? 'host' : 'guest', info, n: this.round });
+    const x = hostWon ? duelGrant(d.kc) : 0; // the guest shows its kill replay: the round end grows for both (src/killcam_plan.js)
+    this.endRound(hostWon ? 'player' : 'bot', info, x);
+    this.net.send({ t: 'end', w: hostWon ? 'host' : 'guest', info, n: this.round, ...(x > 0 ? { x } : {}) });
   }
   // the host's verdict on the round is final on both sides (n: its round number)
   _mpEnd(d) {
     if (!this.mp || this.state !== 'live' || (d.n !== undefined && d.n !== this.round)) return;
     const host = this.mp.role === 'host';
     const w = d.w === 'draw' ? 'draw' : (d.w === 'host') === host ? 'player' : 'bot';
-    this.endRound(w, d.timeout ? { timeout: true } : d.info || {});
+    this.endRound(w, d.timeout ? { timeout: true } : d.info || {}, d.x);
   }
   // the shooter of a remote message: its s field, else the opponent (the duel)
   _sid(d) { return Number.isFinite(d.s) ? d.s : this.bot.id; }

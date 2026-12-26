@@ -27,12 +27,22 @@ function shape(kind) {
   return geo;
 }
 
+// The pools' sun-shadow material, theirs alone (as the patches', src/struct_cut.js patchDepth, and for the same
+// reason: three's shared depth material linked a program for the stones 145 s into a match on The Peak). Its one
+// program is made when the pools are shown for the warm frame (setWarmVisible).
+let depth = null;
+export function chunkDepth() {
+  if (!depth) { depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.name = 'struct chunk depth'; }
+  return depth;
+}
+
 class Pool {
   constructor(kind, mat, cap, shadow) {
     this.cap = cap; this.limit = cap; this.next = 0; this.flying = 0; // limit: slots in use at this graphics tier
     const mesh = this.mesh = new THREE.InstancedMesh(shape(kind), mat, cap);
     mesh.name = NAME[kind];
     mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.receiveShadow = true;
+    mesh.customDepthMaterial = chunkDepth();
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     Object.assign(mesh.userData, { structOwn: true, noPropCull: true, noAO: true, _sliced: true });
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);

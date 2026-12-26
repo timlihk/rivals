@@ -5,7 +5,8 @@
 //   finish(row, o)        the end screen asks: -> the model src/career_view.js draws, or null. Safe to call again for
 //                         the same match (a late table from the host): the profile is counted once.
 import { CAREER } from './config_career.js';
-import { applyMatch, rankOf } from './career_rules.js';
+import { applyMatch, applyDrill, rankOf } from './career_rules.js';
+import { CAREER_CLASSES } from './config_career.js';
 import { pickGoal, goalProgress } from './career_goals.js';
 import { readCareer, writeCareer } from './career_store.js';
 import { GoalHud } from './hud_goal.js';
@@ -17,7 +18,7 @@ const coachShowing = () => { const c = typeof document !== 'undefined' && docume
 
 export class CareerTracker {
   constructor(game) {
-    this.game = game; this.career = readCareer(); this.key = ''; this.goal = null; this.notes = { revive: 0, boss: 0 };
+    this.game = game; this.career = readCareer(); this.key = ''; this.goal = null; this.notes = { revive: 0, boss: 0, lift: 0 }; this.classes = {}; this.kills = 0; this.humans = 1;
     this.done = false; this.have = -1; this.settled = null; this.hud = null; this.listeners = new Set();
   }
 
@@ -25,12 +26,19 @@ export class CareerTracker {
   onChange(fn) { this.listeners.add(fn); }
 
   _mode() { const g = this.game; return g.tdm ? (['hold', 'ctf', 'coop'].includes(g.mode) ? g.mode : 'tdm') : 'duel'; }
-  _counts() { const g = this.game; return !!g._me && !(g.tdm && g.tdm.practice) && !g.manual; }
+  _counts() { const g = this.game; return !!g._me && !(g.tdm && (g.tdm.practice || g.tdm.yard)) && !g.manual; } // practice is not a match
+  _humans() { return Math.max(1, (this.game.roster?.list || []).filter((c) => c.kind !== 'bot').length); }
+  // an enemy beaten goes to the class of the weapon in hand (the tabs of the weapon picker)
+  _classKill(n) {
+    const a = this.game.arsenal, cat = a?.states?.[a.current]?.def?.cat;
+    if (n > 0 && CAREER_CLASSES.includes(cat)) this.classes = { ...this.classes, [cat]: (this.classes[cat] || 0) + n };
+  }
 
   _begin(key) {
     const g = this.game, mode = this._mode();
-    this.key = key; this.notes = { revive: 0, boss: 0 }; this.done = false; this.have = -1; this.settled = null;
-    this.goal = pickGoal({ mode, seq: this.career.matches, bestWave: Math.max(this.career.bestWave, g.coop?.best?.wave || 0) });
+    this.key = key; this.notes = { revive: 0, boss: 0, lift: 0 }; this.classes = {}; this.kills = 0; this.done = false; this.have = -1; this.settled = null;
+    this.humans = this._humans(); // a friend in the room at the start: co-op offers the goals for two
+    this.goal = pickGoal({ mode, seq: this.career.matches, bestWave: Math.max(this.career.bestWave, g.coop?.best?.wave || 0), humans: this.humans });
     if (!this.hud && typeof document !== 'undefined') this.hud = new GoalHud(document);
     this.hud?.show(goalText(this.goal, { have: 0, need: this.goal.need }), CAREER.goal.showS, false);
   }
@@ -40,7 +48,7 @@ export class CareerTracker {
     return {
       kills: Math.max(snap.kills || 0, r.k || 0), heads: Math.max(snap.heads || 0, r.heads || 0), bestStreak: Math.max(snap.bestStreak || 0, r.bestStreak || 0),
       medals: snap.medals || {}, shots: Math.max(snap.shots || 0, r.shots || 0), hits: Math.max(snap.hits || 0, r.hits || 0),
-      wave: g.coop ? g.coop.st.wave : 0, bosses: this.notes.boss, won: !!won, over: !!over,
+      wave: g.coop ? g.coop.st.wave : 0, bosses: this.notes.boss, lifts: this.notes.lift, won: !!won, over: !!over,
     };
   }
 
@@ -50,7 +58,9 @@ export class CareerTracker {
     if (!LIVE.has(g.state) || !this._counts()) { this.hud?.frame(dt, false); return; }
     if (key && key !== this.key) this._begin(key);
     if (!this.goal) return;
-    const p = goalProgress(this.goal, this._live(false));
+    const live = this._live(false), p = goalProgress(this.goal, live);
+    if (live.kills > this.kills) this._classKill(live.kills - this.kills);
+    this.kills = live.kills;
     if (p.done && !this.done) {
       this.done = true;
       this.hud?.show(goalText(this.goal, p, true), CAREER.goal.doneS, true);
@@ -69,15 +79,23 @@ export class CareerTracker {
     this.hud?.frame(0, false);
     if (!this.settled || this.settled.key !== key) this.settled = { key, before: this.career };
     const live = this._live(true, row, won), p = goalProgress(this.goal, live), r = row || {};
+    if (live.kills > this.kills) { this._classKill(live.kills - this.kills); this.kills = live.kills; } // the kill that ended the match
     const run = {
       mode: mode || this._mode(), map, won: !!won, kills: live.kills, heads: live.heads, assists: r.a || 0, shots: live.shots, hits: live.hits,
       bestStreak: live.bestStreak, medals: live.medals, wave: live.wave, cleared: Math.max(0, live.wave - (won && g.coop ? 0 : 1)), revives: this.notes.revive, bosses: this.notes.boss,
-      humans: humans || 1, goal: { id: this.goal.id, done: this.done || p.done },
+      humans: Math.max(humans || 1, this.humans), goal: { id: this.goal.id, done: this.done || p.done }, classes: this.classes, lifts: this.notes.lift,
     };
     const out = applyMatch(this.settled.before, run);
     this.career = writeCareer(out.career);
     for (const fn of this.listeners) fn(this.career);
     return { ...out, goal: { ...this.goal, ...p, done: run.goal.done, text: goalText(this.goal, { ...p, have: run.goal.done ? this.goal.need : p.have }) } };
+  }
+
+  // a practice drill done in the yard (src/hud_practice.js): kept at once, no stars -> { fresh, stickers }
+  drill(id) {
+    const out = applyDrill(this.career, id);
+    if (out.fresh) { this.career = writeCareer(out.career); for (const fn of this.listeners) fn(this.career); }
+    return out;
   }
 
   rank() { return rankOf(this.career.stars); }

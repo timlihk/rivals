@@ -73,6 +73,8 @@ export const KEYBIND_ACTIONS = Object.freeze([
   act('practiceRespawn', 'match', 'KeyJ', ['foot']),
   act('practiceStart', 'match', 'KeyK', ['foot']),
   act('contextAction', 'match', 'KeyL', ['foot', 'drone', 'dead']), // the on-screen action slot: CONTEXT_KEY in src/config_context.js
+  act('ping', 'match', 'KeyV', ['foot']),              // the team ping: marks the aimed point for the team (PING.key in src/ping.js);
+                                                       // the middle mouse button does the same until an action claims it (src/ping_play.js)
 ]);
 
 export const ACTION_BY_ID = Object.freeze(Object.fromEntries(KEYBIND_ACTIONS.map((a) => [a.id, a])));

@@ -4,7 +4,7 @@
 import { injectCss } from './hud_dom.js';
 import { t, onLang } from './i18n.js';
 
-export const I18N_CSS = Object.freeze({ minPx: 12 }); // smallest CJK label in the HUD (px)
+export const I18N_CSS = Object.freeze({ minPx: 13 }); // smallest CJK label in the HUD (px)
 
 // labels drawn under minPx in English; on a Chinese page they get the floor (found by tools/zh-scan.mjs)
 const SMALL = ['.kc-stats small', '.kc-none', '#tmProtect b', '.tb.fire.coach::after', '.tf-line .w',

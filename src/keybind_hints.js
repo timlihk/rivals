@@ -60,6 +60,7 @@ const HELP_ROWS = [
   ['Use a reward', (b) => t('helpStreak', { k: fk(b, 'streakUse'), fire: fk(b, 'fire'), aim: fk(b, 'aim') })],
   ['Supply crate instead', (b) => t('helpStreakCrate', { k: fk(b, 'streakUse') })],
   ['Action on screen', (b) => t('helpContext', { k: fk(b, 'contextAction') })],
+  ['Mark a spot', (b) => (claimed(b, ['Mouse1']) ? '' : t('helpPingMouse')) + t('helpPing', { k: fk(b, 'ping') })],
   ['Shared practice', (b) => t('helpPractice', { r: fk(b, 'practiceRespawn'), s: fk(b, 'practiceStart') })],
   ['Scoreboard', (b) => t('helpHeld', { k: fk(b, 'scoreboard') })],
   ['Watch the next', (b) => (b.fire === 'Mouse0' ? t('leftClick') : fk(b, 'fire'))],

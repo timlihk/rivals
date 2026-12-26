@@ -43,6 +43,7 @@ const ROW_ZH = {
   'Shrink ray: hold the beam on a target': ['缩小枪：光束对准目标不放', '按住左键', '按住“开火”'],
   'Action on screen (skip, get in, drop ...) when one is offered': ['屏幕上出现动作时执行（跳过、上车、投弹……）', 'L（提示上显示的键）；有些要长按', '点“跳”上方出现的按钮；需要长按的会填满一圈'],
   'Shared practice': ['共同练习', '按 J 试一次重生，按 K 由房主开始计分', '点“重生”。房主可以点“开始计分”'],
+  'Mark a spot for your team (team battle and co-op; it shows for 6 seconds, never to the other team)': ['给队友标记一个位置（团队战和合作生存；显示 6 秒，对方队伍看不到）', '鼠标中键或 V，每秒最多一次', '点“标记”（团队战和合作生存中开启）'],
   'Scoreboard (team battle only)': ['记分板（仅团队战）', '按住 Tab', '点“比分”显示，再点一次隐藏'],
   'Watch the next team mate (while dead)': ['观看下一位队友（阵亡时）', '左键', '点画面'],
   'Skip the replay of how you were killed': ['跳过你被击倒经过的回放', '空格或鼠标左键', '轻触回放画面任意处'],

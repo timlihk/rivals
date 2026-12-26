@@ -16,6 +16,7 @@ const FILL = '0.62';
 const { nearK: NEAR_K, markGrow: MARK_GROW, tape: TAPE_K, nightRim: RIM_NEAR } = TEAMS.near;
 
 const F3 = (v) => v.toFixed(3);
+const WEAVE = TEAMS.cloth;
 const livery = TEAMS.distanceColour;
 // Gain on that far team-colour fill, shared by every soldier program: 1 in play; the kill replay sets 0 for its
 // frames (src/killcam_cast.js) so its zoomed close-ups show normal soldiers. A uniform: no extra program.
@@ -55,8 +56,11 @@ ${LOOK_PAINT}  // The pale yoke canvas is a torso read: sleeves stay camouflage 
   diffuseColor.rgb *= mix(mix(${F3(N.albedo)},mix(${F3(N.far.legs)},${F3(N.albedo)},upper),rangeFade),1.,uEasySee);
   vec3 dye = vec3(.035,.043,.045) + vTeam.rgb*vec3(.70,1.04,.85);
   dye.g += ${BLUE_GREEN}*max(0.,vTeam.b-vTeam.r);
-  // dyed nylon: deep and saturated, its value following the weave of the cloth under it
-  vec3 tape = dye*${TAPE_K}*(.46+1.4*value);
+  // Dyed nylon seen close: a little of its own grey in the colour, and its brightness following the folds and
+  // the print of the cloth under it more steeply than paint would (paint was one flat saturated value). From
+  // nearK on the distance look takes over unchanged.
+  vec3 clothDye = mix(dye, vec3(dot(dye, vec3(.213,.715,.072))), ${F3(WEAVE.grey)});
+  vec3 tape = clothDye*${TAPE_K}*min(1.1, ${F3(WEAVE.shade[0])}+${F3(WEAVE.shade[1])}*value);
   float helmetBand = (1.-smoothstep(.014,.028,abs(height-1.765)))*nearK;
   mark = max(mark, teamOn*vKit.y*helmetBand);
   float strap = vKit.x*smoothstep(1.20,1.28,height)*(1.-smoothstep(1.43,1.50,height));

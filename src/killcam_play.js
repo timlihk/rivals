@@ -6,6 +6,10 @@
 //   applyCamera(cam, dt)  render: the killer's view at the replay time, the stand-ins posed; false when idle
 //   restore()             after the frame's draw: live soldiers shown again, stand-ins hidden
 //   stop()                ends it (skip, respawn, weapon picker, round or match end, leaving the match)
+// The duel (KILLCAM.duel): a round lost to a kill shows a short replay inside the round end
+//   duelDeath(info)       the local player was killed: s the round end would grow by for the replay (0: none)
+//   duelBegin()           the round ended as lost with that growth granted: the replay plays; any key or tap skips
+//   duelDrop()            it is not shown after all
 // The live game never pauses: everything else keeps running and scoring underneath.
 import { KILLCAM } from './config_killcam.js';
 import { KillcamRecorder } from './killcam_record.js';
@@ -20,10 +24,10 @@ import { KillcamFlags } from './killcam_flags.js';
 import { closeUpSpot } from './killcam_shot.js';
 import { isReducedMotionSetting } from './access_motion.js';
 import { poseAt, slotOf, oldestT, lastSeenIn, itemsAt, evField, EVF, EV_SHOT, POSE, F_ALIVE, F_DRONE, F_FLAG } from './killcam_ring.js';
-import { killcamOn, planReplay, clipLead, replayClock, lookAngles, aimMix, lockWeight, shotWeight, replayFov, framedFov, zoomWeight, cutWeight, zoomFov, weaponName } from './killcam_plan.js';
+import { killcamOn, duelReplayOn, planDuelReplay, clipDuel, planReplay, clipLead, replayClock, lookAngles, aimMix, lockWeight, shotWeight, replayFov, framedFov, zoomWeight, cutWeight, zoomFov, weaponName } from './killcam_plan.js';
 import { deathKind } from './death_report.js';
 import { formatKey } from './keybind_text.js';
-import { WEAPONS } from './config.js';
+import { WEAPONS, RULES } from './config.js';
 import { t } from './menu_text.js';
 import { weaponName as weaponText } from './text_data.js';
 import { faceOf } from './soldier_look.js';
@@ -36,7 +40,7 @@ export function manOf(roster, id) {
   return st && Number.isInteger(st.face) ? { face: st.face, kind: KIT.kinds[st.kind] || null } : { face: faceOf(id), kind: null };
 }
 
-const MATCH_STATES = new Set(['countdown', 'live']);
+const MATCH_STATES = new Set(['countdown', 'live']), DUEL_STATES = new Set(['countdown', 'live', 'roundEnd']);
 // one replay stand-in: a soldier from the shared materials, as the bots (src/killcam_cast.js)
 const standIn = (mm) => buildSoldier(mm, { team: -1, gaitClips: botGaitClips });
 const pose = () => Object.fromEntries(POSE.map((k) => [k, 0]));
@@ -59,6 +63,8 @@ export class Killcam {
     this._spot = { x: 0, y: 0, z: 0 }; this._chest = { x: 0, y: 0, z: 0 };
     this._los = (ax, ay, az, bx, by, bz) => game.physics.los(ax, ay, az, bx, by, bz);
     this._aim = { yaw: 0, pitch: 0 }; this._tgt = { yaw: 0, pitch: 0 }; this._best = { w: 0, yaw: 0, pitch: 0 };
+    this.duelKey = null; this.pending = null; this._keys = false;
+    this._any = (e) => { if (!e.repeat) this.skip(); }; // the duel's skip: any key, click or tap
   }
 
   get playing() { return !!this.play; }
@@ -70,6 +76,7 @@ export class Killcam {
 
   tick(dt) {
     const g = this.g;
+    if (g.mode === 'duel' && this.cfg.duel === true) { this._tickDuel(dt); return; }
     if (!MATCH_STATES.has(g.state) || !g.tdm || !g.roster) { if (this.play) this.stop(); return; }
     if (g.tdm.id !== this.matchKey) { this.matchKey = g.tdm.id; this.rec.reset(); }
     if (!this.enabled()) { if (this.play) this.stop(); return; }
@@ -80,18 +87,65 @@ export class Killcam {
     if (this.play) this._step(dt);
   }
 
-  begin(k, respawnAt) {
-    const g = this.g, cfg = this.cfg;
-    if (this.play) this.stop();
-    if (!k || g.state !== 'live' || (g.tdm && g.tdm.over) || !this.enabled() || cfg.noReplayWeapons.includes(k.w)) return false;
+  // the duel's frame: the history is one round's (the players are moved to their spawns between rounds)
+  _tickDuel(dt) {
+    const g = this.g;
+    if (!DUEL_STATES.has(g.state) || !g.roster || !duelReplayOn(g.settings, this.cfg)) { this.duelKey = this.pending = null; if (this.play) this.stop(); return; }
+    if (g.round !== this.duelKey) { this.duelKey = g.round; this.pending = null; if (this.play) this.stop(); this.rec.reset(); }
+    this.rec.attach(g.fx);
+    this.quiet.install(g.fx, g.trails);
+    this.rec.tick();
+    this.cast.grow(Math.min(this.cfg.slots, g.roster.list.length));
+    if (this.play) this._step(dt);
+  }
+
+  // the kill as recorded on this page: null when there is nothing to show (no killer, one this client never drew)
+  _kill(k) {
+    const g = this.g;
+    if (!k || this.cfg.noReplayWeapons.includes(k.w)) return null;
     const victim = g.roster.localId, info = g.lastHurtInfo || {};
     const kind = deathKind({ weapon: k.w, by: k.s, self: !!info.self }, victim);
     const R = this.rec.ring, t0 = g.time, ks = slotOf(R, k.s), vs = slotOf(R, victim);
-    if (ks < 0 || vs < 0 || lastSeenIn(R, ks) < t0 - 1) return false; // a killer this client never drew
-    const plan = clipLead(planReplay({ on: true, mode: g.mode, kind, killer: k.s, victim, wait: respawnAt - t0 }, cfg), t0 - oldestT(R), cfg);
-    if (!plan) return false;
+    if (ks < 0 || vs < 0 || lastSeenIn(R, ks) < t0 - 1) return null;
+    return { kind, victim, t0, ks, vs, have: t0 - oldestT(R) };
+  }
+
+  begin(k, respawnAt) {
+    const g = this.g, cfg = this.cfg;
+    if (this.play) this.stop();
+    if (!k || g.state !== 'live' || (g.tdm && g.tdm.over) || !this.enabled()) return false;
+    const r = this._kill(k);
+    const plan = r && clipLead(planReplay({ on: true, mode: g.mode, kind: r.kind, killer: k.s, victim: r.victim, wait: respawnAt - r.t0 }, cfg), r.have, cfg);
+    return plan ? this._start(k, r, plan, false) : false;
+  }
+
+  duelDeath(info) {
+    const g = this.g, cfg = this.cfg;
+    this.pending = null;
+    if (g.mode !== 'duel' || !info || !duelReplayOn(g.settings, cfg) || this.duelKey !== g.round) return 0;
+    const k = { s: info.by > 0 ? info.by : g.bot ? g.bot.id : 0, w: info.weapon };
+    const r = this._kill(k);
+    const plan = r && clipDuel(planDuelReplay({ on: true, kind: r.kind, killer: k.s, victim: r.victim, roundEnd: RULES.roundEnd }, cfg), r.have, RULES.roundEnd, cfg);
+    if (!plan || !(plan.extra > 0)) return 0; // a replay that needs no extra time has no place in today's round end either: left out
+    this.pending = { k, r, plan };
+    return plan.extra;
+  }
+
+  duelBegin() {
+    const p = this.pending;
+    this.pending = null;
+    if (this.play) this.stop();
+    if (!p || this.g.state !== 'roundEnd' || this.duelKey !== this.g.round) return false;
+    return this._start(p.k, p.r, p.plan, true);
+  }
+
+  duelDrop() { this.pending = null; }
+
+  // r: the kill (_kill), plan: fitted and cut to the history; duel: inside a duel's round end
+  _start(k, r, plan, duel) {
+    const g = this.g, cfg = this.cfg, R = this.rec.ring, { t0, ks, vs } = r;
     const drone = cfg.droneWeapons.includes(k.w);
-    const P = { t0, plan, elapsed: 0, last: -plan.lead, ks, vs, drone, killer: k.s, fell: false, fov: g.settings.fov, wide: g.settings.fov, tight: g.settings.fov,
+    const P = { t0, plan, duel, elapsed: 0, last: -plan.lead, ks, vs, drone, killer: k.s, fell: false, fov: g.settings.fov, wide: g.settings.fov, tight: g.settings.fov,
       cam: { x: 0, y: 0, z: 0 }, base: { yaw: 0, pitch: 0 }, actors: this._actors(ks, vs, drone, t0 - plan.lead) };
     const tk = Math.min(t0, R.t[R.head]); // the newest sample can be a frame older than the hit
     const dist = this._killerView(P, tk) && poseAt(R, vs, tk, this._v) ? Math.hypot(this._v.x - P.cam.x, this._v.y + cfg.chestUp - P.cam.y, this._v.z - P.cam.z) : null;
@@ -103,9 +157,16 @@ export class Killcam {
     this.quiet.begin();
     const names = g.tdm && g.tdm.names, who = (names && names.get(k.s)) || null, c = g.roster.get(k.s);
     const killerName = who ? who.n : c ? c.name : '';
-    this.hud.show({ name: killerName, weapon: shownWeapon(k.w), dist, touch: !!(g.input && g.input.touch), key: formatKey((g.keybinds && g.keybinds.jump) || 'Space') });
+    this.hud.show({ name: killerName, weapon: shownWeapon(k.w), dist, touch: !!(g.input && g.input.touch), any: duel, key: formatKey((g.keybinds && g.keybinds.jump) || 'Space') });
     this.marks.show(this.hud.el, killerName);
+    if (duel) this._listen(true);
     return true;
+  }
+
+  _listen(on) {
+    if (on === this._keys || typeof window === 'undefined') return;
+    this._keys = on;
+    for (const ev of ['keydown', 'pointerdown']) window[on ? 'addEventListener' : 'removeEventListener'](ev, this._any, true);
   }
 
   // the close-up: a long shot cuts to a camera on the shot line that sees the victim (src/killcam_shot.js);
@@ -146,11 +207,21 @@ export class Killcam {
   _step(dt) {
     const g = this.g, P = this.play, d = g.tdm && g.tdm.dead, inp = g.input;
     P.elapsed += dt;
+    if (P.duel) { // the round end is the host's clock: the replay only ever ends itself (a skip is local)
+      if (g.state !== 'roundEnd' || P.elapsed >= P.plan.wall) { this.stop(); return; }
+      this._replayFx(P);
+      return;
+    }
     const picking = d && d.hold && (d.hold.held || d.hold.deploy);
     // the jump action's default token: the input layer turns the player's bound jump key into it
     const skip = P.elapsed > this.cfg.skipGuard && inp && ((inp.hit && inp.hit('Space')) || inp.spectateNext);
     if (g.state !== 'live' || !d || g.player.alive || picking || skip || P.elapsed >= P.plan.wall) { this.stop(); return; }
-    const tRel = replayClock(P.plan, P.elapsed), R = this.rec.ring;
+    this._replayFx(P);
+  }
+
+  // the recorded shots, blasts and things in flight between the last frame's replay time and this one's
+  _replayFx(P) {
+    const g = this.g, tRel = replayClock(P.plan, P.elapsed), R = this.rec.ring;
     this.fx.events(R, P.t0 + P.last, P.t0 + tRel, P.killer, g.camera.position);
     this.fx.items(R, P.t0 + tRel, itemsAt);
     P.last = tRel;
@@ -160,7 +231,7 @@ export class Killcam {
     const P = this.play;
     if (!P) return false;
     // the match ended since the last tick (src/mode_tdm_end.js): its end screen is never drawn under a replay frame
-    if (this.g.state !== 'live' || (this.g.tdm && this.g.tdm.over)) { this.stop(); return false; }
+    if (this.g.state !== (P.duel ? 'roundEnd' : 'live') || (this.g.tdm && this.g.tdm.over)) { this.stop(); return false; }
     const R = this.rec.ring, tRel = replayClock(P.plan, P.elapsed), t = P.t0 + tRel;
     this._killerView(P, t); // gone from the history: the last view holds
     const z = P.cut ? cutWeight(tRel, this.cfg) : zoomWeight(tRel, this.cfg);
@@ -172,6 +243,7 @@ export class Killcam {
     P.fov = zoomFov(P.wide, P.tight, z);
     if (Math.abs(cam.fov - P.fov) > 0.01) { cam.fov = P.fov; cam.updateProjectionMatrix(); }
     this.cast.hideLive();
+    if (P.duel) this._hideOne(this.g.arsenal && this.g.arsenal.root); // a duel leaves the fallen player's gun in view
     this.posed = true;
     this.flags.clear();
     for (let i = 0; i < P.actors.length; i++) this._actor(P, i, t, tRel, dt);
@@ -247,6 +319,7 @@ export class Killcam {
   stop() {
     if (!this.play) return;
     this.play = null;
+    this._listen(false);
     this.quiet.end();
     this.marks.hide();
     this.hud.hide();

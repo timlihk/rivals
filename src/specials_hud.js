@@ -15,7 +15,7 @@ function boostHint(d, info) {
   return d.boost < 1 ? t('droneBoostWait', { n: Math.ceil(info.boostS) }) : t('droneBoost', { key: info.boostKey || 'SHIFT' });
 }
 
-const css = `
+export const css = `
 #specHud,#specFeed,.specMark{position:fixed;pointer-events:none;z-index:7;color:#e9fff5;font:600 13px/1.3 ui-monospace,Menlo,monospace;text-shadow:0 1px 3px #071d20}
 #specHud{bottom:17%;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:5px}
 #specHud span:not(:empty){background:#071a20d9;padding:4px 9px;border-radius:3px}
@@ -39,7 +39,7 @@ const css = `
 #specAmmo.low{border-left-color:#ff9e83;color:#ffd2c4}#specAmmo.low u{background:linear-gradient(90deg,#ff9e83 var(--left),#3f2a26 0)}
 #specFeed[hidden],#specTimer[hidden]{display:none}
 /* a narrow desktop window: the key line (longer since it names recall) sits above the gun plate, not on it */
-@media (max-width:1180px){body:not(.touch) #specAlt{bottom:calc(9% + 62px)}}
+@media (max-width:1360px){body:not(.touch) #specAlt{bottom:calc(9% + 68px)}}
 #specRadio.low1{border-left-color:#ffc94a;color:#ffe9b8}#specRadio.low2{border-left-color:#ff5a4a;color:#ffd2c4}
 body.specFlying :is(#hud,#tmTop,#tmProtect,#tmShimmer,.tb.swap,.tb.score){visibility:hidden}
 /* the pilot still follows the match: a duel's clock, round wins and both health bars, a team match's score, a
@@ -59,6 +59,8 @@ body.touch.specFlying.droneSortie.droneBoostWait #touch .tb.swap{opacity:.42;bor
 .specMark{color:#ffdf83;font-size:13px;transform:translate(-50%,-100%)}
 /* the pilot's view: no text under 13 px, larger on a touch screen (an iPad at arm's length) */
 body.touch :is(#specFeed,.specMark){font-size:clamp(14px,1.45vw,18px)}
+/* the two figures a pilot flies by, battery and rounds, a size up */
+#specFeed :is(#specRadio,#specAmmo){font-size:clamp(15px,2.1vh,19px)}
 /* the corner map stays up in flight (src/hud_minimap.js centres it on the drone); the plate of its corner moves under it */
 body.specFlying.pilotMap #minimap{visibility:visible}
 body.specFlying.pilotMap.mm-on:not(.mm-mirror) #specCall{top:calc(var(--mm-bottom,148px) + 10px)}
